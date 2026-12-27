@@ -463,6 +463,7 @@ const lineSheet = (number: number, ids: readonly string[]) => ({
   firstmateCalls: 12,
   runCalls: 100,
   runInputTokens: 20_000_000,
+  wholeAllowances: true,
 });
 
 /** A report of each line kind that starts, drops or asks for a round: the second sheet. */

@@ -251,4 +251,6 @@ export const evaluation = {
   builderCalls: 16,
   runCalls: 60,
   runInputTokens: 20_000_000,
+  // A run that spends a request on each command and each progress note needs more than 12 of its 16.
+  wholeAllowances: true,
 };
