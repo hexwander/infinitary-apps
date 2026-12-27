@@ -287,8 +287,9 @@ describe("owed-items.mjs, what a round lists", () => {
         "    user:",
         "      login: reporter-99",
         "      type: User",
-        "    labels[1]{name}:",
+        "    labels[2]{name}:",
         "      bug",
+        "      pr-welcome",
         "    comments: 0",
         '    created_at: "2026-11-25T18:25:53Z"',
         "    author_association: CONTRIBUTOR",
@@ -370,7 +371,7 @@ describe("owed-items.mjs, what a round lists", () => {
           "      type: User",
           "    labels[2]{name}:",
           "      bug",
-          "      needs triage",
+          "      pr-welcome",
           "    comments: 0",
           `    created_at: "2026-12-14T1${i}:00:00Z"`,
           "    author_association: NONE",
@@ -543,6 +544,7 @@ describe("owed-items.mjs, what a round lists", () => {
     const full = Array.from({ length: 100 }, (_, i) =>
       item(400 + i, new Date(Date.parse("2026-11-02T08:00:00Z") + i * 3_600_000).toISOString(), {
         comments: i === 0 ? 1 : 0,
+        labels: ["bug", "pr-welcome"],
       }),
     );
     writeFileSync(join(dir, "open-1"), printedRead(`${open}&page=1`, itemFields, full));
@@ -559,7 +561,9 @@ describe("owed-items.mjs, what a round lists", () => {
     // Empty pages print as the app prints them, `0 items` and `0 workflow_runs`.
     writeFileSync(
       join(dir, "open-2"),
-      printedRead(`${open}&page=2`, itemFields, [item(500, "2026-12-01T08:00:00Z")]),
+      printedRead(`${open}&page=2`, itemFields, [
+        item(500, "2026-12-01T08:00:00Z", { labels: ["bug", "pr-welcome"] }),
+      ]),
     );
     writeFileSync(join(dir, "closed-1"), printedRead("/closed", itemFields, []));
     saveEmpty(dir, ["closed-timer-1"]);
@@ -815,12 +819,13 @@ describe("what a local round lists beside GitHub's side", () => {
     ...(crewReply ? { crewReply } : {}),
   });
 
-  it("leaves an unlabeled issue to GitHub for six hours after it was filed or written on, and a pull request never", () => {
+  it("leaves an issue nobody answered to GitHub at any age, a later reply for six hours, and a pull request never", () => {
     const listed = (sends: boolean) =>
       owedItems({
         open: [
           item(1701, hoursAgo(5.9)),
           item(1702, hoursAgo(6)),
+          item(1700, hoursAgo(200)),
           item(1703, hoursAgo(90), { comments: 2 }),
           item(1704, hoursAgo(90), { comments: 3 }),
           item(1705, hoursAgo(1), { pull: true }),
@@ -835,9 +840,59 @@ describe("what a local round lists beside GitHub's side", () => {
         permissions: PERMISSIONS,
         local: { now: NOW, sends },
       });
-    expect(listed(true).batches).toEqual([[1702, 1705, 1704]]);
-    expect(listed(true).skipped.onGitHub).toBe(2);
-    expect(listed(false).batches).toEqual([[1702, 1701, 1705, 1703, 1704]]);
+    expect(listed(true).batches).toEqual([[1705, 1704]]);
+    expect(listed(true).skipped.onGitHub).toBe(4);
+    expect(listed(true).overdue).toEqual([1700, 1702]);
+    expect(listed(false).batches).toEqual([[1700, 1702, 1701, 1705, 1703, 1704]]);
+    expect(listed(false).overdue).toEqual([]);
+  });
+
+  // INF-18717's review reason for this step: an issue GitHub misses could get no answer.
+  it("prints one line naming each issue GitHub left for six hours, and none in flight, answered, labeled or younger", () => {
+    const dir = mkdtempSync(join(tmpdir(), "owed-items-overdue-"));
+    dirs.push(dir);
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const batches = (open: SavedItem[]) => {
+      writeFileSync(join(dir, "open-1"), printedRead("/open", ["number"], open));
+      return execFileSync(
+        process.execPath,
+        [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
+        { encoding: "utf8" },
+      );
+    };
+    saveEmpty(dir, ["closed-1", "pulls-1"]);
+    saveNoPushes(dir);
+    saveNoHandoff(dir);
+    writeFileSync(
+      join(dir, "tasks-items-1"),
+      'tasks[1]:\n  - key: INF-1\n    status: open\n    matching_markers[1]{marker}:\n      "item:1763"\n',
+    );
+    for (const kind of ["news", "waiting"])
+      writeFileSync(join(dir, `tasks-${kind}-1`), "matching: 0\ntasks: 0 matching tasks\n");
+    writeFileSync(
+      join(dir, "permission-maintainer-1"),
+      "status: 200\nok: true\npermission: admin\n",
+    );
+    writeFileSync(
+      join(dir, "comments-1"),
+      printedRead("/comments", ["issue_url"], [crew(1764, ago(29))]),
+    );
+    const others = [
+      item(1762, ago(5)),
+      item(1763, ago(30)),
+      item(1764, ago(30), { comments: 1 }),
+      item(1765, ago(30), { labels: ["bug", "pr-welcome"] }),
+      item(1766, ago(30), { labels: ["bug", "needs maintainer"] }),
+    ];
+    const named = batches([item(1761, ago(7)), item(1760, ago(50)), ...others]);
+    expect(named).toContain(
+      "\nGitHub's intake left 2 issues with no reply or label for over 6 hours: #1760, #1761.\n",
+    );
+    expect(named).toContain("Batch 1: 1765, 1766\n");
+    expect(batches([item(1761, ago(7)), ...others])).toContain(
+      "\nGitHub's intake left an issue with no reply or label for over 6 hours: #1761.\n",
+    );
+    expect(batches(others)).not.toContain("GitHub's intake left");
   });
 
   // The review of INF-17646's rule: GitHub never takes such an issue, so waiting for it gains nothing.
@@ -891,9 +946,9 @@ describe("what a local round lists beside GitHub's side", () => {
         open: [item(1721, hoursAgo(20), { labels: ["question"], comments: 1 })],
         comments: [byBot(1721, hoursAgo(19), crewReply)],
         local: beside(),
-      }).batches;
-    expect(listed(true)).toEqual([]);
-    expect(listed(false)).toEqual([[1721]]);
+      });
+    expect(listed(true)).toMatchObject({ batches: [], overdue: [] });
+    expect(listed(false)).toMatchObject({ batches: [], overdue: [1721] });
     const undecided = {
       open: [
         item(1721, hoursAgo(20)),

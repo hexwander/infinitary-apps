@@ -20,7 +20,7 @@ import {
   readSetting,
   SETTING_FILE,
 } from "../scripts/intake/sending.mjs";
-import { sinceFrom } from "../scripts/intake/shadow/cursor.mjs";
+import { nextCursor, sinceFrom } from "../scripts/intake/shadow/cursor.mjs";
 import {
   gateBatch,
   hashOf,
@@ -37,7 +37,7 @@ import {
   readLabeled,
   replyTimes,
 } from "../scripts/intake/shadow/handoff.mjs";
-import { githubTakes } from "../scripts/intake/shadow/list.mjs";
+import { githubList, githubTakes } from "../scripts/intake/shadow/list.mjs";
 import { isOwnRun } from "../scripts/intake/shadow/newest-artifact.mjs";
 import {
   type Decided,
@@ -398,7 +398,7 @@ describe("what GitHub's side takes of the list", () => {
     ...extra,
   });
 
-  it("takes issues with no crew reply until a local round may list them, labels later ones, and leaves pull requests, labeled and older issues", () => {
+  it("takes issues with no crew reply at any age, labels later ones until a local round may list them, and leaves pull requests and labeled issues", () => {
     const open = [
       item(1, HOUR),
       item(2, 5 * HOUR + 44 * MINUTE),
@@ -406,24 +406,74 @@ describe("what GitHub's side takes of the list", () => {
       item(4, HOUR, { pull_request: { url: "https://api.github.com/pulls/4" } }),
       item(5, HOUR, { labels: [{ name: NEEDS_REPRODUCE }] }),
       item(6, 30 * HOUR, { comments: 2 }),
+      item(7, 30 * HOUR, { comments: 2 }),
     ];
-    const comments = [
+    const answeredThenWritten = (number: number, age: number) => [
       {
-        issue_url: "https://api.github.com/issues/6",
+        issue_url: `https://api.github.com/issues/${number}`,
         created_at: iso(FILED - 20 * HOUR),
         user: { login: "github-actions[bot]", type: "Bot" },
         crewReply: true,
       },
       {
-        issue_url: "https://api.github.com/issues/6",
-        created_at: iso(FILED - HOUR),
-        user: { login: "reporter-6", type: "User" },
+        issue_url: `https://api.github.com/issues/${number}`,
+        created_at: iso(FILED - age),
+        user: { login: `reporter-${number}`, type: "User" },
         author_association: "NONE",
       },
     ];
+    const comments = [...answeredThenWritten(6, HOUR), ...answeredThenWritten(7, 6 * HOUR)];
     const taken = githubTakes(owedItems({ open, comments }), { open, now: FILED });
-    expect(taken.batches).toEqual([[2, 1]]);
+    expect(taken.batches).toEqual([[3, 2, 1]]);
     expect(taken.handOver).toEqual([{ number: 6, actAt: iso(FILED - HOUR) }]);
+  });
+
+  // INF-19712: no round lists an issue nobody answered while it has no label, so one the agents
+  // could not read would wait for good.
+  it("hands over an issue its agents went over with no answer once it is six hours old, and reads it again on new words", async () => {
+    const issue = untouched();
+    const api = fakeGitHub(issue);
+    const listAt = (now: number, cursor: Parameters<typeof githubList>[1]["cursor"]) => {
+      const open = [api.listed()];
+      return githubList(owedItems({ open, comments: api.commentsOf() }), { open, cursor, now });
+    };
+    const first = listAt(FILED + HOUR, null);
+    expect([first.batches, first.handOver]).toEqual([[[412]], []]);
+    const cursor = nextCursor(null, {
+      now: FILED + HOUR,
+      listedMetadata: true,
+      waiting: 0,
+      started: [412],
+      acts: first.acts,
+      finished: [412],
+    });
+    const early = listAt(FILED + 6 * HOUR - MINUTE, cursor);
+    expect([early.batches, early.handOver]).toEqual([[], []]);
+
+    const late = listAt(FILED + 6 * HOUR, cursor);
+    expect([late.batches, late.handOver]).toEqual([[], [{ number: 412, actAt: iso(FILED) }]]);
+    const listFile = join(scratch(), "list.json");
+    writeFileSync(listFile, JSON.stringify(late));
+    await post(api, readDecisions({ dir: join(scratch(), "none"), listFile }), FILED + 6 * HOUR);
+    expect(issue.comments).toEqual([]);
+    expect([...issue.labels]).toContain(NEEDS_MAINTAINER);
+    const labeled = listAt(FILED + 7 * HOUR, cursor);
+    expect([labeled.batches, labeled.handOver]).toEqual([[], []]);
+    const round = owedItems({
+      open: [api.listed()],
+      local: { now: FILED + 7 * HOUR, sends: true },
+    });
+    expect([round.batches, round.overdue]).toEqual([[[412]], []]);
+
+    issue.labels.delete(NEEDS_MAINTAINER);
+    issue.comments.push({
+      login: "octo-reporter",
+      type: "User",
+      body: "It happens on 0.8.20 too.",
+      at: FILED + 5 * HOUR,
+    });
+    const written = listAt(FILED + 7 * HOUR, cursor);
+    expect([written.batches, written.handOver]).toEqual([[[412]], []]);
   });
 
   // The review of INF-17646's rule: a reply there may carry no mark, so a hand-off label would never come off.

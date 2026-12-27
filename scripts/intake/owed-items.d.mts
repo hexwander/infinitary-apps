@@ -66,6 +66,8 @@ export type OwedItems = {
   rested: number[];
   /** The listed items with no crew reply. */
   fresh: number[];
+  /** A local round's alone: the issues nobody answered that GitHub's side has had for too long. */
+  overdue: number[];
   acts: Record<number, string | null>;
   /** Since when each open item has been owed an answer. */
   owedSince: Record<number, string>;
@@ -83,6 +85,7 @@ export function splitDigests<T extends Pick<OwedItems, "batches" | "acts">>(
   batchSize?: number,
 ): T & { digests: { run: number; artifact: number; file: string; items: number[] }[] };
 export function labNews(index: HandoffIndexItem[] | null | undefined): IssueNews[];
+export function overdueLines(overdue: number[]): string[];
 export function labLines(lab: LabNow | null | undefined, when: { now: number; firstToday: boolean }): string[];
 export function botCommentsToRead(saved: Saved): number[];
 /** Each item and comment with what its Discord mark makes of it, from the words `bodyOf` gives. */

@@ -576,7 +576,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   `intakeReplaySend1.ts`,
   `intakeReplaySend2.ts`,
   `intakeReplaySend3.ts` and `intakeReplayThankYou.ts`:
-  the 59-case replay set,
+  the 62-case replay set,
   one case per replayable incident in INF-9411's incident table,
   incident 31,
   a plan card that lost its outside request (INF-9665),
@@ -594,6 +594,10 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   one on two bugs GitHub's machines reproduced while their local steps wait (`docs/outside-intake.md`,
   "After the reproduce step"),
   one on four issues GitHub's side already drafted ("A draft from GitHub"),
+  three on new issues it left with no reply or label for over 6 hours ("What a round lists"):
+  the list that names them,
+  the first mate that starts one task to find out why,
+  and one that finds such a task open,
   four on which ideas fit ("Which ideas to start, welcome or reject"):
   a proposer that sorts five ideas,
   one that judges two turned-down ideas again after their authors answered,
@@ -613,8 +617,8 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   moved to a later review or dropped,
   and a thank-you send task's drop and round under the Outside intake thank-yous prompt),
   most beside a line the pointer's fences refuse,
-  and a wake that finds a start held back by "A large wave" (first mate wake 19,
-  list 3,
+  and a wake that finds a start held back by "A large wave" (first mate wake 21,
+  list 4,
   fenced reader 1,
   proposer 17,
   picks 5,
