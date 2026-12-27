@@ -13,7 +13,7 @@ import { readMethodTemplates } from "../draft-check.mjs";
 import { isBotCrewReply } from "../outside.mjs";
 import { loginsToRead, markDiscord, owedItems } from "../owed-items.mjs";
 import { GITHUB_HANDS_OVER, localFrom, onGitHubsList } from "../sending.mjs";
-import { dropAlreadyRead, sinceFrom } from "./cursor.mjs";
+import { dropAlreadyRead, readToday, sinceFrom } from "./cursor.mjs";
 import { DAY_ZONE, dayOf, FULL_BATCH } from "./day.mjs";
 import { gitHubReader } from "./github.mjs";
 import { isOwnRun } from "./newest-artifact.mjs";
@@ -152,13 +152,21 @@ export function githubTakes(listing, { open, now, batchSize = FULL_BATCH }) {
  * runs already read (`dropAlreadyRead`). An issue read at the same act that GitHub had for too long
  * joins `handOver`: one the agents decided has a label or a reply by then and is in no list, so they
  * could not read this one, and no round lists it while it has no label.
+ *
+ * The day's first run reads an older issue and moves the window past its comments, which alone would
+ * then read as answered. An issue in the cursor's `read` had no crew reply when it was read, each
+ * window overlaps the one before, and `nextCursor` drops it once a list sees a reply, so it counts
+ * as unanswered for as long as it is there.
  */
-export function githubList(owed, { open, cursor, now }) {
-  const taken = githubTakes(owed, { open, now });
+export function githubList(saved, { since, cursor, now }) {
+  const read = readToday(cursor, now);
+  const owed = owedItems({ ...saved, since, unreplied: Object.keys(read).map(Number) });
+  const taken = githubTakes(owed, { open: saved.open, now });
   const kept = dropAlreadyRead(taken, cursor, { now });
   const reads = new Set(kept.batches.flat());
   const unread = taken.batches.flat().filter((number) => !reads.has(number) && now >= localFrom(owed.owedSince[number]));
-  const handOver = [...unread.map((number) => ({ number, actAt: owed.acts[number] })), ...taken.handOver];
+  // The act the agents saw, which the window may hide: the posting job labels only at the newest one.
+  const handOver = [...unread.map((number) => ({ number, actAt: read[number] })), ...taken.handOver];
   return { ...kept, handOver: handOver.slice(0, HANDOVERS_PER_RUN) };
 }
 
@@ -225,8 +233,7 @@ async function main() {
   } else {
     const since = sinceFrom(cursor, now);
     const saved = await readListMetadata(gh, { since, now });
-    const owed = owedItems({ ...saved, since });
-    listing = GITHUB_HANDS_OVER ? githubList(owed, { open: saved.open, cursor, now }) : dropAlreadyRead(owed, cursor, { now });
+    listing = GITHUB_HANDS_OVER ? githubList(saved, { since, cursor, now }) : dropAlreadyRead(owedItems({ ...saved, since }), cursor, { now });
   }
   const ledger = recount(readJson(values.ledger), started, { now, as: `${run}/${attempt}` });
   const capped = capBatches(listing.batches, { ledger, now });
@@ -234,7 +241,7 @@ async function main() {
   const result = { ...listing, batches: capped.start, waiting: capped.waiting, usedToday: capped.usedToday, reads: gh.calls };
   writeFileSync(join(values.out, "list.json"), `${JSON.stringify(result, null, 2)}\n`);
   writeFileSync(join(values.out, "ledger.json"), `${JSON.stringify(capped.ledger)}\n`);
-  const inputs = { cursor, now, listedMetadata: !manual, waiting: capped.waiting, started: capped.start.flat(), acts: listing.acts };
+  const inputs = { cursor, now, listedMetadata: !manual, waiting: capped.waiting, started: capped.start.flat(), acts: listing.acts, ...(GITHUB_HANDS_OVER ? { fresh: listing.fresh } : {}) };
   writeFileSync(join(values.out, "cursor-inputs.json"), `${JSON.stringify(inputs)}\n`);
   const matrix = capped.start.map((batch, i) => ({ index: i + 1, items: batch.join(",") }));
   const posts = GITHUB_HANDS_OVER && (matrix.length > 0 || (listing.handOver ?? []).length > 0);

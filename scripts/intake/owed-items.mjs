@@ -168,6 +168,9 @@ const repliedByLabel = (item) => labelsOf(item).some((name) => REPLIED_LABELS.in
  *
  * An accepted pull request the timer closed is listed, and named in `timedOut`, until a marked reply answers it.
  *
+ * `unreplied` is given by GitHub's side alone: items an earlier list saw whole with no crew reply,
+ * which `since` may now hide.
+ *
  * `turns` is GitHub's newest index of whose turn each item is, or null: a pull request whose check
  * fails waits on its author through any reply the index read, and an edit or reopening that answered
  * the crew, which no other saved read shows, counts as an outside act.
@@ -182,6 +185,7 @@ export function owedItems({
   pushes = [],
   inFlight = [],
   quiet = [],
+  unreplied = [],
   local = null,
   turns = null,
   batchSize = BATCH_SIZE,
@@ -208,6 +212,7 @@ export function owedItems({
   const flying = holdsOf(inFlight);
   const resting = new Set(quiet);
   const rested = [];
+  const knownUnreplied = new Set(unreplied);
   // The label follows a listing pull request's opening by some minutes; its base says so at once.
   const baseOf = new Map(pulls.map((pull) => [pull.number, pull.base?.ref ?? pull.base_ref]));
   const news = new Map();
@@ -273,9 +278,9 @@ export function owedItems({
       else skipped.unchanged++;
       return;
     }
-    // Every comment since `since` is seen, so an item filed since then, or any item on a full
-    // sweep, with no crew comment seen has no crew reply at all.
-    const wholeHistory = sinceMs === null || created >= sinceMs || Number(item.comments ?? 0) === 0;
+    // Every comment since `since` is seen, so an item filed since then, one known to have had no crew
+    // reply before it, or any item on a full sweep, with no crew comment seen has no crew reply at all.
+    const wholeHistory = sinceMs === null || created >= sinceMs || Number(item.comments ?? 0) === 0 || knownUnreplied.has(item.number);
     const answered = newestCrew !== null || !wholeHistory;
     const newAct = newestOutside !== null && (newestCrew === null || newestOutside > newestCrew);
     const owedFrom =

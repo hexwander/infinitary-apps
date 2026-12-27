@@ -59,8 +59,10 @@ export const readReviewsSetting = (text) => /^export const GITHUB_REVIEWS = true
 export const LOCAL_AFTER = 6 * 60 * MINUTE;
 
 /**
- * GitHub posts nothing this long before the local rounds start, longer than one post can take to
- * land. It still reads and drafts an issue in that time, and hands it over with its draft.
+ * How long before an issue is `LOCAL_AFTER` old GitHub stops posting on it, longer than one post can
+ * take to land. A round may list an unlabeled issue nobody answered by its newer words, but only one
+ * at least that old (`onGitHubsList`), so the two never answer it at once. GitHub still reads and
+ * drafts a later one, and hands it over with its draft.
  */
 export const POST_MARGIN = 15 * MINUTE;
 

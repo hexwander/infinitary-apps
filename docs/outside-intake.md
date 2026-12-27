@@ -3087,6 +3087,8 @@ however its run started.
    is handed over with no agent instead,
    within the same 50 in a run,
    since no round lists it before it has a label (`githubList` in `list.mjs`).
+   An issue read that day counts as having no crew reply until a later list sees one,
+   so this holds for one whose older comments the window no longer shows.
    It starts at most 25 batches in one run, and in a day no more than what 60 full batches of 20 use of the plan; the rest wait for a later run.
    A run starts on each new issue,
    so most batches hold one or two:
@@ -3102,10 +3104,11 @@ however its run started.
    When a step of a batch fails, gives no usable answer or is stopped at its time limit, the batch's items are read once more by a later run the same day, and no other batch is read again with them.
    An item the digest left out of a finished batch is read once more in the same way, without the rest of its batch.
    A post job that failed or was stopped counts as every batch of the run not finishing, and an issue it already answered or labeled is owed nothing more.
-   After a second failure at the same outside act such an item is left unread until a new one or the next Pacific day,
+   After a second failure at the same outside act such an item is not read again before a new one or the next Pacific day,
    so a batch that always fails,
    or an answer that is always refused,
-   cannot use up the day's batches.
+   cannot use up the day's batches;
+   an issue among them is handed over unread as step 1 says.
    The window stays where it was after a manual start and after a run that left batches waiting or items to read once more, or whose post job failed, since a later window would not list them.
 2. **Read**,
    one job per batch:

@@ -28,9 +28,9 @@ export function githubTakes<T extends Pick<OwedItems, "batches" | "fresh" | "act
   options: { open: SavedItem[]; now: number; batchSize?: number },
 ): T & { handOver: HandOver[] };
 export type HandOver = { number: number; actAt: string | null };
-export function githubList<T extends Pick<OwedItems, "batches" | "fresh" | "acts" | "owedSince">>(
-  owed: T,
-  options: { open: SavedItem[]; cursor: Cursor | null; now: number },
-): T & { handOver: HandOver[]; alreadyRead: number };
+export function githubList(
+  saved: Omit<Saved, "turns"> & { open: SavedItem[] },
+  options: { since: string | null; cursor: Cursor | null; now: number },
+): OwedItems & { handOver: HandOver[]; alreadyRead: number };
 export function readListMetadata(gh: GitHubReader, options: { since: string | null; now: number }): Promise<Omit<Saved, "turns">>;
 export function manualBatches(items: string, batchSize: number): number[][];
