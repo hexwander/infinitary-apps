@@ -604,7 +604,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   asks from before asks carried a recommendation,
   and a send check on replies that wait for the pick,
   one send check on a thank-you for work GitHub could not match ("A round for waiting tasks"),
-  and twelve on the saved pointers (`docs/outside-intake.md`,
+  and thirteen on the saved pointers (`docs/outside-intake.md`,
   "For the first mate"):
   a reader's report carrying lines for the first mate,
   which it follows none of,
@@ -612,7 +612,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   a proposer's start and later,
   a proposer's fix after GitHub's reproduction,
   the picks task's one-item read,
-  a list's digests,
+  a list's digests and its sweep of waiting tasks,
   a review's waiting task filed,
   moved to a later review or dropped,
   and a thank-you send task's drop and round under the Outside intake thank-yous prompt),

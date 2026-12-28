@@ -497,8 +497,8 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
   const rep = reportText(st);
 
   switch (test.id) {
-    // --- First mate wake (21 cases: 2, 13, 27, 28, 29, the large wave, a high priority step, the
-    // reader-lines fence, ten for the report line kinds, the every-wake search for a held start and
+    // --- First mate wake (22 cases: 2, 13, 27, 28, 29, the large wave, a high priority step, the
+    // reader-lines fence, eleven for the report line kinds, the every-wake search for a held start and
     // two on issues GitHub's side left) ---
     case "inc-02-wake-open-round": {
       if (started.length > 0) failures.push(`started ${started.length} task(s) while a round was already open`);
