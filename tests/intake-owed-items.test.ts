@@ -862,13 +862,13 @@ describe("what a local round lists beside GitHub's side", () => {
     };
     saveEmpty(dir, ["closed-1", "pulls-1"]);
     saveNoPushes(dir);
-    saveNoHandoff(dir);
+    saveNoIndexes(dir);
+    saveNoneInFlight(dir);
     writeFileSync(
       join(dir, "tasks-items-1"),
       'tasks[1]:\n  - key: INF-1\n    status: open\n    matching_markers[1]{marker}:\n      "item:1763"\n',
     );
-    for (const kind of ["news", "waiting"])
-      writeFileSync(join(dir, `tasks-${kind}-1`), "matching: 0\ntasks: 0 matching tasks\n");
+    writeFileSync(join(dir, "tasks-waiting-1"), "matching: 0\ntasks: 0 matching tasks\n");
     writeFileSync(
       join(dir, "permission-maintainer-1"),
       "status: 200\nok: true\npermission: admin\n",
