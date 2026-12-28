@@ -617,12 +617,12 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   moved to a later review or dropped,
   and a thank-you send task's drop and round under the Outside intake thank-yous prompt),
   most beside a line the pointer's fences refuse,
-  and a wake that finds a start held back by "A large wave" (first mate wake 21,
+  and a wake that finds a start held back by "A large wave" (first mate wake 22,
   list 4,
   fenced reader 1,
   proposer 17,
   picks 5,
-  send task 11,
+  send task 12,
   thank-you send task 1).
   A list case runs the production crewmate preset on an "Outside intake list" task whose goal carries the "Previous round started:"
   and "Intake directions:"
