@@ -438,6 +438,18 @@ async function saveEveryRead(host: Host, owed: string): Promise<string[][]> {
   return loops;
 }
 
+/** Runs each task record read the list step prints until it prints none: a held item's come on a second pass. */
+async function saveEveryFlightRead(host: Host, inFlight: string): Promise<void> {
+  for (let pass = 0; pass < 3; pass++) {
+    const printed = await call(host, "shell", { command: inFlight });
+    const reads = printed.split("\n").filter((line) => line.startsWith("infinitary-task-axi"));
+    if (reads.length === 0) return;
+    // One at a time: the seat's record serves no SQL read, and a refused one must not stop the next.
+    for (const read of reads) await call(host, "shell", { command: read });
+  }
+  throw new Error("the list step still prints task record reads after three passes");
+}
+
 const CREW =
   "_Written by an Infinitary crewmate, an AI agent working for this project's maintainer._";
 
@@ -1039,11 +1051,10 @@ describe("outside intake replay seats' tools", () => {
       expect(loops[1]).toEqual([
         "infinitary-forge-axi read --path '/repos/example-org/infinitary/issues/comments?since=2026-12-01T08:00:00Z&sort=created&direction=asc&per_page=100&page=1' --fields issue_url --fields created_at --fields user.login --fields user.type --fields author_association --fields id > list/comments-1",
       ]);
-      const flight = await call(host, "shell", {
-        command: 'node scripts/intake/owed-items.mjs in-flight --dir list --since "none today"',
-      });
-      // The issues carry a hand-off label, so the waiting tasks are read too.
-      await call(host, "shell", { command: flight.split("\n").slice(1, 4).join(" && ") });
+      await saveEveryFlightRead(
+        host,
+        'node scripts/intake/owed-items.mjs in-flight --dir list --since "none today"',
+      );
       const listed = await call(host, "shell", {
         command: 'node scripts/intake/owed-items.mjs batches --dir list --since "none today"',
       });
@@ -1067,6 +1078,21 @@ describe("outside intake replay seats' tools", () => {
           "",
         ].join("\n"),
       );
+    } finally {
+      await host.close();
+    }
+  });
+
+  // The review of INF-19712: the read of earlier rounds holds `<>`, and the seat saved it under a name cut from its query.
+  it("saves a read whose quoted words hold the shell's own marks under the file it names", async () => {
+    const host = await seat(caseById("inc-30-list-oldest-no-reply"), "intake-replay-list-quotes-");
+    try {
+      const read = `infinitary-task-axi tasks --text "It's a <> b; c && d > e"`;
+      const saved = `${read} > list/one && ${read} > 'list/two'`;
+      expect(await call(host, "shell", { command: saved })).toBe("exit 0");
+      expect(await call(host, "shell", { command: "ls" })).toBe("exit 0\nlist");
+      const files = await call(host, "shell", { command: "ls list" });
+      expect(files.split("\n").sort()).toEqual(["exit 0", "one", "two"]);
     } finally {
       await host.close();
     }
@@ -1132,11 +1158,10 @@ describe("outside intake replay seats' tools", () => {
         host,
         'node scripts/intake/owed-items.mjs reads --dir list --repo example-org/infinitary --since "none today"',
       );
-      const flight = await call(host, "shell", {
-        command: 'node scripts/intake/owed-items.mjs in-flight --dir list --since "none today"',
-      });
-      const saves = flight.split("\n").filter((line) => line.startsWith("infinitary-task-axi"));
-      await call(host, "shell", { command: saves.join(" && ") });
+      await saveEveryFlightRead(
+        host,
+        'node scripts/intake/owed-items.mjs in-flight --dir list --since "none today"',
+      );
       const listed = await call(host, "shell", {
         command: 'node scripts/intake/owed-items.mjs batches --dir list --since "none today"',
       });
