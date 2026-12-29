@@ -296,6 +296,7 @@ QUESTION is in the crew's own words and holds no stranger's words, link, quote o
 The lines go in `needs_firstmate` because it wakes the first mate even while the task has a card up or a wait, which plain report text does not.
 The app joins `needs_firstmate` onto one line,
 so the first mate reads each ask from one `For the first mate:` to the next,
+or to where one of the plain sentences below starts,
 and past 4,000 characters,
 about 28 lines of 20-item batches,
 it delivers the head with a mark naming the report where the whole is kept,
