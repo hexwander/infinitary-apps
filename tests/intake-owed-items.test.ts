@@ -860,7 +860,7 @@ describe("what a local round lists beside GitHub's side", () => {
         { encoding: "utf8" },
       );
     };
-    saveEmpty(dir, ["closed-1", "pulls-1"]);
+    saveEmpty(dir, ["closed-1", "closed-timer-1", "pulls-1"]);
     saveNoPushes(dir);
     saveNoIndexes(dir);
     saveNoneInFlight(dir);
@@ -869,6 +869,10 @@ describe("what a local round lists beside GitHub's side", () => {
       'tasks[1]:\n  - key: INF-1\n    status: open\n    matching_markers[1]{marker}:\n      "item:1763"\n',
     );
     writeFileSync(join(dir, "tasks-waiting-1"), "matching: 0\ntasks: 0 matching tasks\n");
+    for (const kind of ["marked", "rounds"]) {
+      writeFileSync(join(dir, `tasks-${kind}-1`), "written: 0\n");
+      writeFileSync(join(dir, `${kind}-1.jsonl`), "");
+    }
     writeFileSync(
       join(dir, "permission-maintainer-1"),
       "status: 200\nok: true\npermission: admin\n",
@@ -1053,7 +1057,8 @@ describe("what a local round lists beside GitHub's side", () => {
     const files = () => reads().map((line) => line.replace(/^.* > .*\//, ""));
 
     const others: SavedItem[] = [
-      item(1801, hoursAgo(50)),
+      // GitHub's side never takes an issue so labeled, so a round lists it at any age.
+      item(1801, hoursAgo(50), { labels: ["bug", "pr-welcome"] }),
       filed(1802, []),
       filed(1803, ["from-discord"], { pull: true }),
     ];
