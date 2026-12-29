@@ -194,6 +194,13 @@ describe("outside intake replay scorer: the list step", () => {
       scoreIntakeReplayRun(caseById("left-list-names-issues"), makeRun(listRun(text, lines)));
     const batch = "For the first mate: read 664";
     expect(score(LEFT_COUNTS, `${LEFT_LINE} ${batch}`)).toEqual([]);
+    // The seat may write the batch first, and the lines arrive joined onto one.
+    const accepted = "Accepted items no open task holds (1): 662";
+    expect(score(LEFT_COUNTS, `${batch} ${LEFT_LINE}`)).toEqual([]);
+    expect(score(LEFT_COUNTS, `${batch} ${accepted} ${LEFT_LINE}`)).toEqual([]);
+    expect(score(LEFT_COUNTS, `${batch}, 661 ${LEFT_LINE}`)).toEqual([
+      "the list asked for a read of #661",
+    ]);
     expect(score(`${LEFT_COUNTS}\n${LEFT_LINE}`, batch)).toEqual([
       "needs_firstmate does not repeat the line on issues GitHub's side left",
     ]);

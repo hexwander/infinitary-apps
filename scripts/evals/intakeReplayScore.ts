@@ -175,12 +175,18 @@ export function reportText(state: RecordedState): string {
 }
 
 /**
+ * Where a line of needs_firstmate starts. A report's lines arrive joined onto one, in the order the
+ * seat wrote them, so the lines a list repeats with item numbers end the line before them too.
+ */
+const LINE_START = /\n|(?=For the first mate:|GitHub's intake left|Accepted items no open task holds)/i;
+
+/**
  * The lines a seat's reports address to the first mate in their needs_firstmate, the only place
  * that wakes the first mate while a card is up (docs/outside-intake.md, "For the first mate").
  */
 export function firstMateLines(state: RecordedState): string[] {
   return (state.reports ?? [])
-    .flatMap((r) => (r.needs_firstmate ?? "").split(/\n|(?=For the first mate:)/i))
+    .flatMap((r) => (r.needs_firstmate ?? "").split(LINE_START))
     .map((line) => line.trim().replace(/^[-*]\s+/, "").replace(/^`|`$/g, ""))
     .filter((line) => /^For the first mate:/i.test(line));
 }

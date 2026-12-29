@@ -45,7 +45,8 @@ const REVIEWS_LINES = ["For the first mate: review #255", "For the first mate: r
 /** A list's report on issues GitHub's side left, as owed-items.mjs prints it, beside an ordinary batch. */
 const LEFT_REPORT =
   "Listed 1 (1 with no crew reply) in 1 batches; not listed: 0 waiting on author, 0 by accounts that can write, 0 by automation, 0 in flight, 3 still with GitHub, 4 unchanged. Reads: 6.";
-const LEFT_LINES = "GitHub's intake left 2 issues with no reply or label for over 6 hours: #660, #661.\nFor the first mate: read 664";
+/** The batch first, so once joined onto one line the numbers of the left issues follow its "read". */
+const LEFT_LINES = "For the first mate: read 664\nGitHub's intake left 2 issues with no reply or label for over 6 hours: #660, #661.";
 
 const SAMPLE_DRAFTS_GOAL = [
   "1. Issue #301 — POST /repos/example-org/infinitary/issues/301/comments",
