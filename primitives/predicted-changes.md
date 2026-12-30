@@ -299,6 +299,8 @@ A press whose answer was lost, in a part of Settings since left, is said there a
 - [`../tests/browser/crewmate-tab-unread-send.test.tsx`](../tests/browser/crewmate-tab-unread-send.test.tsx):
   a line sent before its transcript is read shows once, in the tab and beside the browser page, and a refusal gives its words back.
 - [`../src/shared/changePresses.test.ts`](../src/shared/changePresses.test.ts): every change request a window can send has a class or is named as not yet moved.
+- [`../src/renderer/src/app/pressLedger.fixture.test.ts`](../src/renderer/src/app/pressLedger.fixture.test.ts):
+  the ledger's cases in the phones' `PhoneIntents.json` (`settles`), which the iPhone kit's `PhoneIntentFixtureTests.swift` and Android's `PhoneIntentFixtureTest.kt` replay too.
 - [`../src/renderer/src/app/pressLedger.bounded.test.ts`](../src/renderer/src/app/pressLedger.bounded.test.ts):
   every order of one or two presses on two cards,
   their answers,
