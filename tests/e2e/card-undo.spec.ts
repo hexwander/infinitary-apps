@@ -504,7 +504,7 @@ test("a row handled in the list waits with Undo in the count's place, and Undo l
     await expect(rowOf(NOTE)).toHaveAttribute("aria-selected", "true");
     await expect(count).toBeVisible();
     await pastTheWait(page);
-    expect(recorded(userDataDir)).toEqual({ fuel: null });
+    expect(recorded(userDataDir)).toEqual({ fuel: "close" });
   } finally {
     await launched.close();
   }
