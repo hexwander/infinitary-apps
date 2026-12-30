@@ -36,7 +36,6 @@ import {
   expectCardSeen,
   expectEndedCard,
   noteDone,
-  pagerAt,
   showCard,
   shownCard,
   shownEntry,
@@ -57,6 +56,7 @@ import { focusOn, pressKey, pressWindowKey, runFromSearch, untilFocused } from "
 
 const GO = "Take the east harbour";
 const NOTE = "The tide tables are in";
+const FUEL = "The survey boat is fuelled";
 const SETTINGS = "Connect the harbour calendar";
 const OPEN = "Open Settings";
 const DROP = "Drop the winter survey";
@@ -120,6 +120,7 @@ const recorded = (userDataDir: string): Record<string, string | null> =>
   );
 
 const undo = (page: Page) => page.locator("[data-card-undo]");
+const nextCard = (page: Page) => page.getByRole("button", { name: "Next card", exact: true });
 const undoes = (choice: string) => m.phoneCardsSwipeUndoChoice({ choice });
 const press = (page: Page, name: string) =>
   shownEntry(page).getByRole("button", { name, exact: true }).click();
@@ -152,11 +153,12 @@ test("a choice waits 4 seconds with Undo in the count's place, and Undo brings i
       await expect(undo(page)).toHaveAccessibleName(undoes(GO));
       await expect(shownCard(page, CREW.title)).toHaveCount(0);
       // Undo stands where the arrows and the count stood.
-      await expect(pagerAt(page, 1, 2)).toHaveCount(0);
+      await expect(nextCard(page)).toBeHidden();
       expect(recorded(userDataDir)).toEqual({});
       await expect.poll(() => recorded(userDataDir)).toEqual({ [CREW.id]: "go" });
       expect(Date.now() - before).toBeGreaterThanOrEqual(4_000);
       await expect(undo(page)).toHaveCount(0);
+      await expect(nextCard(page)).toBeVisible();
     });
 
     await test.step("Undo shows the same page with its pick, note, file, picture and caret, and nothing is sent", async () => {
@@ -475,23 +477,34 @@ test("a row handled in the list waits with Undo in the count's place, and Undo l
   const userDataDir = seeded([
     { ...HARBOUR, actions: choice(GO) },
     { id: "note", title: NOTE, actions: [] },
+    { id: "fuel", title: FUEL, actions: [] },
   ]);
   const launched = await launchApp({ userDataDir, withMockProvider: true });
   const { page } = launched;
   try {
     await page.locator('[data-card-view-switch] [data-card-view="list"] button').click();
     const list = page.locator("[data-card-list-resting]");
-    const row = list.getByRole("option").filter({ hasText: NOTE });
-    await row.hover();
-    await expect(row.locator("[data-list-row-quick]")).toHaveCSS("opacity", "1");
-    await row.locator("[data-answer-done-control]").click();
-    await expect(row).toHaveCount(0);
-    await expect(undo(page)).toHaveAccessibleName(undoes(m.cardGotIt()));
-    await expect(page.locator("[data-card-list-count]")).toHaveCount(0);
+    const count = page.locator("[data-card-list-count]");
+    const rowOf = (title: string) => list.getByRole("option").filter({ hasText: title });
+    const done = async (title: string) => {
+      const row = rowOf(title);
+      await row.hover();
+      await expect(row.locator("[data-list-row-quick]")).toHaveCSS("opacity", "1");
+      await row.locator("[data-answer-done-control]").click();
+      await expect(row).toHaveCount(0);
+      await expect(undo(page)).toHaveAccessibleName(undoes(m.cardGotIt()));
+    };
+    await expect(count).toBeVisible();
+    await done(FUEL);
+    await expect(list).toBeVisible();
+    await expect(count).toBeHidden();
+    // One card left: the list gives way to it, and Undo brings the list back.
+    await done(NOTE);
     await undo(page).click();
-    await expect(row).toHaveAttribute("aria-selected", "true");
+    await expect(rowOf(NOTE)).toHaveAttribute("aria-selected", "true");
+    await expect(count).toBeVisible();
     await pastTheWait(page);
-    expect(recorded(userDataDir)).toEqual({});
+    expect(recorded(userDataDir)).toEqual({ fuel: null });
   } finally {
     await launched.close();
   }
