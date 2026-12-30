@@ -128,6 +128,7 @@ import {
 } from "./entryView";
 import { entryCrewmateWorking, entryWorking } from "./entryWorking";
 import type { StackedCardProps } from "./StackedCard";
+import { LoneUndoPress, UndoPress } from "./UndoPress";
 import { useColumnBand, useColumnFocusRequest } from "./useColumnFocus";
 import {
   CARD_COLUMN,
@@ -1021,15 +1022,22 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     const entry = shellRef.current?.querySelector<HTMLElement>('[data-stage-entry="shown"]');
     if (!entry || entry.inert) return;
     focusedVisit.current = cardFocusRequest;
-    const since = useShellStore.getState().cardFocusPresses;
+    const { cardFocusPresses: since, cardFocusField } = useShellStore.getState();
+    // On a phone's screen the field would bring its keyboard up over the card.
+    const field = cardFocusField && !phone;
     oncePressesHeard(() => {
       if (useShellStore.getState().cardFocusRequest !== cardFocusRequest) return;
       if (!entry.isConnected || entry.inert || entry.dataset.stageEntry !== "shown") return;
-      if (pressesSoFar() === since)
-        takeFocusFromFrame(entry, (card) => focusWithRing(card, { preventScroll: true }));
+      if (pressesSoFar() !== since) return;
+      takeFocusFromFrame(entry, (card) => {
+        // The field was only hidden, so its caret is where the captain left it.
+        const own = field && card.querySelector<HTMLElement>("[data-card-reply] textarea");
+        if (own) own.focus({ preventScroll: true });
+        else focusWithRing(card, { preventScroll: true });
+      });
     });
     useShellStore.setState({ cardFocusTarget: null });
-  }, [cardFocusTarget, cardFocusRequest, stage.revealed, cardId]);
+  }, [cardFocusTarget, cardFocusRequest, stage.revealed, cardId, phone]);
 
   const viewing = viewer !== null && viewer.cardId === cardId ? viewer : null;
   useEffect(() => {
@@ -1213,10 +1221,13 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   // first of the cards that wait unseen on their press, if any.
   const exit = card ? undefined : (stage.outgoing ?? stage.waiting[0])?.view;
   const unseen = !card && !stage.outgoing;
+  const undoes = useShellStore((s) => s.waitingPress !== null);
+  // After the last card Undo stands alone; the phone layout's stands beside the message box.
+  const undoAlone = !card && !phone && !isCardOverlayPage() && <LoneUndoPress shift={cardShift} />;
   const layerCard = card ?? exit?.entry;
   const layerView = view ?? exit?.view;
   lentStage.current = null;
-  if (!layerCard || !layerView) return null;
+  if (!layerCard || !layerView) return undoAlone || null;
 
   const onCardAction: StackedCardProps["onAction"] = (
     actionId,
@@ -1473,6 +1484,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   };
   return (
     <>
+      {undoAlone}
       {foldsRails && !maximized && view && cardId && (view.threadOpen || canRestoreLonePanels) && (
         <FoldedRailTabs
           left={layout.left > 0}
@@ -1564,7 +1576,11 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
                 // belongs only to the measured shell's height.
                 transition: maximized || sizeChanged ? "none" : STAGE_LIFT_EASE,
                 ...(maximized
-                  ? { "--card-max-height": maximizedHeight(drawsLane(shown.length, viewSwitch)) }
+                  ? {
+                      "--card-max-height": maximizedHeight(
+                        drawsLane(shown.length, viewSwitch, undoes),
+                      ),
+                    }
                   : {}),
               } as CSSProperties)),
           ...(unseen ? { visibility: "hidden", pointerEvents: "none" } : {}),
@@ -1592,6 +1608,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           nextKeys={nextKeys}
           newKeys={newKeys}
           viewSwitch={viewSwitch}
+          undo={card && undoes ? <UndoPress /> : undefined}
           pagerView={conversationOn ? "conversation" : listing ? "list" : "stack"}
         >
           {lines && card && !sideColumns && (
