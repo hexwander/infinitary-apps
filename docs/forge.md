@@ -3050,6 +3050,9 @@ so the earlier version's files count as the change's own.
 Where those commits cannot be told apart, the combine leaves the change out, and the count reads from the version as it stands.
 A change on another computer is counted the same way there; one whose computer predates this (`own-earlier-line-count.md`) counts from the version as it stands.
 The nearest version is found in one read of the history for all of them together (`nearestAncestor`, `src/core/workspace/ancestry.ts`), so a long batch history adds no git command.
+A version whose history the clone cannot read is one the change does not build on;
+the damaged version is then found by halves and asked about alone,
+so the other versions answer as before (`readablyHeldIn`).
 The count is the net diff from that version, not a sum of each commit's edits or of the batch's changes.
 A review round counts the reviewed version from the same batch versions (`countBasesOf`, `src/core/orchestrator/reviewCarry.ts`),
 so a change built on a waiting batch's version reads its own size in the review history and on the first mate's task row,
