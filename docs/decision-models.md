@@ -380,22 +380,26 @@ The listed uses are:
   What each direction's own words say about merging is a second question kept the same way (`wordsQuestion`, `WORDS_READING`, `src/core/decisions/mergeWords.ts`), and it is read before the first:
   they permit some merges,
   permit some and forbid others,
-  permit merges only into a branch other than the project's main line,
+  permit merges only into a branch other than the main line,
   only ask first,
   forbid the app some merges,
-  forbid it every merge,
+  forbid it every merge into the main line,
   or say nothing about merging,
   such as an order for screenshots.
   Words that let some changes merge and leave the others to ask first,
   such as "everything else asks first",
   permit some merges and forbid none:
   a change counts as forbidden only when the app may not merge it even with the person's yes.
-  Words whose only leave is for such a branch, such as staging, permit no merge without a click,
+  The main line is main, master, trunk or develop, whichever a project uses,
+  since the words are read without the project.
+  Words whose only leave is for another branch, such as staging, permit no merge without a click,
   into that branch either.
+  Words that keep the app out of the main line for good read as forbidding every merge into it even when they permit merges elsewhere, such as "staging freely, never main",
+  and hold merges into that other branch too, also in a project that merges on its own.
   Only words read as permitting can carry a merge,
   so an answer citing any other direction becomes unsure,
   and the merge question offers no merge option for a direction whose words were read as permitting none.
-  A direction that forbids the app every merge makes the offer ask whatever else was answered (`banHolding`).
+  A direction that forbids the app every merge into the main line makes the offer ask whatever else was answered (`banHolding`).
   One that forbids only some merges is judged by the merge question, which offers to ask naming it:
   an answer that names it asks,
   one that says no direction covers the change or that another permits it weighed the ban and stands,

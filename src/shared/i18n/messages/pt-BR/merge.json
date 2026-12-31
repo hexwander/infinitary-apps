@@ -90,7 +90,7 @@
   "mergeStartSetItem": "Definido pelo seu imediato ao iniciar esta tarefa, conforme o item {item} da sua diretriz {id}.",
   "mergeWaitsForReview": "Esta mesclagem espera você responder à revisão:",
   "mergeWordsAsks": "Uma diretriz deixa as mesclagens a seu critério.",
-  "mergeWordsBansAll": "Uma diretriz proíbe ao app qualquer mesclagem.",
+  "mergeWordsBansAll": "Uma diretriz proíbe ao app qualquer mesclagem no branch principal.",
   "mergeWordsBansSome": "Uma diretriz proíbe ao app algumas mesclagens.",
   "mergeWordsNothing": "Uma diretriz não diz quem mescla.",
   "mergeWordsPermits": "Uma diretriz permite mesclar algumas mudanças sem perguntar a você.",

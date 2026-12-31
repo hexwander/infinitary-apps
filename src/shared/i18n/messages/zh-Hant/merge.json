@@ -90,7 +90,7 @@
   "mergeStartSetItem": "由你的大副在這項任務開始時依據你的指示 {id} 第 {item} 項設定。",
   "mergeWaitsForReview": "此合併會等你回答審查的問題：",
   "mergeWordsAsks": "指示將合併交由你決定。",
-  "mergeWordsBansAll": "指示禁止應用程式進行任何合併。",
+  "mergeWordsBansAll": "指示禁止應用程式把任何變更合併到主分支。",
   "mergeWordsBansSome": "指示禁止應用程式進行某些合併。",
   "mergeWordsNothing": "指示沒有說明由誰合併。",
   "mergeWordsPermits": "指示允許部分變更不詢問你就合併。",

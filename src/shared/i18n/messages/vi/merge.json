@@ -90,7 +90,7 @@
   "mergeStartSetItem": "Do thuyền phó của bạn đặt khi tác vụ này bắt đầu, theo mục {item} trong chỉ dẫn {id} của bạn.",
   "mergeWaitsForReview": "Lần gộp này đang chờ bạn trả lời lượt rà soát:",
   "mergeWordsAsks": "Chỉ dẫn để bạn quyết định việc hợp nhất.",
-  "mergeWordsBansAll": "Chỉ dẫn cấm ứng dụng thực hiện mọi lần hợp nhất.",
+  "mergeWordsBansAll": "Chỉ dẫn cấm ứng dụng thực hiện mọi lần hợp nhất vào nhánh chính.",
   "mergeWordsBansSome": "Chỉ dẫn cấm ứng dụng thực hiện một số lần hợp nhất.",
   "mergeWordsNothing": "Chỉ dẫn không nói ai là người hợp nhất.",
   "mergeWordsPermits": "Chỉ dẫn cho phép hợp nhất một số thay đổi mà không hỏi bạn.",

@@ -90,7 +90,7 @@
   "mergeStartSetItem": "Von deinem ersten Offizier beim Start dieser Aufgabe festgelegt, gemäß Punkt {item} deiner Anweisung {id}.",
   "mergeWaitsForReview": "Das Zusammenführen wartet auf deine Antworten zu diesen Review-Fragen:",
   "mergeWordsAsks": "Eine Anweisung überlässt dir Zusammenführungen.",
-  "mergeWordsBansAll": "Eine Anweisung verbietet der App jede Zusammenführung.",
+  "mergeWordsBansAll": "Eine Anweisung verbietet der App jede Zusammenführung in den Hauptbranch.",
   "mergeWordsBansSome": "Eine Anweisung verbietet der App manche Zusammenführungen.",
   "mergeWordsNothing": "Eine Anweisung sagt nicht, wer zusammenführt.",
   "mergeWordsPermits": "Eine Anweisung lässt manche Änderungen zusammenführen, ohne dich zu fragen.",

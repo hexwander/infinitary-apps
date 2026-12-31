@@ -90,7 +90,7 @@
   "mergeStartSetItem": "このタスクの開始時に、指示 {id} の項目 {item} に基づいて一等航海士が設定しました。",
   "mergeWaitsForReview": "このマージは、レビューへのあなたの回答を待っています：",
   "mergeWordsAsks": "指示により、マージはあなたが判断します。",
-  "mergeWordsBansAll": "指示は、アプリによるすべてのマージを禁じています。",
+  "mergeWordsBansAll": "指示は、アプリによるメインブランチへのすべてのマージを禁じています。",
   "mergeWordsBansSome": "指示は、アプリによる一部のマージを禁じています。",
   "mergeWordsNothing": "指示は、だれがマージするかを述べていません。",
   "mergeWordsPermits": "指示は、一部の変更をあなたに確認せずにマージすることを認めています。",

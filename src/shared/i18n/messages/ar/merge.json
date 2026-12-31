@@ -90,7 +90,7 @@
   "mergeStartSetItem": "ضبطه نائب القبطان عند بدء هذه المهمة وفق البند {item} من توجيهك {id}.",
   "mergeWaitsForReview": "ينتظر هذا الدمج إجابتك عن المراجعة:",
   "mergeWordsAsks": "يترك التوجيه قرار الدمج لك.",
-  "mergeWordsBansAll": "يمنع التوجيه التطبيق من أي دمج.",
+  "mergeWordsBansAll": "يمنع التوجيه التطبيق من أي دمج في الفرع الرئيسي.",
   "mergeWordsBansSome": "يمنع التوجيه التطبيق من بعض عمليات الدمج.",
   "mergeWordsNothing": "لا يذكر التوجيه من يدمج.",
   "mergeWordsPermits": "يسمح التوجيه بدمج بعض التغييرات دون سؤالك.",

@@ -90,7 +90,7 @@
   "mergeStartSetItem": "Ustawione przez twojego pierwszego oficera przy starcie tego zadania, zgodnie z punktem {item} twojej wytycznej {id}.",
   "mergeWaitsForReview": "To scalenie czeka, aż odpowiesz na recenzję:",
   "mergeWordsAsks": "Wytyczna zostawia scalanie tobie.",
-  "mergeWordsBansAll": "Wytyczna zabrania aplikacji wszystkich scaleń.",
+  "mergeWordsBansAll": "Wytyczna zabrania aplikacji wszystkich scaleń do głównej gałęzi.",
   "mergeWordsBansSome": "Wytyczna zabrania aplikacji niektórych scaleń.",
   "mergeWordsNothing": "Wytyczna nie mówi, kto scala.",
   "mergeWordsPermits": "Wytyczna pozwala scalać niektóre zmiany bez pytania ciebie.",

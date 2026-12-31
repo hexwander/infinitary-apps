@@ -90,7 +90,7 @@
   "mergeStartSetItem": "Set by your first mate at the start, from item {item} of your direction {id}.",
   "mergeWaitsForReview": "This merge waits until you answer the review:",
   "mergeWordsAsks": "A direction leaves merges to you.",
-  "mergeWordsBansAll": "A direction forbids the app every merge.",
+  "mergeWordsBansAll": "A direction forbids the app every merge into the main branch.",
   "mergeWordsBansSome": "A direction forbids the app some merges.",
   "mergeWordsNothing": "A direction does not say who merges.",
   "mergeWordsPermits": "A direction lets some changes merge without asking you.",

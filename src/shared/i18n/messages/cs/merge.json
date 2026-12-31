@@ -90,7 +90,7 @@
   "mergeStartSetItem": "Nastavil váš první důstojník na začátku podle bodu {item} vaší zásady {id}.",
   "mergeWaitsForReview": "Toto sloučení čeká na vaše odpovědi k posouzení:",
   "mergeWordsAsks": "Zásada nechává slučování na vás.",
-  "mergeWordsBansAll": "Zásada zakazuje aplikaci každé sloučení.",
+  "mergeWordsBansAll": "Zásada zakazuje aplikaci každé sloučení do hlavní větve.",
   "mergeWordsBansSome": "Zásada zakazuje aplikaci některá sloučení.",
   "mergeWordsNothing": "Zásada neříká, kdo slučuje.",
   "mergeWordsPermits": "Zásada dovoluje sloučit některé změny, aniž by se vás ptala.",
