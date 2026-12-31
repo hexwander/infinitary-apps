@@ -327,10 +327,9 @@ const PLACES: Record<string, (dir: string, clone: string, origin: string) => unk
   "a person's notes": (dir) => write(join(dir, "plan.txt"), "typed by hand\n"),
   "a person's clone": (dir, _clone, origin) =>
     git(dirname(origin), ["clone", "--quiet", origin, dir]),
-  "a person's worktree of the app's clone": async (dir, clone) => {
-    await git(clone, ["worktree", "prune"]);
-    await git(clone, ["worktree", "add", "--quiet", "--detach", dir, "main"]);
-  },
+  // Forced, since git may still have the task's missing copy registered at this place.
+  "a person's worktree of the app's clone": (dir, clone) =>
+    git(clone, ["worktree", "add", "--quiet", "--force", "--detach", dir, "main"]),
   "the task's files, their .git gone": (dir) => write(join(dir, "README.md"), "# website\n"),
 };
 
