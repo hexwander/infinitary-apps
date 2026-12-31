@@ -31,6 +31,7 @@ import com.getinfinitary.kit.TurnMark
 import com.getinfinitary.kit.PinnedStandbyDialer
 import com.getinfinitary.kit.StandbyLink
 import com.getinfinitary.kit.secretsHome
+import com.getinfinitary.kit.PhoneDialer
 import com.getinfinitary.kit.PinnedDialer
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneRunFacts
@@ -104,6 +105,8 @@ class PhoneHome(
     private val glanceColors: StateFlow<PhoneGlance.Colors?> = MutableStateFlow(null),
     /** What this run says with each use event (`PhoneRunRecord`); a screen test's home has none and notes no use. */
     private val run: PhoneRunFacts? = null,
+    /** How each kept computer is dialed: pinned to its own key, except in a screen test. */
+    private val dialer: ((JoinedMac) -> PhoneDialer)? = null,
 ) {
     sealed interface Screen {
         /** The first screen; while a computer is kept it is the way to add another, and Cancel returns to that computer. */
@@ -332,7 +335,7 @@ class PhoneHome(
     }
 
     private fun session(mac: JoinedMac): PhoneSession {
-        val session = PhoneSession(mac, PinnedDialer({ mac.pin }, keys), scope, appVersion, tailscale = tailscaleRoute, awake = SystemClock::elapsedRealtime, run = run)
+        val session = PhoneSession(mac, dialer?.invoke(mac) ?: PinnedDialer({ mac.pin }, keys), scope, appVersion, tailscale = tailscaleRoute, awake = SystemClock::elapsedRealtime, run = run)
         session.onMacChanged = { changed ->
             val next = _kept.value.update(changed)
             if (next != _kept.value) runCatching { store.write(next) }.onSuccess { _kept.value = next }

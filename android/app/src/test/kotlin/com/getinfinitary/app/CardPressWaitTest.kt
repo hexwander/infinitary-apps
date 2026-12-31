@@ -2,6 +2,8 @@ package com.getinfinitary.app
 
 import android.app.Application
 import android.view.KeyEvent
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -16,9 +18,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import com.getinfinitary.kit.JoinedMac
 import com.getinfinitary.kit.PhoneCardRequest
+import com.getinfinitary.kit.PhoneDialer
 import com.getinfinitary.kit.PhoneJson
+import com.getinfinitary.kit.PhoneKeptMacs
 import com.getinfinitary.kit.PhoneMessages
+import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneSwipeToDecide
 import com.getinfinitary.kit.StandInComputer
@@ -177,11 +183,32 @@ class CardPressWaitTest : PhoneScreenFixture() {
         assertEquals(emptyList<String>(), answers())
     }
 
-    /** The rule: turning to another computer sends the waiting choice before the phone lets go of the one it was made on. */
+    /**
+     * The rule: turning to another computer sends the waiting choice before the phone lets go of the one it was made on,
+     * which has 2 seconds to answer.
+     */
     @Test fun turningToAnotherComputerSendsTheWaitingChoice() {
-        val session = home(listOf(chart, buoys), swipe = false)
+        val laptop = JoinedMac(listOf("10.0.0.4:47623"), "b".repeat(43), "phone-2", "Laptop")
+        JoinedStore(context.noBackupFilesDir).write(PhoneKeptMacs(mac, listOf(laptop)))
+        val other = StandInComputer()
+        val home = PhoneHome(context, scope, "1.0.0", dialer = { kept -> PhoneDialer { if (kept.pin == mac.pin) computer else other } })
+        compose.setContent {
+            val screen by home.screen.collectAsState()
+            PhoneLook(dark = false) { (screen as? PhoneHome.Screen.Joined)?.let { PhoneWorkspace(home, it.session, null) } }
+        }
+        val session = (home.screen.value as PhoneHome.Screen.Joined).session
+        session.start()
+        until { computer.sent.isNotEmpty() }
+        computer.welcome(seq = 0, catchUp = "reload")
+        until { computer.answer(JsonArray(listOf(chart, buoys))); session.reach.value == PhoneReach.InReach }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
         tap("card-action-publish", "c-chart")
-        compose.runOnUiThread { session.sendsHeld!!() }
+        assertEquals(emptyList<String>(), answers())
+
+        assertTrue(home.show(laptop.pin))
         until { answers() == listOf("c-chart publish") }
+        assertEquals("The phone stays with the computer until it answers", null, computer.cancelled)
+        until { computer.answer(JsonArray(listOf(buoys))); computer.cancelled != null }
     }
 }
