@@ -131,6 +131,8 @@ import XCTest
         let north = try XCTUnwrap(projects.first { $0["name"] as? String == "north-pier" }?["id"] as? String)
         var failure: Error?
         do { try await focusMeanwhile(session, on: north) } catch { failure = error }
+        let cleared = try await home("project-filter-clear")
+        XCTAssertEqual(cleared["left"] as? Int, 0, "The projects' cards stayed for the checks that share this home")
         _ = try await home("remove")
         if let failure { throw failure }
         #else
