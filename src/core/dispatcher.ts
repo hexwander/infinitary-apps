@@ -374,6 +374,9 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
   const accounts = accountHandlers(services);
   const signInActions = signInActionHandlers(services, {
     stoppable,
+    get named() {
+      return services.deviceSignIns.named;
+    },
     reapplyCustomFile: () => options.customApiFile?.reapply(),
   });
   const flowBridge = {
@@ -399,11 +402,15 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     },
   };
   const replyAuthPrompt = async (promptId: string, value: string | null, signInId?: string) => {
+    if (signInId && services.deviceSignIns.named.has(signInId))
+      return services.deviceSignIns.named.answer(signInId, promptId, value);
     const computer = services.computerPort.forSignIn(signInId);
     if (!computer) throw new Error("That sign-in is no longer running.");
     return computer.signIns.answer(promptId, value, flowBridge, signInId);
   };
   const cancelAuth = async (signInId?: string) => {
+    if (signInId && services.deviceSignIns.named.has(signInId))
+      return services.deviceSignIns.named.cancel(signInId);
     const computer = services.computerPort.forSignIn(signInId);
     if (!computer) return { ok: true as const };
     return computer.signIns.cancel(flowBridge, signInId);
@@ -1499,6 +1506,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       replyAuthPrompt(promptId, value, signInId),
 
     "inf:auth:cancel": (signInId) => cancelAuth(signInId),
+    "inf:auth:flow": (signInId) => services.deviceSignIns.flows.view(signInId),
 
     "inf:observe:enabled": () => ({ enabled: services.observe.enabled }),
 
