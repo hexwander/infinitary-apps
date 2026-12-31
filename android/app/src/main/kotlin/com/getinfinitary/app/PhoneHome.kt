@@ -207,6 +207,8 @@ class PhoneHome(
     private var clearing: Job? = null
     /** Writes the widget's record of the computer shown (`watchGlance`); declared before `init`, which opens one. */
     private var glancing: Job? = null
+    /** The sessions turned from whose held choice is still on its way; declared before `init`, which opens one. */
+    private val going = mutableMapOf<PhoneSession, Job>()
 
     /**
      * Tailscale in this app (docs/android.md, "Tailscale in this app"): off until the person turns it on, it runs while
@@ -265,9 +267,6 @@ class PhoneHome(
 
     /** True while the first screen shows over a kept computer, so it offers Cancel and no sample. */
     val adding: Boolean get() = _screen.value == Screen.Join && _kept.value.shown != null
-
-    /** The sessions turned from whose held choice is still on its way. */
-    private val going = mutableMapOf<PhoneSession, Job>()
 
     /**
      * Stops the session of a computer the phone turns from, once the choice Undo still held there went, as the desktop's
