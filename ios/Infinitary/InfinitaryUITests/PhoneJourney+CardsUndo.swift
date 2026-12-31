@@ -16,6 +16,7 @@ extension PhoneJourney {
         let fixture = try await home("tap-wait-fixture")
         let berth = try XCTUnwrap(fixture["berth"] as? String)
         let flag = try XCTUnwrap(fixture["flag"] as? String)
+        let horn = try XCTUnwrap(fixture["horn"] as? String)
         let slip = try XCTUnwrap(fixture["slip"] as? String)
         let aside = try XCTUnwrap(fixture["aside"] as? String)
         let note = try XCTUnwrap(fixture["note"] as? String)
@@ -52,21 +53,24 @@ extension PhoneJourney {
 
         // 2. The next press sends the waiting one first, and waits itself. Every card is read before, so the flag comes up
         // with its buttons drawn: a card's first drawing can outlast the wait, which then sends the choice with no press.
-        for title in [flag, slip, aside, note, berth] { showCard(title); waitForShownBodyRevealed() }
+        for title in [flag, horn, slip, aside, note, berth] { showCard(title); waitForShownBodyRevealed() }
         let booked = try await pressChoice("book-berth")
         let raise = app.buttons["card-action-raise"].firstMatch
         waitUntilEnabled(raise)
-        let raised = try await tapState().now
         tapOnPhone(raise)
         let first = try await readPhoneUntil(10, interval: 0.1, read: { try await tapState() }) { $0.sent["tap-berth"] != nil }
         XCTAssertEqual(first.sent["tap-berth"], "book-berth", "The next press must send the waiting choice: \(first)")
         XCTAssertLessThan(try XCTUnwrap(first.sentAt["tap-berth"]) - booked, 4_000, "The wait's end sent the first choice, not the next press")
         XCTAssertTrue(undo.label.hasSuffix("Raise it"), "Undo must name the newer choice: \(undo.label)")
 
-        // 3. Leaving the app sends the waiting choice.
+        // 3. Leaving the app sends the waiting choice. Nothing stands between this press and leaving, so the 4 seconds are
+        // never spent on another check.
+        showCard(horn)
+        waitForShownBodyRevealed()
+        let sounded = try await pressChoice("sound")
         XCUIDevice.shared.press(.home)
-        let left = try await waitForSent("tap-flag", "raise")
-        XCTAssertLessThan(left - raised, 4_000, "The wait's end sent the choice, not leaving the app")
+        let left = try await waitForSent("tap-horn", "sound")
+        XCTAssertLessThan(left - sounded, 4_000, "The wait's end sent the choice, not leaving the app")
         app.activate()
         reach("Live", timeout: 20)
         XCTAssertFalse(undo.exists, "A choice that went offers no Undo")

@@ -332,12 +332,13 @@ function changeHeldDeckFirst(core: Core): Record<string, string> {
 }
 
 /**
- * The `cards-undo` part's cards, in stack order: a pick to keep, one that leaves with the next press, one later changed
- * on the computer, one put aside, and a note.
+ * The `cards-undo` part's cards, in stack order: a pick to keep, one that leaves with the next press, one that goes as the
+ * person leaves the app, one later changed on the computer, one put aside, and a note.
  */
 const tapWait = {
   berth: { id: "tap-berth", title: "Book the visitor berth" },
   flag: { id: "tap-flag", title: "Raise the harbour flag" },
+  horn: { id: "tap-horn", title: "Sound the fog horn" },
   slip: { id: "tap-slip", title: "Open the slipway" },
   aside: { id: "tap-aside", title: "Order new mooring lines" },
   note: { id: "tap-note", title: "The buoy log is in" },
@@ -353,11 +354,11 @@ const slipway = (core: Core, body: string) =>
     ],
   });
 
-/** Five real cards for the `cards-undo` journey part, whose choices, Got it and minus are tapped (#2904, #2781). */
+/** Six real cards for the `cards-undo` journey part, whose choices, Got it and minus are tapped (#2904, #2781). */
 async function seedTapWaitFixture(core: Core): Promise<Record<string, string>> {
   await clearPhoneCards(core);
   const cards = core.services.supervisor;
-  const { berth, flag, slip, aside, note } = tapWait;
+  const { berth, flag, horn, slip, aside, note } = tapWait;
   seededCardIds.set(
     core,
     new Map([
@@ -383,6 +384,17 @@ async function seedTapWaitFixture(core: Core): Promise<Record<string, string>> {
           actions: [
             { id: "not-now", label: "Not now", declines: true },
             { id: "raise", label: "Raise it", default: true },
+          ],
+        }),
+      ],
+      [
+        horn.id,
+        cards.addFirstmateCard({
+          ...horn,
+          body: "<p>Fog is due at dusk.</p>",
+          actions: [
+            { id: "not-now", label: "Not now", declines: true },
+            { id: "sound", label: "Sound it", default: true },
           ],
         }),
       ],

@@ -33,6 +33,7 @@ class CardsUndoJourney : CardBodyJourney() {
         val fixture = home("tap-wait-fixture")
         val berth = fixture.getString("berth")
         val flag = fixture.getString("flag")
+        val horn = fixture.getString("horn")
         val slip = fixture.getString("slip")
         val aside = fixture.getString("aside")
         val note = fixture.getString("note")
@@ -72,16 +73,20 @@ class CardsUndoJourney : CardBodyJourney() {
         read("tap-berth", berth, "card-action-book-berth")
         val booked = press("card-action-book-berth")
         requireVisible(By.res("card-title").text(flag), "the card after the berth")
-        val raised = press("card-action-raise")
+        press("card-action-raise")
         waitForSent("tap-berth", "book-berth")
         assertTrue("The wait's end sent the first choice, not the next press", tapState().sentAt.getValue("tap-berth") - booked < 4_000)
         assertTrue("Undo names the newer choice\n${dump()}", requireVisible(UNDO, "Undo after the next press").contentDescription.endsWith("Raise it"))
 
-        // 3. Leaving the app sends the waiting choice.
+        // 3. Leaving the app sends the waiting choice. Nothing stands between this press and leaving, so the 4 seconds are
+        // never spent on another check.
+        showCard(horn)
+        waitForShownBodyRevealed()
+        val sounded = press("card-action-sound")
         device.pressHome()
         waitForStop()
-        waitForSent("tap-flag", "raise")
-        assertTrue("The wait's end sent the choice, not leaving the app", tapState().sentAt.getValue("tap-flag") - raised < 4_000)
+        waitForSent("tap-horn", "sound")
+        assertTrue("The wait's end sent the choice, not leaving the app", tapState().sentAt.getValue("tap-horn") - sounded < 4_000)
         bringBack()
         reach()
         requireAbsent(UNDO, "A choice that went offers no Undo")
