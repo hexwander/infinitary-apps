@@ -2032,6 +2032,7 @@ It reads the code and GitHub's runs, and runs nothing from the change on the pro
 For the types, Biome and the checks that only read files, it first asks GitHub for `main`'s checks of that version and goes on reading meanwhile ("Main's checks from GitHub").
 It has the result before its verdict.
 On a crew computer it runs only those GitHub reports as not run, and those over a fix it wrote itself.
+Even those load nothing of the change there: "Main's checks from GitHub" says which it judges by reading, and how it runs the rest.
 
 To see which crew and batch branches the change will meet,
 it runs main's `scripts/intake/branch-conflicts.sh OUT N DAYS FILE...` in the background,
@@ -3537,7 +3538,8 @@ The review's crewmate, before it reads the code:
    asks:
    `github_write` to `POST /repos/{owner}/{repo}/actions/workflows/outside-checks.yml/dispatches` with `{"ref":"main","inputs":{"number":"<N>","commit":"<full commit id>"},"return_run_details":true}`.
    It reads that run once with `read_workflow`, which wakes it when the run ends, and reads the code meanwhile.
-3. Opens the artifact's JSON file with `read_artifact`:
+3. Finds the artifact's JSON file with `download_artifact` and `list` (`checks.json`, or `checks-<index>.json` from a review),
+   and unpacks it into its evidence folder with `file`:
    `merges` says whether git merges the version into `main` by itself,
    `main` which commit of `main` it was laid over,
    `passed` each check that passed,
@@ -3554,6 +3556,25 @@ which the review judges,
 or GitHub had a fault,
 and the crewmate asks once more.
 After a second fault every check counts as not run.
+
+What a check did not run for decides what the crewmate does:
+
+- It would run a file of the change,
+  or the change edits the packages or a `tsconfig`:
+  the crewmate judges that part by reading and never runs the check on a crew computer,
+  since it would run the contributor's code there.
+- It refuses `main` too:
+  it says nothing about the change, and a local run would say the same.
+- It did not end in time, or GitHub had its second fault:
+  the crewmate runs `main`'s checks itself.
+
+That run, and one over a fix it wrote itself, is always `node scripts/intake/review/checks.ts --tree <folder> --head <commit> --out <file>` from `main`,
+never a check's own command,
+because that script lays the version over `main` as data and refuses to load any of it.
+`<folder>` is a clone of its own in the temporary folder, never a worktree, since the script moves that clone's `origin/main`:
+it is checked out at `main` with the packages installed by `pnpm install --frozen-lockfile --ignore-scripts` before the version's commit is fetched into it,
+and deleted after.
+
 When `merges` is false nothing ran ("A version that conflicts with main");
 the checks over the crew's own merge are over a fix it wrote itself,
 until that merge is pushed and is a version GitHub can check.
