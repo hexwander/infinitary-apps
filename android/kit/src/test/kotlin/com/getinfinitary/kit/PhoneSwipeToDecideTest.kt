@@ -372,7 +372,8 @@ class PhoneSwipeToDecideTest {
                     }
                     "undo" -> { hold.current?.let { trackers.getValue(it.token).undone = true }; hold.undo() }
                     "timer" -> current?.let { hold.timerFired(it) } ?: PhoneSwipeHold.Effect.None
-                    "stale-timer" -> stale?.let { hold.timerFired(it) } ?: PhoneSwipeHold.Effect.None
+                    "stale-timer" -> (stale?.let { hold.timerFired(it) } ?: PhoneSwipeHold.Effect.None)
+                        .also { assertEquals("an older choice's timer changes nothing", held to PhoneSwipeHold.Effect.None, hold.current to it) }
                     "flush" -> hold.flush()
                     // The same card read again, as after the computer rewrote only its fact strip.
                     "strip" ->

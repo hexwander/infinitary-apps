@@ -586,6 +586,7 @@ import Testing
                     effect = curToken.map { m.timerFired(token: $0) } ?? .none
                 case .timerStale:
                     effect = oldToken.map { m.timerFired(token: $0) } ?? .none
+                    #expect(m.current == machine.current && effect == .none, "An older choice's timer must change nothing")
                 case .flush:
                     effect = m.flush()
                 case .stripRewritten:
