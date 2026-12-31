@@ -77,7 +77,7 @@ describe("what the two sides agree", () => {
     socket.terminate();
 
     // An iPhone and an Android phone offer the bare extension, naming no limits of their own.
-    const phone = await dialing(await at.join("phone", "Phone"), {});
+    const phone = await dialing(await at.join("view", "Phone"), {});
     let agreed = "";
     phone.once("upgrade", (response) => {
       agreed = String(response.headers["sec-websocket-extensions"]);
@@ -124,11 +124,13 @@ describe("what the two sides agree", () => {
     const at = await home({ localDoor: door });
     await at.connection.settled();
     const uncompressed = await bareHome(false);
-    for (const socket of [
-      await olderDevice(await at.join()),
-      await dialHome(uncompressed.grant),
-      await dialLocalDoor(door),
+    const older = await at.join();
+    for (const dial of [
+      () => olderDevice(older),
+      () => dialHome(uncompressed.grant),
+      () => dialLocalDoor(door),
     ]) {
+      const socket = await dial();
       await once(socket, "open");
       expect(socket.extensions).toBe("");
       socket.terminate();
