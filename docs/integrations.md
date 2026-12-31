@@ -1175,6 +1175,8 @@ Google's notice offers Replace client file beside its accept and Cancel,
 on the chip's notice and on that of a row that asks to sign in again:
 it opens the setup,
 and the file kept before stays until another is taken.
+Under the buttons, one line says what the client file is and that the person added it in setup (`integrationsGoogleClientAbout`), shown only while Replace client file is;
+it stays out of `GOOGLE_NOTICE`, whose words are the English Google reviewed.
 The chip's notice also offers Remove client file,
 which forgets that file and its secret (`inf:integrations:forget-client`,
 the binding's `forgetClient`) and opens the setup;
