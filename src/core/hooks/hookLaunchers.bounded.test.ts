@@ -68,7 +68,7 @@ const STARTED = [
   { words: ["hooks/guard.sh"], file: "hooks/guard.sh", text: SHELL },
 ];
 
-/** Whether this computer has a program: macOS has no `timeout`. */
+/** Whether this computer has a program: an older macOS has no `timeout`. */
 const has = (program: string) => spawnSync("/bin/sh", ["-c", `command -v ${program}`]).status === 0;
 
 /** Programs that start another, each with options it takes before that one. */
@@ -89,6 +89,17 @@ const PROGRAMS = [
     : []),
   ...(has("timeout") ? [["nice", "timeout", "5", "env"]] : []),
 ];
+/** Run as root only on a GitHub runner, never on a person's computer that asks for no password. */
+const ROOT =
+  process.platform === "linux" &&
+  process.env.GITHUB_ACTIONS === "true" &&
+  spawnSync("sudo", ["-n", "true"]).status === 0;
+/** `sudo` in front, which hands the hook's environment on only when told to. */
+const AS_ROOT = [
+  ["sudo", "-nE"],
+  ["sudo", "-n", "-u", "root", "--preserve-env=CLAUDE_PROJECT_DIR", "timeout", "5"],
+  ["sudo", "-nE", "GUARD=on", "nice", "-n", "5", "env"],
+];
 /** A shell's own words that start a program, which a hook with args has none of. */
 const WORDS = [["command"], ["exec"], ["GUARD=on", "command", "nice"]];
 
@@ -98,64 +109,69 @@ const WORDS = [["command"], ["exec"], ["GUARD=on", "command", "nice"]];
  * copy's file of that name never runs - the kept copy runs, or the hook is
  * Not run, or it stops the call.
  */
-it.skipIf(process.platform === "win32")(
-  "never runs the working copy's script through a program that starts another",
-  { timeout: 120_000 },
-  async () => {
-    const cases = STARTED.flatMap((started) => [
-      ...[...PROGRAMS, ...WORDS].map((lead) => ({
-        ...started,
-        hook: { command: [...lead, ...started.words].join(" ") } as Hook,
-      })),
-      ...PROGRAMS.map(([command = "", ...lead]) => ({
-        ...started,
-        hook: { command, args: [...lead, ...started.words] } as Hook,
-      })),
-    ]);
-    expect(cases).toHaveLength(4 * (2 * PROGRAMS.length + 3));
+describe.each([
+  { through: "a program that starts another", programs: PROGRAMS, words: WORDS, here: true },
+  { through: "sudo", programs: AS_ROOT, words: [], here: ROOT },
+])("a script started through $through", ({ programs, words, here }) => {
+  it.skipIf(process.platform === "win32" || !here)(
+    "never runs from the working copy",
+    { timeout: 120_000 },
+    async () => {
+      const cases = STARTED.flatMap((started) => [
+        ...[...programs, ...words].map((lead) => ({
+          ...started,
+          hook: { command: [...lead, ...started.words].join(" ") } as Hook,
+        })),
+        ...programs.map(([command = "", ...lead]) => ({
+          ...started,
+          hook: { command, args: [...lead, ...started.words] } as Hook,
+        })),
+      ]);
+      expect(cases).toHaveLength(4 * (2 * programs.length + words.length));
 
-    const one = async (person: Person, { hook, file, text }: (typeof cases)[number]) => {
-      const said = JSON.stringify(hook);
-      const ran = join(person.work, RAN);
-      const own = join(person.project.path, file);
-      for (const path of [ran, own]) rmSync(path, { force: true });
-      person.file(join(person.work, file), text("task"), 0o755);
+      const one = async (person: Person, { hook, file, text }: (typeof cases)[number]) => {
+        const said = JSON.stringify(hook);
+        const ran = join(person.work, RAN);
+        const own = join(person.project.path, file);
+        for (const path of [ran, own]) rmSync(path, { force: true });
+        person.file(join(person.work, file), text("task"), 0o755);
 
-      for (const source of ["user", "project"] as const) {
-        const hooks = hooksWith(person, source, hook);
-        const { hook: found } = await only(hooks);
-        expect(found.notRun, `${source}, no file: ${said}`).toBe("working-copy-file");
-        approveBefore(person, found);
-        const held = await call(person, hooks);
-        expect(held.stop?.answer, `${source}: ${said}`).toBe("deny");
-        expect(held.stop?.words, `${source}: ${said}`).toContain(`no copy of ${file}`);
-      }
-      expect(existsSync(ran), said).toBe(false);
-
-      person.file(own, text("approved"), 0o755);
-      const hooks = hooksWith(person, "project", hook);
-      const { hook: found } = await only(hooks);
-      expect([found.notRun, found.mayRun], said).toEqual([undefined, undefined]);
-      expect(
-        found.files.map(({ path }) => path),
-        said,
-      ).toEqual([own]);
-      await turnOnAll(hooks);
-      expect((await call(person, hooks)).stop, said).toBeUndefined();
-      // xargs starts it once for each word of its input.
-      expect(readFileSync(ran, "utf8").replaceAll("approved", ""), said).toBe("");
-    };
-    const lanes = Array.from({ length: 8 }, personHooks);
-    await Promise.all(
-      lanes.map(async (person, lane) => {
-        for (let at = lane; at < cases.length; at += lanes.length) {
-          const made = cases[at];
-          if (made) await one(person, made);
+        for (const source of ["user", "project"] as const) {
+          const hooks = hooksWith(person, source, hook);
+          const { hook: found } = await only(hooks);
+          expect(found.notRun, `${source}, no file: ${said}`).toBe("working-copy-file");
+          approveBefore(person, found);
+          const held = await call(person, hooks);
+          expect(held.stop?.answer, `${source}: ${said}`).toBe("deny");
+          expect(held.stop?.words, `${source}: ${said}`).toContain(`no copy of ${file}`);
         }
-      }),
-    );
-  },
-);
+        expect(existsSync(ran), said).toBe(false);
+
+        person.file(own, text("approved"), 0o755);
+        const hooks = hooksWith(person, "project", hook);
+        const { hook: found } = await only(hooks);
+        expect([found.notRun, found.mayRun], said).toEqual([undefined, undefined]);
+        expect(
+          found.files.map(({ path }) => path),
+          said,
+        ).toEqual([own]);
+        await turnOnAll(hooks);
+        expect((await call(person, hooks)).stop, said).toBeUndefined();
+        // xargs starts it once for each word of its input.
+        expect(readFileSync(ran, "utf8").replaceAll("approved", ""), said).toBe("");
+      };
+      const lanes = Array.from({ length: 8 }, personHooks);
+      await Promise.all(
+        lanes.map(async (person, lane) => {
+          for (let at = lane; at < cases.length; at += lanes.length) {
+            const made = cases[at];
+            if (made) await one(person, made);
+          }
+        }),
+      );
+    },
+  );
+});
 
 /** A person whose home, project and working copy each hold these scripts. */
 function withScripts() {
