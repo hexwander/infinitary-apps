@@ -19,7 +19,7 @@ import { createChromeEngine } from "./chromeEngine";
  * ships with Windows, so it is always driven there.
  */
 
-// A browser's start, then four clicks; a hosted Windows machine starts one slowest.
+// A browser's start, then the clicks; a hosted Windows machine starts one slowest.
 vi.setConfig({ testTimeout: 60_000 });
 
 const BROWSERS = (["chrome", "edge"] as const).flatMap((browser) => {

@@ -12,7 +12,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
  * installed browsers.
  */
 
-// The bundle, Electron's start and four clicks.
+// The bundle, Electron's start and the clicks.
 vi.setConfig({ testTimeout: 120_000 });
 
 describe.runIf(process.platform === "win32")(
