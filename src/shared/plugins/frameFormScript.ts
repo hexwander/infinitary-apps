@@ -132,8 +132,9 @@ export const FRAME_FORM_SCRIPT = `  function kindOf(control) {
   }
   // Words past WRITTEN_MAX stay whole in the field (#1505), and the
   // question waits on it until the captain shortens them. A footer click's
-  // reading leaves them out, so no button sends them cut; the draft keeps
-  // their first WRITTEN_MAX, so a redrawn body loses no more than before.
+  // reading leaves them out, so no button sends them cut; the draft's answer
+  // holds their first WRITTEN_MAX and an entry beside it all of them
+  // (\`carryWords\`), so a redrawn body gets them back whole.
   function writtenOf(row, sending) {
     var typed = typedOf(row);
     if (typed.length <= WRITTEN_MAX) return typed;

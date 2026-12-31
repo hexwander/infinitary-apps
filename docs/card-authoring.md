@@ -1516,6 +1516,7 @@ the new version shows the words at the end of the body,
 under "Words you typed that were not sent",
 each text in a block with the bridge's own Copy.
 The same holds for the words of a Something else row the new version no longer offers.
+A row it still offers gets them back whole in its own field, past the limit or not, which stays hidden while the row is not picked.
 The host draws the block on the desktop and both phones alike, since all three run the one bridge (`src/shared/plugins/frameKeptScript.ts`).
 
 - **A field that keeps its name keeps its words**, as before, and nothing is drawn beside it.
@@ -1530,7 +1531,14 @@ The host draws the block on the desktop and both phones alike, since all three r
   a phone and a restart show them too,
   and they go when the draft does.
 - **Only typed words are kept.**
-  An option, a value the page set, such as a hidden field's, a slider, a color or a password is not, and neither are words a reply already took (`CardDrafts.replied`).
+  An option,
+  a value the page set,
+  such as a hidden field's,
+  a slider,
+  a color or a password is not,
+  and neither are words a reply's answers already took from any field,
+  kept ones copied into it included (`CardDrafts.replied`).
+  A preview's own text is a setting once its hidden field or `inf.stage` holds it, and goes with the preview; until then it is kept like any words.
   A field typed in counts only once the captain changed what the author wrote.
 - **The author is told which field, never what it held.**
   A write whose body drops or renames a field with unsent words answers with that field's name,
@@ -1559,7 +1567,7 @@ Its exemption for a preview's controls ended for named controls with INF-8777's 
   From 400 a mono count above it, at its end edge, reads "412 / 500"; past 500 the count turns to `--warn` and the field reads `aria-invalid`.
   Past the limit the question counts as unanswered, even one the captain may skip, so the default waits and its click focuses the field.
   A footer click's reading leaves those words out, so no button sends them cut.
-  The draft keeps their first 500 characters, so a redrawn body, such as one whose thread opened, brings back those and drops the rest.
+  The draft keeps them whole, so a redrawn body, such as one whose thread opened, brings them all back.
   It shows only while the row is picked, and picking the row moves focus into it, except when the bridge restores a revision's draft.
   Picking another option hides it and keeps its words, which are sent only with the row.
 - **The answer.**

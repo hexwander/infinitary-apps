@@ -5,11 +5,13 @@ import {
   questionAnswers,
   SENT_WORDS_ANSWER,
   TYPED_QUESTION_ANSWER,
+  TYPED_WORDS_ANSWER,
 } from "@shared/cardAnswers";
 import { cardKeptWords } from "@shared/i18n/messages.generated";
 import { FRAME_BRIDGE_VERSION } from "@shared/plugins/bridge";
 import { frameCsp } from "@shared/plugins/containment";
 import { buildFrameDocument } from "@shared/plugins/frameDocument";
+import { scriptHash } from "@shared/share/shareFrame";
 import { beforeEach, expect, test } from "vitest";
 import { commands, userEvent } from "vitest/browser";
 import { cardStylesheet } from "../../src/renderer/src/cards/prototypeSrcdoc";
@@ -72,8 +74,9 @@ async function show(html: string, { past = false } = {}): Promise<void> {
   };
   addEventListener("message", hear);
   stop = () => removeEventListener("message", hear);
+  const scripts = [...html.matchAll(/<script>(.*?)<\/script>/gs)].map((found) => found[1] ?? "");
   drawn.srcdoc = buildFrameDocument({
-    csp: frameCsp([]),
+    csp: frameCsp(await Promise.all(scripts.map(scriptHash))),
     theme: "dark",
     style: cardStylesheet(),
     html,
@@ -161,7 +164,23 @@ const TAKES: Record<string, { html: string; type: (text: string) => Promise<void
       await enter("[data-inf-write-in-field]", text);
     },
   },
+  "a Something else past its limit": {
+    html: writeIn("q"),
+    type: async (text) => {
+      await enter("[data-inf-write-in]", "");
+      await enter("[data-inf-write-in-field]", text);
+    },
+  },
+  "a Something else no longer picked": {
+    html: writeIn("q", "checkbox"),
+    type: async (text) => {
+      await enter("[data-inf-write-in]", "");
+      await enter("[data-inf-write-in-field]", text);
+      await enter("[data-inf-write-in]", "");
+    },
+  },
 };
+const LONG = `${"Keep it short and warm. ".repeat(30)}End.`;
 
 /** What the next version may hold where the question was. */
 const NEXT: Record<string, string> = {
@@ -184,10 +203,21 @@ const CASES = Object.keys(TAKES).flatMap((from) => Object.keys(NEXT).map((to) =>
 
 test.each(CASES)("words in %s, then %s: held or kept, and never sent as kept", async (from, to) => {
   const [take, next] = [TAKES[from], NEXT[to]] as [(typeof TAKES)[string], string];
-  const text = from === "input" ? "Lead with the pier repairs." : WORDS;
+  const over = from === "a Something else past its limit";
+  const text = from === "input" ? "Lead with the pier repairs." : over ? LONG : WORDS;
   await show(`<p>One question.</p>${take.html}`);
   await take.type(text);
   await show(`<p>Asked anew.</p>${next}`);
+  // Words under a row not picked wait in its field, as they do before any revision.
+  if (from === "a Something else no longer picked" && next.includes("data-inf-write-in")) {
+    expect(await seen()).toEqual({ kept: [], fields: [] });
+    await inFrame(`() => {
+      var row = document.querySelector("[data-inf-write-in]");
+      if (row.tagName !== "OPTION") return row.click();
+      row.selected = true;
+      row.parentElement.dispatchEvent(new Event("input", { bubbles: true }));
+    }`);
+  }
   const now = await seen();
   expect([...now.kept, ...now.fields]).toContain(text);
   expect(now.kept.length).toBeLessThanOrEqual(1);
@@ -197,7 +227,7 @@ test.each(CASES)("words in %s, then %s: held or kept, and never sent as kept", a
   expect(sent.answers).toEqual(questionAnswers(sent.answers));
   const inField = now.fields.includes(text);
   expect(JSON.stringify(sent.answers).includes(JSON.stringify(text).slice(1, -1))).toBe(
-    inField && to !== "a field with no name",
+    inField && to !== "a field with no name" && !(over && next.includes("data-inf-write-in")),
   );
 
   // One more version with no field at all, past the reading the button took.
@@ -248,6 +278,51 @@ test("words a reply already took are not kept, and ones typed after it are", asy
   await enter("[name=r]", "Sent, then changed again");
   await show("<p>Settled.</p>");
   expect((await seen()).kept).toEqual(["Sent, then changed again"]);
+});
+
+test("kept words copied into another field and sent with a reply are not kept again", async () => {
+  await show('<textarea name="q"></textarea>');
+  await enter("textarea", WORDS);
+  await show('<input name="r">');
+  expect((await seen()).kept).toEqual([WORDS]);
+  // A one-line field takes them without their line break, and the home marks what it took.
+  const taken = WORDS.replace("\n", "");
+  tell({
+    type: "fill",
+    answers: [{ name: `${SENT_WORDS_ANSWER}r`, values: [], labels: [taken], changed: true }],
+  });
+  await enter("[name=r]", taken);
+  await show("<p>Settled.</p>");
+  expect((await seen()).kept).toEqual([]);
+});
+
+const HIDDEN = '<input type="hidden" name="look" value="{}">';
+const previewed = (event: string, set: string) =>
+  `<input id="title">${set.includes("look") ? HIDDEN : ""}<script>var title = document.getElementById("title"); title.addEventListener(${JSON.stringify(event)}, function () { ${set} });</script>`;
+const STAGES = 'inf.stage("shown", { style: { title: title.value } });';
+const HIDES =
+  'document.querySelector("[name=look]").value = JSON.stringify({ title: title.value });';
+
+test.each([
+  ["stages as they are typed", "input", STAGES],
+  ["puts in a hidden field", "input", HIDES],
+])("a preview's text that it %s is a setting, never words not sent", async (_, event, set) => {
+  await show(previewed(event, set));
+  await enter("#title", "Harbour");
+  await enter("#title", "Harbour news");
+  await expect
+    .poll(() => draft?.some((a) => a.values.some((value) => value.includes("Harbour news"))))
+    .toBe(true);
+  expect(draft?.filter((a) => a.changed && a.name.startsWith(TYPED_WORDS_ANSWER))).toEqual([]);
+  await show(previewed(event, set));
+  expect((await seen()).kept).toEqual([]);
+});
+
+test("a preview's text no setting holds yet is kept, beside a setting it already staged", async () => {
+  await show(previewed("change", STAGES) + '<script>inf.stage("zoom", 3);</script>');
+  await enter("#title", "Harbour news");
+  await show("<p>Settled.</p>");
+  expect((await seen()).kept).toEqual(["Harbour news"]);
 });
 
 test("a value the page set is never shown as words", async () => {

@@ -18,7 +18,8 @@ import { showCard, shownCard } from "./stack";
  * question they typed in was renamed or gone, and their words went with it. The words now show on
  * the revised card, to read and copy, and stay across the next revision and a restart; the author is
  * told which field dropped them, never the words; a press sends none of them and no log holds them;
- * and a card with a text field that has no name is refused, since its words would reach nobody.
+ * and a card with a text field that has no name is refused, since its words would reach nobody. A
+ * question that stays gets its Something else words back whole, and a preview's setting is no words.
  *
  * The first mate revises on a message typed in the main message box, so the words on the card are
  * unsent as the new version arrives. The card already up holds a field with no name, as one written
@@ -58,7 +59,7 @@ const ACTIONS = [
   { id: "send", label: SEND, default: true },
 ];
 
-function seedHome(dir: string) {
+function seedHome(dir: string, body = BODY) {
   const db = openDatabase(dir);
   try {
     new CardStore(db).upsert({
@@ -69,7 +70,7 @@ function seedHome(dir: string) {
       priority: 20,
       status: "ready",
       createdAt: Date.now(),
-      body: BODY,
+      body,
       actions: ACTIONS,
     });
   } finally {
@@ -210,4 +211,68 @@ test("words typed on a card stay on it when its next version has no field for th
     db.close();
   }
   expect(filesHolding(join(userDataDir, "logs"), WORDS)).toEqual([]);
+});
+
+test("a revision that keeps a question and a preview gives their words back and calls none unsent", async () => {
+  const userDataDir = scratchDir("infinitary-kept-row-");
+  const long = `${"Keep it short and warm. ".repeat(30)}End.`;
+  const setting = "Harbour news in June";
+  const row = (name: string) =>
+    `<fieldset><legend>How should the ${name} read?</legend><label><input type="checkbox" name="${name}" value="short"> A short list</label><label><input type="checkbox" name="${name}" value="other" data-inf-write-in> Something else</label></fieldset>`;
+  const body = (lead: string) =>
+    `<p>${lead}</p>${row("opening")}${row("ending")}<p><label>What should it lead with? <textarea name="notes"></textarea></label></p><label>Title <input id="title"></label><input type="hidden" name="look" value="{}"><script>var title = document.getElementById("title"); title.addEventListener("input", function () { document.querySelector("[name=look]").value = JSON.stringify({ title: title.value }); });</script>`;
+  seedHome(userDataDir, body("A few choices are left."));
+  const provider = await startMockProvider();
+  const app = await launchApp({ userDataDir, reuseMockProvider: provider });
+  try {
+    await showCard(app.page, TITLE);
+    const first = cardBody(app.page, TITLE);
+    const press = (name: string) =>
+      first
+        .locator(`input[name="${name}"][data-inf-write-in]`)
+        .evaluate((input: HTMLInputElement) => input.click());
+    const field = (name: string) =>
+      `fieldset:has([name="${name}"]) textarea[data-inf-write-in-field]`;
+    await press("opening");
+    await type(first, field("opening"), long);
+    await press("ending");
+    await type(first, field("ending"), TONE);
+    await press("ending");
+    await type(first, 'textarea[name="notes"]', NOTES);
+    await type(first, "#title", setting);
+    await expect
+      .poll(() =>
+        app.page.evaluate(async () => JSON.stringify(await window.infinitary.cards.drafts?.())),
+      )
+      .toContain(setting);
+
+    const ask = "Word the first line anew";
+    provider.scriptFirstmateTurn(captainWords(ask), [
+      {
+        name: "emit_card",
+        args: {
+          id: "newsletter",
+          title: REVISED,
+          body: body("The same ones, worded anew."),
+          actions: ACTIONS,
+        },
+      },
+    ]);
+    await say(app.page, ask);
+    await showCard(app.page, REVISED);
+    const revised = cardBody(app.page, REVISED);
+    await expect(revised.locator('textarea[name="notes"]')).toHaveValue(NOTES);
+    await expect(revised.locator(field("opening"))).toHaveValue(long);
+    await expect(revised.locator(field("ending"))).toHaveValue(TONE);
+    await expect(revised.locator(field("ending"))).toBeHidden();
+    expect(await keptOn(app.page, REVISED)).toEqual([]);
+    await expect
+      .poll(() => provider.requestBodies().join("\n"))
+      .toContain(`Card shown: ${REVISED}`);
+    expect(provider.requestBodies().join("\n")).not.toContain("typed words they have not sent in");
+    await regionShot(shownCard(app.page, REVISED), test.info().outputPath("row-kept.png"));
+  } finally {
+    await app.close();
+    await provider.close();
+  }
 });

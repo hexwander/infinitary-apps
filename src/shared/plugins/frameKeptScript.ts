@@ -27,8 +27,17 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
   function starts(name, prefix) {
     return typeof name === "string" && name.indexOf(prefix) === 0;
   }
+  // Whether a reply already took these words, from any field: kept ones may
+  // have been copied into another, and a one-line field drops line breaks.
+  function wasSent(text) {
+    var bare = text.replace(/\\s+/g, "");
+    return Object.keys(form.carried).some(function (name) {
+      var sent = form.carried[name];
+      return starts(name, SENT) && Array.isArray(sent.labels) && sent.labels.some(function (words) { return words.replace(/\\s+/g, "") === bare; });
+    });
+  }
   function keepWords(text) {
-    if (!text.trim()) return;
+    if (!text.trim() || wasSent(text)) return;
     var hash = 2166136261;
     for (var i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
     form.kept[KEPT + (hash >>> 0).toString(36) + "-" + text.length] = text;
@@ -54,13 +63,38 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
       if (writeInRows(group).some(function (row) { return form.fields.get(row) === field; })) form.wrote[TYPED + "?" + group.name] = true;
     });
   }
+  // Whether a setting, or a value anywhere inside one, is just these words; a
+  // number may have gained its unit there.
+  function isIn(setting, text) {
+    if (setting && typeof setting === "object") return Object.keys(setting).some(function (key) { return isIn(setting[key], text); });
+    var value = String(setting).trim();
+    return value === text || (!isNaN(text) && parseFloat(value) === Number(text));
+  }
+  // A preview's own text control has no name: once a hidden field or
+  // \`inf.stage\` holds its words they are that setting, which a button sends.
+  function inSetting(groups, text) {
+    return groups.some(function (group) {
+      if (!group.staged && !group.controls.every(function (control) { return kindOf(control) === "hidden"; })) return false;
+      return (group.staged ? [form.staged[group.name]] : group.controls.map(function (control) { return control.value; })).some(function (value) {
+        if (isIn(value, text)) return true;
+        try {
+          return isIn(JSON.parse(value), text);
+        } catch (error) {
+          return false;
+        }
+      });
+    });
+  }
   // What the questions' own answers leave out of the draft, brought up to date
-  // with the page: words in a field with no name (a preview that stages its
-  // settings carries its own), words under a Something else row the answer
-  // does not hold whole, and which answers were typed.
+  // with the page: words in a field with no name that no setting holds, words
+  // under a Something else row the answer does not hold whole, and which
+  // answers were typed. The home names dropped fields to an author from these
+  // same entries (\`CardDrafts.unsentWords\`), so a setting is judged here alone.
   function carryWords(groups, answers) {
-    if (Object.keys(form.staged).length === 0) unnamedFields().forEach(function (field, place) {
-      if (form.typed.has(field)) carry(wordsEntry(TYPED + "#" + place, field.value));
+    unnamedFields().forEach(function (field, place) {
+      if (!form.typed.has(field)) return;
+      var text = field.value.trim();
+      carry(wordsEntry(TYPED + "#" + place, text && inSetting(groups, text) ? "" : field.value));
     });
     groups.forEach(function (group, index) {
       if (group.staged) return;
@@ -106,6 +140,15 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
     return group.controls.some(function (control) { return holdsWords(control) && control.value === text; })
       || writeInRows(group).some(function (row) { return typedOf(row) === text; });
   }
+  // Words the answer cut or left out go back whole into their question's own
+  // Something else field, which stays hidden until its row is picked. A picked
+  // row whose field holds other words keeps those.
+  function giveBack(row, text) {
+    var field = wasSent(text) ? null : writeInField(row);
+    if (!field || (rowPicked(row) && text.indexOf(field.value) !== 0)) return;
+    field.value = text;
+    showCount(field);
+  }
   // The words of a new document's draft that no field of it took.
   function keepUnheld(answers) {
     var byName = {};
@@ -117,9 +160,7 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
       var texts = !wasTyped(answer.name) ? [] : answer.values.map(String).filter(function (value, i) { return !answer.labels || answer.labels[i] === ""; });
       var whole = entryWords(form.carried[TYPED + "?" + answer.name]);
       if (typeof answer.written === "string" && whole.indexOf(answer.written) !== 0) texts.push(answer.written);
-      var sent = form.carried[SENT + answer.name];
       texts.forEach(function (text) {
-        if (sent && Array.isArray(sent.labels) && sent.labels.indexOf(text) >= 0) return;
         if (!heldIn(byName[answer.name], text)) keepWords(text);
       });
     });
@@ -127,14 +168,19 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
       if (!starts(name, TYPED)) return;
       var text = entryWords(form.carried[name]);
       var group = byName[name.slice(TYPED.length + 1)];
-      // A question that still offers the row keeps to its own rules.
-      if (!text || (name.charAt(TYPED.length) === "?" && group && writeInRows(group).length > 0)) return;
+      if (!text) return;
+      var row = name.charAt(TYPED.length) === "?" && group ? writeInRows(group)[0] : null;
+      if (row) {
+        giveBack(row, text);
+        return;
+      }
       keepWords(text);
       carry({ name: name, values: [], changed: false });
     });
-    // Another window's draft can fill a field with words this one kept.
+    // Another window's draft can fill a field with words this one kept, and a
+    // reply can take ones copied out of the block.
     Object.keys(form.kept).forEach(function (name) {
-      if (!questions().some(function (group) { return heldIn(group, form.kept[name]); })) return;
+      if (!wasSent(form.kept[name]) && !questions().some(function (group) { return heldIn(group, form.kept[name]); })) return;
       delete form.kept[name];
       carry({ name: name, values: [], changed: false });
     });
