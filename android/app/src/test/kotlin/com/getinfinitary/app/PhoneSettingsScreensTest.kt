@@ -142,7 +142,8 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
     /**
      * Issue 2439: "A control to replace or remove the added file while the integration is not connected". The notice of
      * an account that asks to sign in again offers Replace client file, which opens the setup, and Cancel keeps the
-     * file; the notice of a connected account, here to add Drive, offers none.
+     * file; the notice of a connected account, here to add Drive, offers none. The follow-up to that fix: a person who
+     * has not connected cannot tell what a client file is, so a line says it, only while the button shows.
      */
     @Test fun googlesNoticeReplacesTheClientFileOnlyWhileItsAccountIsNotConnected() {
         val computer = StandInComputer(mapOf(
@@ -160,11 +161,14 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
         compose.onNodeWithTag("google-client-next").performScrollTo().performClick()
         compose.onNodeWithTag("google-accept").assertExists()
         compose.onNodeWithTag("google-replace-client").assertDoesNotExist()
+        compose.onNodeWithTag("google-client-about").assertDoesNotExist()
         compose.onNodeWithTag("google-notice-cancel").performScrollTo().performClick()
 
         compose.onNodeWithTag("google-sign-in").performScrollTo().performClick()
         compose.onNodeWithTag("google-remove-client").assertDoesNotExist()
         compose.onNodeWithTag("google-replace-client").performScrollTo().assertTextEquals("Replace client file")
+        compose.onNodeWithTag("google-client-about").performScrollTo()
+            .assertTextEquals("The client file holds your own Google connection, called a client. You added it in setup.")
         picture("google-notice-replace")
         compose.onNodeWithTag("google-replace-client").performClick()
         compose.onNodeWithTag("google-setup-file").assertExists()
@@ -200,6 +204,7 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
     @Test fun googlesNoticeRemovesTheClientFileOfAnAccountNotAddedYet() {
         val computer = noticeOfAKeptFile(listOf(PhoneGoogleWords.forgetClient))
         compose.onNodeWithTag("google-remove-client").performScrollTo().assertTextEquals("Remove client file")
+        compose.onNodeWithTag("google-client-about").performScrollTo().assertIsDisplayed()
         picture("google-notice-remove")
         compose.onNodeWithTag("google-remove-client").performClick()
         until { computer.invokes.any { it["channel"].text == PhoneRequest.`forgetClient`.raw } }
