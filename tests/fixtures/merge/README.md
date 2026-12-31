@@ -15,6 +15,7 @@ Models wrote the wordings from a description of the situations alone, without se
 The rows starting with `second-` are a second set, written the same way after the questions were first tuned.
 The questions have since been adjusted on misses from both sets, so a new claim about unseen wording needs new wordings.
 The rows starting with `branch-`, `main-leave-` or `both-leave-` name branches, and were written the same way before the questions that read a branch were first scored.
+The words question has been adjusted once since, on bans among them that stand beside leave for another branch.
 
 # Merge study
 
