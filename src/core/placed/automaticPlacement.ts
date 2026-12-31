@@ -169,9 +169,10 @@ export class AutomaticPlacement {
   private readonly runningSince = new Map<string, number>();
   /**
    * The decision model's answer for each task waiting to start, with what it
-   * was asked about: the computers in reach, the task's priority and the
-   * directions that apply (`computerAskKey`), and, only for an answer that
-   * depends on them, the local quarter hour and who was using each computer.
+   * was asked about: the computers in reach, the task's priority, the
+   * directions that apply and the chosen decision model (`askKey`), and, only
+   * for an answer that depends on them, the local quarter hour and who was
+   * using each computer.
    * Asked again only when one of those changes. Undefined is unsure or no
    * answer. A signals answer is read again against each computer's room on
    * every pass (`reread`).
@@ -277,7 +278,7 @@ export class AutomaticPlacement {
        */
       chooser?: {
         allowed(): boolean;
-        /** What the answer depends on besides reach (`computerAskKey`); absent, reach alone. */
+        /** What the answer depends on besides reach; absent, reach alone. */
         askKey?(record: TaskRecord, repo: RepoView): string;
         /** Whether a task only one computer can run is asked too; absent, never. */
         alone?(repo: RepoView): boolean;

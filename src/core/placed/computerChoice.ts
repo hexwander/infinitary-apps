@@ -1203,9 +1203,10 @@ export function computerChoiceAsk(
 }
 
 /**
- * What a kept answer was asked about besides reach and presence:
- * the task's priority and the standing directions that apply, so raising a
+ * The task's part of what a kept answer was asked about besides reach and
+ * presence: its priority and the standing directions that apply, so raising a
  * waiting task's priority or saving a direction asks again on the next pass.
+ * The chooser's `askKey` adds the chosen decision model, so switching asks again too.
  */
 export function computerAskKey(priority: number, directions: readonly string[]): string {
   const hash = createHash("sha256");

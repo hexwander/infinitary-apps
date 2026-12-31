@@ -1,8 +1,9 @@
 import type { DecisionAnswer, DecisionQuestion, DecisionState } from "@shared/decisions";
 
 /**
- * Jev's own answers (`jev-1.14.0`, Dec 30, 2026) about made-up directions, for two
- * computers named Kun's MacBook Pro and Kun’s Mac mini and a project named ledger.
+ * Jev's own answers (`jev-1.14.0`) about made-up directions, for two computers
+ * named Kun's MacBook Pro and Kun’s Mac mini and a project named ledger: recorded
+ * Dec 30, 2026, but for the five that name a cloud sandbox, recorded Dec 31, 2026.
  * `covers` was asked about a one line fix to the ledger's code with its test.
  */
 export const JEV_READINGS = {
