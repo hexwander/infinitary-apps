@@ -176858,6 +176858,10 @@
                         "shell"
                       ]
                     },
+                    "mayRun": {
+                      "type": "string",
+                      "maxLength": 8192
+                    },
                     "fingerprint": {
                       "type": "string",
                       "minLength": 1,
@@ -177577,6 +177581,10 @@
                         "args",
                         "shell"
                       ]
+                    },
+                    "mayRun": {
+                      "type": "string",
+                      "maxLength": 8192
                     },
                     "fingerprint": {
                       "type": "string",
