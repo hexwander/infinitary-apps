@@ -1,7 +1,9 @@
 import { once } from "node:events";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync, realpathSync, statSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { InstalledBrowser } from "../../src/core/host";
+import { installed } from "./chromeEngineSite";
 
 /**
  * Reads the browser's program and its version's folder once, about 550 MB
@@ -29,4 +31,18 @@ export async function readProgram(executable: string): Promise<void> {
     const reading = createReadStream(file, { highWaterMark: 1 << 20 }).resume();
     await once(reading, "end");
   }
+}
+
+/**
+ * Whether this computer has the browser and can start it. GitHub's Ubuntu
+ * image leaves Edge's sandbox helper without the set-uid mode its package
+ * gives it, and that Edge ends at every start, with a window too.
+ * `installed-browser-policy.yml` repairs the helper there first.
+ */
+export function starts(browser: InstalledBrowser): boolean {
+  const executable = installed(browser);
+  if (!executable || browser === "chrome" || process.platform !== "linux")
+    return Boolean(executable);
+  const helper = join(dirname(realpathSync(executable)), "msedge-sandbox");
+  return existsSync(helper) && (statSync(helper).mode & 0o4000) !== 0;
 }

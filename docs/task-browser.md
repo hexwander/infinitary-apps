@@ -2366,7 +2366,8 @@ leaves a picked option of a list that takes several picked,
 stops a pick when the press that opens its list moves the page,
 and checks each refusal leaves the page unchanged.
 `taskBrowserRows.windows.integration.test.ts` (`src/main/host/`) clicks the same rows on Windows in a bare Electron,
-and `chromeRows.integration.test.ts` (`src/main/host/chrome/`) in the computer's own Chrome and Edge, on every system.
+and `chromeRows.integration.test.ts` (`src/main/host/chrome/`) in the computer's own Chrome and Edge, on every system;
+on Linux `installed-browser-policy.yml` drives Edge (`docs/testing/linux-desktop-browsers.md`).
 `clickable.test.ts` holds which lines of a page get a ref, over one recorded from the engine (`tests/fixtures/clickable-rows/reading.json`).
 `clickable.bounded.test.ts` checks every page of up to four pieces, each a holder, a clickable part, a field, a key or a human check:
 all its words are read,
