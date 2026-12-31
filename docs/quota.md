@@ -241,7 +241,10 @@ The first mate offers, once per account, to have a crewmate write an account's a
   The crewmate runs the command in its own shell; no crewmate tool reaches the sheet's Check now runner, which the person presses in the sheet.
   When the hub reports no allowance, the crewmate says so and sets nothing.
 - **The sheet, filled in.**
-  The crewmate's card shows the reading and the whole command, which the closed card keeps after a Cancel, and its button is an open effect with `reader_account` and `reader_command` (`readerFill` in `src/core/pi/cardTool.ts`), which become the Intelligence item `reader:<account id>` and `readerCommand`.
+  The crewmate's card shows the reading and the whole command,
+  which the closed card keeps after a Cancel,
+  and its button is an open effect with `reader_account` and `reader_command` (`readerFill` in `src/core/pi/cardEffects.ts`),
+  which become the Intelligence item `reader:<account id>` and `readerCommand`.
   For Claude Code access, the click opens that account's sheet with the command in its field (`openReaderSheet` in `src/renderer/src/settings/AllowanceReaderSheet.tsx`); for a custom connection with a token command, it opens that connection's Edit dialog with its Allowance reader field filled in (`CustomApiAccountsSection` in `src/renderer/src/accounts/CustomApiConnections.tsx`).
   Neither saves anything: only Run it and save in the sheet, or Save and command approval in Edit, sets the reader, as for a command the person typed.
   The first mate's `show-settings` opens the same sheet or Edit dialog with the item alone.
