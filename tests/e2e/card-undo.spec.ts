@@ -257,6 +257,7 @@ test("the arrows stay beside Undo, page without ending the wait, and hold still 
   const { page } = launched;
   const arrowAt = async () => Math.round((await nextCard(page).boundingBox())?.x ?? Number.NaN);
   const pageOn = async () => {
+    await expect(shownCard(page, NOTE).or(shownCard(page, FUEL))).toBeVisible();
     const noteShown = await shownCard(page, NOTE).isVisible();
     await nextCard(page).click();
     await expect(shownCard(page, noteShown ? FUEL : NOTE)).toBeVisible();
