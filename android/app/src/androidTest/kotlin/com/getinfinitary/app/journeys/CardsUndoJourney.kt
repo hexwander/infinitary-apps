@@ -17,7 +17,8 @@ import org.junit.runner.RunWith
  * with Undo in the count's place before the computer hears them; Undo brings the card back with its pick and its words, and
  * nothing goes; the next press sends the waiting one first; leaving the app sends it; a card changed on the computer meanwhile
  * comes back saying why; a reply on another card leaves it waiting; the minus goes at once; after the last card Undo stands
- * there alone; and Discard, which asked first, and a Secrets card's choice go at once. The `cards-swipe` part taps a choice
+ * there alone; Discard, which asked first, and a Secrets card's choice go at once; and a card answered on the computer meanwhile
+ * leaves the words typed on it in the message box, unsent (#2901). The `cards-swipe` part taps a choice
  * with the switch on, and the `cards-carried` part brings back a card with a note and a photo.
  *
  * Data: the disposable test home's cards (tests/helpers/phoneSwipeFixture.ts), its real Secrets controller's card, and the
@@ -157,6 +158,18 @@ class CardsUndoJourney : CardBodyJourney() {
         press("card-action-${asked.getString("dontSave")}")
         CardNodes.staysTrue(2_000, "Undo stood for a Secrets card's choice") { !device.hasObject(UNDO) }
         eventually("The Secrets choice never reached the computer") { home("secrets-kept", method = "GET").getInt("asks") == 0 }
+
+        // 10. A card answered on the computer while its choice waits leaves the words typed on it in the message box.
+        showCard(home("tap-wait-closed-fixture").getString("title"))
+        waitForShownBodyRevealed()
+        write(words)
+        press("card-action-not-now")
+        requireVisible(UNDO, "Undo after the lamp's Not now")
+        home("tap-wait-close")
+        assertEquals("Not sent: the card closed", requireVisible(By.res("swipe-not-sent"), "the line saying the closed card's choice was not sent").text)
+        requireAbsent(UNDO, "A dropped choice takes its Undo away")
+        assertEquals("The words typed on the closed card wait in the message box\n${dump()}", words, requireVisible(By.res("message-input"), "the message box").text)
+        picture("tap-undo-closed")
     }
 
     /** Types `words` in the shown card's field and puts the keyboard away. */

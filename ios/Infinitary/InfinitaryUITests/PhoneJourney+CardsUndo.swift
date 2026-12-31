@@ -4,8 +4,9 @@ import XCTest
 /// Result: with Swipe to decide off, a tapped choice and a tapped Got it wait 4 seconds with Undo in the count's place before
 /// the computer hears them; Undo brings the card back with its pick and its words, and nothing goes; the next press sends the
 /// waiting one first; leaving the app sends it; a card changed on the computer meanwhile comes back saying why; a reply on
-/// another card leaves it waiting; the minus goes at once; after the last card Undo stands there alone; and Discard, which
-/// asked first, and a Secrets card's choice go at once. The cards-swipe part taps a choice with the switch on, and the
+/// another card leaves it waiting; the minus goes at once; after the last card Undo stands there alone; Discard, which
+/// asked first, and a Secrets card's choice go at once; and a card answered on the computer meanwhile leaves the words typed
+/// on it in the message box, unsent (#2901). The cards-swipe part taps a choice with the switch on, and the
 /// cards-carried part brings back a card with a note and a photo.
 /// Data: the disposable test home's cards (tests/helpers/phoneSwipeFixture.ts), its real Secrets controller's card, and the
 /// actions it received.
@@ -157,6 +158,22 @@ extension PhoneJourney {
         XCTAssertTrue(cardHeading(ask).waitForAbsence(timeout: 20), app.debugDescription)
         let kept = try await home("secrets-kept", method: "GET")
         XCTAssertEqual(kept["asks"] as? Int, 0, "The computer must hear the Secrets choice")
+
+        // 10. A card answered on the computer while its choice waits leaves the words typed on it in the message box.
+        let lamp = try await home("tap-wait-closed-fixture")
+        showCard(try XCTUnwrap(lamp["title"] as? String))
+        waitForShownBodyRevealed()
+        reveal(reply); focusForPhoneTyping(reply, in: app); reply.typeText(words)
+        try await dismissKeyboardForProbe()
+        pressChoice("not-now")
+        XCTAssertTrue(undo.waitForPresence(timeout: 10), app.debugDescription)
+        _ = try await home("tap-wait-close")
+        XCTAssertTrue(notSent.waitForPresence(timeout: 10), "A closed card must say its choice was not sent: \(app.debugDescription)")
+        XCTAssertEqual(notSent.label, "Not sent: the card closed")
+        XCTAssertFalse(undo.exists, "A dropped choice takes its Undo away")
+        XCTAssertEqual(app.textFields["message-box"].value as? String, words, "The words typed on the closed card must wait in the message box")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "What came back took the keyboard")
+        picture("tap-undo-closed")
     }
 
     /// Taps a choice of the shown card, and answers the computer's time just before the tap.

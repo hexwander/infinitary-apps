@@ -418,6 +418,36 @@ function changeTapWaitCard(core: Core): Record<string, string> {
   return { changed: tapWait.slip.title };
 }
 
+/** A card no step has answered, since the computer refuses one raised again under an answered card's id. */
+const tapClosed = { id: "tap-lamp", title: "Light the pier lamp" };
+
+async function seedTapWaitClosed(core: Core): Promise<Record<string, string>> {
+  await clearPhoneCards(core);
+  const supervisor = core.services.supervisor;
+  const card = supervisor.addFirstmateCard({
+    ...tapClosed,
+    body: "<p>The lamp was serviced this week.</p>",
+    actions: [
+      { id: "not-now", label: "Not now", declines: true },
+      { id: "light", label: "Light it", default: true },
+    ],
+  });
+  seededCardIds.set(core, new Map([[tapClosed.id, card]]));
+  supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  supervisor.cards.flushBroadcast();
+  return { title: tapClosed.title };
+}
+
+/** The lamp card is answered on the computer, for good, while the phone holds the choice tapped on it. */
+function closeTapWaitCard(core: Core): Record<string, string> {
+  const { cards } = core.services.supervisor;
+  const card = cards.shown(seededCardIds.get(core)?.get(tapClosed.id) ?? "");
+  if (!card) throw new Error("The lamp card is not on screen.");
+  cards.resolve(card, "not-now", "Not now");
+  cards.flushBroadcast();
+  return { closed: tapClosed.title };
+}
+
 const planner = {
   id: "phone-planner",
   cardId: "swipe-plan",
@@ -799,7 +829,8 @@ async function seedSwipeDiscardFixture(
  * `POST swipe-finding-fixture`, `GET swipe-finding-advice`, `POST swipe-careful-fixture`, `GET swipe-review-presses`,
  * `POST swipe-discard-fixture`, `POST swipe-discard-tall-fixture`, `POST swipe-strip-fixture`, `POST swipe-strip-rewrite`,
  * `POST swipe-stopped-note-fixture` and `GET swipe-decide-state` for the `cards-swipe` journey part, and
- * `POST tap-wait-fixture` and `POST tap-wait-change` for the `cards-undo` part, which reads the same state.
+ * `POST tap-wait-fixture`, `POST tap-wait-change`, `POST tap-wait-closed-fixture` and `POST tap-wait-close` for the
+ * `cards-undo` part, which reads the same state.
  */
 export async function phoneSwipeCommand(core: Core, route: string): Promise<unknown> {
   if (route === "POST swipe-decide-fixture") {
@@ -813,6 +844,8 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
   }
   if (route === "POST tap-wait-fixture") return await seedTapWaitFixture(core);
   if (route === "POST tap-wait-change") return changeTapWaitCard(core);
+  if (route === "POST tap-wait-closed-fixture") return await seedTapWaitClosed(core);
+  if (route === "POST tap-wait-close") return closeTapWaitCard(core);
   if (route === "POST swipe-held-arrival") return raiseHeldDeckArrival(core);
   if (route === "POST swipe-held-change") return changeHeldDeckFirst(core);
   if (route === "POST swipe-discard-fixture")

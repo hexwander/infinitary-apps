@@ -424,7 +424,7 @@ public struct PhoneSwipeCardVersion: Equatable, Sendable {
     }
 
     /// Why a choice made on this version can no longer be sent, by the computer's own open cards; nil while it can.
-    func gone(from live: [PhoneSwipeCardVersion]) -> PhoneSwipeDropReason? {
+    public func gone(from live: [PhoneSwipeCardVersion]) -> PhoneSwipeDropReason? {
         guard let now = live.first(where: { $0.cardID == cardID }), now.lifecycleID == lifecycleID, now.ended == ended else { return .closed }
         return now == self ? nil : .changed
     }

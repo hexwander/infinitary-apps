@@ -1084,9 +1084,8 @@ extension PhoneCards {
         // The card did not change or close, and the computer is still in reach, while its answers were read and it flew.
         let live = openCards.first { $0.id == id }.map(PhoneSwipeCardVersion.init)
         guard session.canChange, live == version else {
-            let words = !session.canChange ? notSentForReach
-                : live == nil ? PhoneMessages.phoneCardsSwipeNotSentClosed() : PhoneMessages.phoneCardsSwipeNotSentChanged()
-            if let words { deck.showNotSent(words) }
+            giveBack(prepared)
+            if let words = notSent(version) { deck.showNotSent(words) }
             if case .landed = flight { deck.resetDrag(); deckRested() }
             return true
         }
@@ -1364,9 +1363,10 @@ extension PhoneCards {
             await landing.wait()
             guard deck.flights.isCurrent(token) else { return }
             // The card did not change or close, and the computer is still in reach, while it flew.
-            guard session.canChange,
-                  let live = openCards.first(where: { $0.id == card.id }),
-                  PhoneSwipeCardVersion(live) == version else {
+            let live = openCards.first { $0.id == card.id }.map(PhoneSwipeCardVersion.init)
+            guard session.canChange, live == version else {
+                giveBack(prepared)
+                if let words = notSent(version) { deck.showNotSent(words) }
                 if stack.contains(where: { $0.id == card.id }) {
                     glideDeckBack(speed: nil)
                 } else {
@@ -1465,8 +1465,7 @@ extension PhoneCards {
         if case .dropped(let entry, let why) = effect {
             deck.cancelHoldTimer()
             giveBack(entry.payload)
-            bringBack(entry.version.cardID,
-                      words: why == .changed ? PhoneMessages.phoneCardsSwipeNotSentChanged() : PhoneMessages.phoneCardsSwipeNotSentClosed())
+            bringBack(entry.version.cardID, words: words(for: why))
         }
     }
 
@@ -1480,6 +1479,16 @@ extension PhoneCards {
     /// only read, as before.
     private var notSentForReach: String? {
         session.contact == "in-reach" ? nil : PhoneMessages.phoneCardsSwipeNotSentOutOfReach(computer: session.mac.name)
+    }
+
+    /// Why a choice made on `version` did not go, in words.
+    private func notSent(_ version: PhoneSwipeCardVersion) -> String? {
+        guard session.canChange else { return notSentForReach }
+        return words(for: version.gone(from: openCards.map(PhoneSwipeCardVersion.init)))
+    }
+
+    private func words(for why: PhoneSwipeDropReason?) -> String {
+        why == .changed ? PhoneMessages.phoneCardsSwipeNotSentChanged() : PhoneMessages.phoneCardsSwipeNotSentClosed()
     }
 
     /// A card asked for by "N new", a notification's or notice's tap or a Tasks row: while a finger, a flight or the
@@ -1509,13 +1518,11 @@ extension PhoneCards {
     /// then sends through `session.change`; a choice that cannot go is not sent, and the pager says why.
     @discardableResult private func sendVerified(_ entry: PhoneSwipeHold<PhoneSwipePreparedSend>.Entry) -> Task<Void, Never>? {
         let id = entry.version.cardID
-        let live = openCards.first(where: { $0.id == id })
-        guard session.canChange, let live, PhoneSwipeCardVersion(live) == entry.version else {
+        let live = openCards.first { $0.id == id }.map(PhoneSwipeCardVersion.init)
+        guard session.canChange, live == entry.version else {
             deck.hold.settled(id)
             giveBack(entry.payload)
-            let words = !session.canChange ? notSentForReach
-                : live == nil ? PhoneMessages.phoneCardsSwipeNotSentClosed() : PhoneMessages.phoneCardsSwipeNotSentChanged()
-            bringBack(id, words: words)
+            bringBack(id, words: notSent(entry.version))
             return nil
         }
         return executePreparedSend(entry.payload)
