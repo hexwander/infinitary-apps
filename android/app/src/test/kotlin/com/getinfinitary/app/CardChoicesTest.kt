@@ -46,6 +46,7 @@ import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.PhoneReviewModels
 import com.getinfinitary.kit.PhoneReviewPick
+import com.getinfinitary.kit.PhoneSecrets
 import com.getinfinitary.kit.PhoneWords
 import com.getinfinitary.kit.get
 import com.getinfinitary.kit.text
@@ -352,17 +353,17 @@ class CardChoicesTest {
 
     /** A card's foot as its page draws it, over the yes last picked; answers what was picked and pressed. */
     private class AllowFoot(dark: Boolean) { var dark by mutableStateOf(dark); var picked by mutableStateOf<String?>(null); val pressed = mutableListOf<String?>() }
-    private fun allowFoot(name: String, dark: Boolean = false): AllowFoot {
+    private fun allowFoot(name: String, dark: Boolean = false, listed: Boolean = true): AllowFoot {
         val foot = AllowFoot(dark)
         val sent = allowCard(name)
         compose.setContent {
             val scope = rememberCoroutineScope()
-            val secrets = remember { enrolledSecrets(scope) }
-            val use = secrets.use(sent.id)
+            val secrets = remember { enrolledSecrets(scope, listed) }
+            val use = secrets.named(sent.id)
             val allow = AllowChoices(requireNotNull(allowMenu(sent, foot.picked, secrets))) { foot.picked = it }
             PhoneLook(dark = foot.dark) {
                 Box(Modifier.fillMaxSize().background(LocalPalette.current.raised), contentAlignment = Alignment.BottomCenter) {
-                    if (use != null) ApprovalFoot(allow.menu.card, use, secrets, "Studio", enabled = true, onChoose = { action, _ -> foot.pressed += action["id"].text }, allow = allow)
+                    if (PhoneSecrets.asksUse(sent)) ApprovalFoot(allow.menu.card, use, secrets, "Studio", enabled = true, onChoose = { foot.pressed += it["id"].text }, allow = allow)
                     else Column { CardChoices(allow.menu.card, null, enabled = true, onChoose = { foot.pressed += it["id"].text }, onNoteDone = {}, allow = allow) }
                 }
             }
@@ -426,6 +427,17 @@ class CardChoicesTest {
         compose.onNodeWithTag("allow-once").performClick()
         compose.onNodeWithTag("approval-allow").assertTextEquals("Allow only this time").performClick()
         assertEquals(listOf<String?>("allow-once:pass-allow-once"), foot.pressed)
+    }
+
+    /** Until the computer's list names the use, the Allow button and its menu take no press, and Not now answers at once. */
+    @Test fun theAllowMenuWaitsForTheListAndNotNowDoesNot() {
+        val foot = allowFoot("secrets", listed = false)
+        compose.onNodeWithTag("approval-reading").assertTextEquals("Still reading this request from Studio…")
+        compose.onNodeWithTag("allow-menu").assertIsNotEnabled()
+        compose.onNodeWithTag("card-action-allow-task:pass-allow-task").assertTextEquals("Allow for this task").assertIsNotEnabled()
+        captureScreenRoboImage(File(pictures, "allow-secrets-reading.png").path)
+        compose.onNodeWithTag("approval-deny").performClick()
+        assertEquals(listOf<String?>("deny:pass-deny"), foot.pressed)
     }
 
     /** The plan card of a plan that declares parts, whose approval the computer marks (`builds`). */

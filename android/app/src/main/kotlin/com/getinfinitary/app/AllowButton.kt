@@ -36,9 +36,12 @@ import kotlinx.serialization.json.JsonElement
 /** The menu on a card's Allow button and where its pick goes: the card's draft, null for the card's own start. */
 class AllowChoices(val menu: PhoneAllowMenu, val choose: (String?) -> Unit)
 
-/** Whether this phone can give a card's yes: a Secrets use's by its own signature, any other unless only the computer makes it. */
+/**
+ * Whether this phone can give a card's yes: a Secrets use's by its own signature, any other unless only the computer makes
+ * it. While the list does not name the use, a yes that phones usually sign counts, so the button keeps its words as it lands.
+ */
 internal fun givesHere(yes: JsonElement, card: PhoneCard, use: PhoneApprovals.Use?, secrets: PhoneSecrets?): Boolean =
-    if (use != null && secrets != null) secrets.choice(yes["id"].text, use) != PhoneSecrets.Choice.OnComputer
+    if (secrets != null && PhoneSecrets.asksUse(card)) !PhoneSecrets.aside(secrets.choice(yes["id"].text, use), yes["id"].text)
     else !PhoneSwipeDecision.onMac(yes, card)
 
 /**

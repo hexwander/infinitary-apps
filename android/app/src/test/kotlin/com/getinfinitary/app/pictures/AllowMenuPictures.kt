@@ -36,8 +36,8 @@ import java.io.File
 internal fun allowCard(name: String): PhoneCard =
     PhoneCard.read(PhoneJson.parse(File(System.getProperty("infinitary.iosFixtures"), "PhoneAllowCards.json").readText())[name]!!)
 
-/** A computer with one use waiting on the Secrets card, which this phone's enrolled key may allow. */
-internal fun enrolledSecrets(scope: CoroutineScope): PhoneSecrets {
+/** A computer with one use waiting on the Secrets card, which this phone's enrolled key may allow once its list is read (`listed`). */
+internal fun enrolledSecrets(scope: CoroutineScope, listed: Boolean = true): PhoneSecrets {
     val keys = object : ApprovalKeys {
         override suspend fun load() = ApprovalKey("pixel-device", "key") { _, _ -> error("A picture signs nothing") }
         override suspend fun create(): ApprovalKey = error("The phone holds its key")
@@ -54,7 +54,7 @@ internal fun enrolledSecrets(scope: CoroutineScope): PhoneSecrets {
                 "secrets":[{"ref":"calendar","label":"Planning calendar","version":1,"environment":""}],"facts":[]}]}""",
         )
     }
-    return PhoneSecrets(home, "Pixel", keys, scope).also { runBlocking { it.read() } }
+    return PhoneSecrets(home, "Pixel", keys, scope).also { if (listed) runBlocking { it.read() } }
 }
 
 /** The menu a card's page draws on its Allow button, which `picked` moves off the card's own start. */
@@ -77,7 +77,7 @@ fun AllowFeetPicture() = PhoneLook {
             Column(Modifier.background(LocalPalette.current.raised)) {
                 Text(card.title, style = PhoneFonts.headline, color = LocalPalette.current.text, modifier = Modifier.padding(PhoneTheme.space4))
                 val use = secrets.use(card.id)
-                if (use != null) ApprovalFoot(card, use, secrets, "Studio", enabled = true, onChoose = { _, _ -> }, allow = allow)
+                if (use != null) ApprovalFoot(card, use, secrets, "Studio", enabled = true, onChoose = {}, allow = allow)
                 else CardChoices(card, null, enabled = true, onChoose = {}, onNoteDone = {}, allow = allow)
             }
         }
