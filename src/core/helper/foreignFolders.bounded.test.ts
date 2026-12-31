@@ -17,6 +17,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { service } from "../../../tests/helpers/workspaceServices";
 import { JoinedHome } from "../devices/joinedHome";
 import { git } from "../workspace/git";
+import { markCopy } from "../workspace/ownCopy";
 import { makeTaskClone, syncTaskClone } from "../workspace/taskClone";
 import { copyMarkFor } from "../workspace/workspaceRefs";
 import { cleanUp } from "./cleanUp";
@@ -359,10 +360,13 @@ describe("a computer's removal, over a task's commits with no copy of the task's
           const branch = await git(dir, ["branch", "--show-current"]);
           rmSync(dir, { recursive: true });
           await makeTaskClone({ cwd: dir, taskId: "a1b2c3d4", repoDir: clone, branch });
+          await markCopy(dir, "a1b2c3d4");
           await git(dir, ["switch", "--quiet", "--detach"]);
         }
         if (work !== "none")
-          await git(dir, [...me, "commit", "--quiet", "--allow-empty", "-m", "feat: only here"]);
+          await git(dir, [...me, "commit", "--quiet", "--allow-empty", "-m", "feat: only here"], {
+            cloneOwnSettings: true,
+          });
         const commit = await git(dir, ["rev-parse", "HEAD"]);
         await syncTaskClone(dir);
         rmSync(dir, { recursive: true });
@@ -387,7 +391,11 @@ describe("a computer's removal, over a task's commits with no copy of the task's
       const dataDir = scratchDir("infinitary-foreign-unread-");
       const clone = join(dataDir, "repos", "website");
       write(join(clone, "objects", "pack", "work.pack"), "PACK\n");
-      if (begun) new JoinedHome(dataDir, () => {}).setUnfinished([join(dataDir, "repos")]);
+      if (begun)
+        new JoinedHome(dataDir, () => {}).leave(
+          { name: "MacBook Pro", reason: "removed", at: 1_000 },
+          [join(dataDir, "repos")],
+        );
       expect(await cleanUp({ dataDir, background: null })).toEqual(
         begun ? { kept: [] } : { kept: [clone], unreadable: [clone] },
       );
