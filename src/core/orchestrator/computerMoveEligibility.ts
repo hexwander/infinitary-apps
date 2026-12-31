@@ -581,6 +581,18 @@ export class ComputerMoveEligibility {
     return [...new Set(waits)].map((name) => said(name));
   }
 
+  /**
+   * All a move still waits for is its destination, out of reach. One being
+   * updated comes back by itself, so its wait is no silence.
+   */
+  waitsForDestination(taskId: string): boolean {
+    const move = this.options.tasks.get(taskId)?.shape?.computer_move;
+    if (move?.phase !== "waiting" || heldHere(move.to) || this.host.beingUpdated(move.to))
+      return false;
+    if (this.options.machines?.ready(move.to, taskId) === true) return false;
+    return this.pauseWaits(taskId).length === 1;
+  }
+
   /** `pauseWaits` in English, for the words the first mate reads. */
   pauseBlockers(taskId: string): string[] {
     return this.pauseWaits(taskId).map(englishOf);

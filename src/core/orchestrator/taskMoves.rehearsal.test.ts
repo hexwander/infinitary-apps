@@ -298,6 +298,42 @@ describe("a move whose rehearsal refuses at the safe pause (real git)", { timeou
     await h.supervisor.disposeAll();
   });
 
+  // The same words: a computer gone out of reach while the crewmate still works left the task's
+  // move waiting with no problem to tell, so the first mate's move waited unsaid and for good.
+  it("says the computer is silent when it leaves reach before the crewmate's turn ends", async () => {
+    const h = await startedHere({ rehearsal: { current: {} }, runsThere: {} });
+    const computer = { name: "Mac mini", shown: "Mac mini", runsWork: true };
+    const { outgoing, progress } = move(oldHome(), destination(), {
+      ...taskMovesOf(h),
+      computer: () => computer,
+      pinOf: () => MINI_PIN,
+      projects: () => [],
+      tasksSilence: { againMs: 25, limitMs: 1_000 },
+    });
+    const moving = async () => (await taskMovesOf(h).localTasks(MINI))[0]?.moving;
+    expect((await outgoing.start(MINI)).ok).toBe(true);
+    await vi.waitFor(async () => expect(await moving()).toEqual({ to: MINI }), REAL_GIT_WAIT);
+
+    h.reach.mini = false;
+    expect(await moving()).toEqual({ to: MINI });
+    h.crewmate.finishPrompt();
+    await vi.waitFor(
+      () => expect(progress.at(-1)?.text).toBe(HOME_MOVE_WORDS.askingAgain("Mac mini")),
+      REAL_GIT_WAIT,
+    );
+    expect(await moving()).toEqual({ to: MINI, unanswered: true });
+    // One being updated comes back by itself.
+    const updating = vi.spyOn(h.supervisor.updates, "isUpdating").mockReturnValue(true);
+    expect(await moving()).toEqual({ to: MINI });
+    updating.mockRestore();
+    await vi.waitFor(
+      () => expect(progress.at(-1)?.text).toContain(HOME_MOVE_WORDS.stoppedAnswering("Mac mini")),
+      REAL_GIT_WAIT,
+    );
+    expect(h.moveIn).not.toHaveBeenCalled();
+    await h.supervisor.disposeAll();
+  });
+
   // docs/helper.md: an asked move is kept "in phase waiting, so a quit finds it". A quit ends the
   // question to a container app, so what the check then reads, a missing program, is no refusal.
   it("leaves the move waiting when the quit comes during its last check, whatever that check then reads", async () => {

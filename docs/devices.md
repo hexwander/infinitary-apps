@@ -1310,7 +1310,8 @@ A home on a version without `home-move-steps` sends no steps, and the window sho
 ### What crosses
 
 The move first sends every started task on this computer to the destination, as a captain's move of each would (`requestComputerMove`), so each keeps its key, branch, files and record; a task that cannot move, or whose move waits on a problem or stops, stops the move before anything else crosses.
-A destination that gives no answer about a task, as it is read, as it is asked to move or as its own move asks at its safe pause, refused nothing:
+A destination that gives no answer about a task, as it is read, as it is asked to move or as its own move asks at its safe pause, refused nothing,
+and neither did one out of reach once that is all a task's move waits for (`waitsForDestination`, `src/core/orchestrator/computerMoveEligibility.ts`):
 the move says that computer is not answering,
 asks again every two seconds,
 a task's waiting move included (`lookAgain`),

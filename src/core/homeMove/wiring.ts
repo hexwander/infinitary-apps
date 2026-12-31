@@ -213,7 +213,10 @@ export function taskMovesOf({
           ? {
               to: move.to,
               ...(move.problem ? { problem: `${handle} cannot move: ${move.problem}` } : {}),
-              ...(waitsToHear(move.problemSaid) ? { unanswered: true as const } : {}),
+              ...(waitsToHear(move.problemSaid) ||
+              (!move.problem && supervisor.moves.eligibility.waitsForDestination(record.id))
+                ? { unanswered: true as const }
+                : {}),
             }
           : undefined;
         signal?.throwIfAborted();

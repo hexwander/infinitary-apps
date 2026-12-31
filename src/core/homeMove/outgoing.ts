@@ -74,7 +74,7 @@ export type LocalTask = {
   /**
    * Its own move, while one stands: where to, and why it waits when it cannot
    * go on, naming it; `unanswered` when it waits only for the destination to
-   * answer, which that move asks again by itself.
+   * answer or to be in reach again, which that move asks again by itself.
    */
   moving?: { to: string; problem?: string; unanswered?: true };
 };

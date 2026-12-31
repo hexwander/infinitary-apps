@@ -430,6 +430,8 @@ describe("the app as a view of another Mac", () => {
     /** A computer whose first mate moves away as it starts, over a record this test holds in place. */
     async function movesAway(more: Parameters<typeof shell>[2] = {}) {
       const pro = await otherMac();
+      // The home it moved to: a lower number is a home left behind, whose welcome the link refuses.
+      pro.pairing.raiseHomeNumber(2);
       const grant = await claimLink(await pro.link(), { kind: "view", name: "MacBook Air" });
       const userData = scratchDir("infinitary-shell-home-");
       const db = join(userData, "firstmate.db");
