@@ -89,6 +89,7 @@ import { LinkButtonVotes } from "../../cards/share/LinkInputPanel";
 import { CardProjectParts, CardTaskKey, KeyedText } from "../../cards/TaskKey";
 import { useChoiceAttachmentsHome } from "../../cards/useAnnotationHome";
 import { Button, ResponseCard } from "../../design";
+import { bringIntoSight } from "../../design/cards/phoneCard";
 import { RiskChart, riskBodyInset, riskChartBox } from "../../design/cards/RiskChart";
 import { RISK_CHART_GAP } from "../../design/cards/riskRadar";
 import { thisDesktop } from "../../design/core/desktop";
@@ -368,8 +369,11 @@ export function StackedCard({
     if (!threadLoaded) return;
     const before = belowCount.current;
     belowCount.current = messages.length;
-    if (threadBelow && before !== null && messages.length > before)
-      belowRef.current?.scrollIntoView({ block: "end" });
+    if (!threadBelow || before === null || messages.length <= before) return;
+    // An answer never takes away the reply being typed.
+    const at = document.activeElement;
+    if (at instanceof HTMLTextAreaElement && at.value && at.closest("[data-card-foot]")) return;
+    belowRef.current?.scrollIntoView({ block: "end" });
   }, [threadLoaded, messages.length, threadBelow]);
   useLayoutEffect(() => {
     if (!bodyPending && showThread) {
@@ -428,6 +432,12 @@ export function StackedCard({
     },
     [placeRef],
   );
+  // A phone's footer scrolls with the words, so a key pressed over them can fail out of sight.
+  useEffect(() => {
+    const body = bodyElement.current;
+    const words = body?.querySelector("[data-card-foot] [data-card-action-error]");
+    if (phone && error && body && words) bringIntoSight(words, body);
+  }, [phone, error]);
   // Past the last question a key goes on to the card's buttons: its
   // default, else its first that can be pressed. It presses nothing.
   const toButtons = useCallback(() => {
@@ -1115,6 +1125,14 @@ export function StackedCard({
           ) : undefined
         }
         unsafeData={card.unsafeData}
+        phone={phone}
+        thread={
+          threadBelow && !bodyPending && !bare ? (
+            <div ref={belowRef} data-card-thread-below="">
+              <LiveMessageList card={card} messages={messages} working={threadWorking} />
+            </div>
+          ) : undefined
+        }
         width="100%"
         // One column of the pair's single container (`CardSurface`), which
         // holds the surface and the floor.
@@ -1308,11 +1326,6 @@ export function StackedCard({
             questionRef={questionRef}
             onQuestionEnd={toButtons}
           />
-        )}
-        {threadBelow && !bodyPending && !bare && (
-          <div ref={belowRef} data-card-thread-below="">
-            <LiveMessageList card={card} messages={messages} working={threadWorking} />
-          </div>
         )}
       </ResponseCard>
     </>
