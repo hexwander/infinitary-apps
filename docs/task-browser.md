@@ -396,6 +396,7 @@ Inside a frame, a field's value is hidden by the same rules as on the page ("A s
 
 A frame from a known issuer of human checks - Cloudflare's challenges, hCaptcha, reCAPTCHA, Arkose Labs and DataDome (`HUMAN_CHECKS`, `src/core/browser/outline.ts`) - says it is a human check, which only the captain answers, and that on a search engine's page the crewmate searches another way instead.
 Its controls still carry refs, and each ref carries the check's site (`RefEntry.check`): a click, hover, drag, typing or fill that names one is refused in words, before anything reaches the page.
+So is one that names a row or a dialog the page makes clickable around such a frame, or a piece of its words, since a press there is a press on what holds the check.
 The refusal names both ways on, since only the crewmate can tell whose page it is: on a search engine's page it asks no one and finds pages with its web search tool instead, or, when it has none, with another search engine or from addresses it knows; on a page its task needs it asks the captain with `browser_handoff`.
 The list is a floor, never a claim that nothing else is a check: a check drawn in the page itself, or from another issuer, reads as an ordinary control, and the crewmate's guidance still keeps it to the captain.
 
@@ -2368,7 +2369,11 @@ and checks each refusal leaves the page unchanged.
 and `chromeRows.integration.test.ts` (`src/main/host/chrome/`) in the computer's own Chrome and Edge, on every system.
 `clickable.test.ts` holds which lines of a page get a ref, over one recorded from the engine (`tests/fixtures/clickable-rows/reading.json`).
 `clickable.bounded.test.ts` checks every page of up to four pieces, each a holder, a clickable part, a field, a key or a human check:
-all its words are read, no typed text or key is, each clickable part with words or with nothing in it has a ref, and each ref in or around a human check carries that check.
+all its words are read,
+no typed text or key is,
+each clickable part with words or with nothing in it has a ref,
+and each ref in or around a human check carries that check,
+a searched piece of a clickable part's words included.
 `taskBrowsers.rows.test.ts` holds a row's click aimed clear of its controls, a click and a drag refused where they leave no room,
 a human check's row refused, a long row read past its cut, a hidden key's own ref, and a found line's ref.
 `pageElements.bounded.test.ts` (`src/main/host/`) checks where a row's click lands for every kind of part over any one or two blocks of the row:

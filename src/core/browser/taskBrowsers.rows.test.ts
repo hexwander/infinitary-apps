@@ -130,21 +130,35 @@ describe("a row a page makes clickable", () => {
         role: "StaticText",
         name: "I am human",
         childIds: [],
+        clickable: undefined,
       };
+      const seats = { ...words, id: "seats", name: "Two seats", target: 2 ** 31 + 3 };
       return [
-        ...nodes.map((node) => (node === button ? frame : node)),
+        ...nodes.map((node) => {
+          if (node === button) return frame;
+          const row = button && node.childIds.includes(button.id);
+          return row ? { ...node, childIds: [...node.childIds, seats.id] } : node;
+        }),
         inside,
-        { ...words, target: 2 ** 31 + 2, clickable: undefined },
+        { ...words, target: 2 ** 31 + 2 },
+        seats,
       ];
     });
     // The frame is never a row itself, and its words are none of the row's.
     expect(text).toContain("  frame from challenges.cloudflare.com: a human check");
+    // A press on one piece of the row's words is a press on the row.
+    const answer = (await browser.inspect({ find: "two seats" })).text;
+    const piece = /^ {2}text "Two seats" \[(.+)\]$/m.exec(answer)?.[1] ?? "none";
     page.effects.length = 0;
-    for (const line of ['clickable "Noon $140"', 'clickable "I am human"'])
+    for (const named of [
+      ref('clickable "Noon $140 Two seats"'),
+      ref('clickable "I am human"'),
+      piece,
+    ])
       for (const action of [
-        { action: "click", ref: ref(line) },
-        { action: "hover", ref: ref(line) },
-        { action: "drag", ref: ref(line), to: ref('clickable "Morning') },
+        { action: "click", ref: named },
+        { action: "hover", ref: named },
+        { action: "drag", ref: named, to: ref('clickable "Morning') },
       ] as const)
         expect((await browser.act(action)).text).toContain(
           "is in a human check from challenges.cloudflare.com",

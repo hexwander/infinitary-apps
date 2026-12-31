@@ -18,6 +18,7 @@ const HOLDERS = {
   "a part that shows the hand": { role: "generic", clickable: "hand" },
   "a part that listens": { role: "generic", clickable: "listens" },
   "a list's item that shows the hand": { role: "listitem", clickable: "hand" },
+  "a dialog that shows the hand": { role: "dialog", clickable: "hand" },
   "a heading": { role: "heading" },
   "a button": { role: "button" },
   "a human check": { role: "Iframe", frameUrl: CHECK },
@@ -47,12 +48,17 @@ function* pagesOf(count: number): Generator<Piece[]> {
       }
 }
 
-type Built = BrowserNode & { inCheck: boolean; inLeaf: boolean };
+type Built = BrowserNode & {
+  inCheck: boolean;
+  inLeaf: boolean;
+  /** What a press on it goes to: itself, or the innermost control, clickable part or frame around it. */
+  taker?: Built;
+};
 
 /** The page as the host reads it: a heading and a button are named by the words in them. */
 function nodesOf(pieces: readonly Piece[]): Built[] {
   const nodes: Built[] = [];
-  const add = (piece: Piece, inCheck: boolean, inLeaf: boolean): Built => {
+  const add = (piece: Piece, inCheck: boolean, inLeaf: boolean, around?: Built): Built => {
     const is: Partial<BrowserNode> =
       piece.name in HOLDERS
         ? HOLDERS[piece.name as keyof typeof HOLDERS]
@@ -76,9 +82,11 @@ function nodesOf(pieces: readonly Piece[]): Built[] {
       inCheck,
       inLeaf,
     };
+    const takes = is.clickable || /^(button|textbox|Iframe)$/.test(is.role ?? "");
+    node.taker = takes ? node : around;
     nodes.push(node);
     const inside = piece.inside.map((each) =>
-      add(each, inCheck || piece.name === "a human check", inLeaf || leaf),
+      add(each, inCheck || piece.name === "a human check", inLeaf || leaf, node.taker),
     );
     node.childIds = inside.map((each) => each.id);
     if (piece.name === "an editable part") {
@@ -116,7 +124,8 @@ function wordsIn(node: BrowserNode, nodes: readonly Built[]): string[] {
 // hidden key never do, each part that shows the hand around something to read
 // has a ref, and so has each clickable one with nothing in it, as an icon a
 // style draws; a hidden key keeps its own, and every ref in or around a human
-// check carries the check.
+// check carries the check, as does one on words whose press goes to what holds
+// it. A search that asks for every line breaks none of this.
 it("reads every page of up to four parts with all its words, no more, and a ref for each row", () => {
   let pages = 0;
   for (const count of [1, 2, 3, 4])
@@ -124,36 +133,39 @@ it("reads every page of up to four parts with all its words, no more, and a ref 
       pages += 1;
       const nodes = nodesOf(pieces);
       const refs = new RefBook(() => 1);
-      const outline = outlinePage(nodes, refs, { typedOnly: true, hideKeys: true });
-      const said = () => `${JSON.stringify(pieces)}\n${outline.text}`;
-      const refOf = (node: BrowserNode) =>
-        refs.names(node.target ?? 0)
-          ? refs.resolve(refs.refFor(node.target ?? 0, "", "", "asked"))
-          : undefined;
-      for (const node of nodes)
-        if (node.name.startsWith("word") && node.role === "StaticText")
-          if (!outline.text.includes(node.name)) expect.unreachable(`lost ${node.name}: ${said()}`);
-      for (const kept of [TYPED, KEY])
-        if (`${outline.text}\n${outline.words}`.includes(kept))
-          expect.unreachable(`read ${kept}: ${said()}`);
-      for (const [, ref = ""] of outline.text.matchAll(/\[(g1:e\d+)\]/g)) {
-        const entry = refs.resolve(ref);
-        const node = nodes.find((each) => each.target === entry?.target);
-        const holds = (each: BrowserNode): boolean =>
-          each.role === "Iframe" ||
-          each.childIds.some((id) => holds(nodes.find((child) => child.id === id) as BrowserNode));
-        const near = !!node && (node.inCheck || holds(node));
-        if (!!entry?.check !== near) expect.unreachable(`${ref} and the check: ${said()}`);
-        if (outline.text.split(`[${ref}]`).length !== 2)
-          expect.unreachable(`${ref} twice: ${said()}`);
-      }
-      for (const node of nodes) {
-        const shows =
-          node.clickable !== undefined &&
-          (node.childIds.length === 0 ||
-            (node.clickable === "hand" && wordsIn(node, nodes).length > 0));
-        const key = node.name.endsWith(KEY) && node.role === "StaticText" && !node.inLeaf;
-        if ((shows || key) && !refOf(node)) expect.unreachable(`no ref on ${node.id}: ${said()}`);
+      for (const search of [{}, { found: () => true }]) {
+        const outline = outlinePage(nodes, refs, { typedOnly: true, hideKeys: true, ...search });
+        const said = () => `${JSON.stringify(pieces)}\n${outline.text}`;
+        for (const node of nodes)
+          if (node.name.startsWith("word") && node.role === "StaticText")
+            if (!outline.text.includes(node.name))
+              expect.unreachable(`lost ${node.name}: ${said()}`);
+        for (const kept of [TYPED, KEY])
+          if (`${outline.text}\n${outline.words}`.includes(kept))
+            expect.unreachable(`read ${kept}: ${said()}`);
+        for (const [, ref = ""] of outline.text.matchAll(/\[(g1:e\d+)\]/g)) {
+          const entry = refs.resolve(ref);
+          const node = nodes.find((each) => each.target === entry?.target);
+          const holds = (each: BrowserNode): boolean =>
+            each.role === "Iframe" ||
+            each.childIds.some((id) =>
+              holds(nodes.find((child) => child.id === id) as BrowserNode),
+            );
+          const near =
+            !!node && (node.inCheck || holds(node) || (!!node.taker && holds(node.taker)));
+          if (!!entry?.check !== near) expect.unreachable(`${ref} and the check: ${said()}`);
+          if (outline.text.split(`[${ref}]`).length !== 2)
+            expect.unreachable(`${ref} twice: ${said()}`);
+        }
+        for (const node of nodes) {
+          const shows =
+            node.clickable !== undefined &&
+            (node.childIds.length === 0 ||
+              (node.clickable === "hand" && wordsIn(node, nodes).length > 0));
+          const key = node.name.endsWith(KEY) && node.role === "StaticText" && !node.inLeaf;
+          if ((shows || key) && !refs.names(node.target ?? 0))
+            expect.unreachable(`no ref on ${node.id}: ${said()}`);
+        }
       }
     }
   expect(pages).toBeGreaterThan(20_000);

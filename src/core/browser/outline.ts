@@ -887,8 +887,8 @@ export function outlinePage(
   const nodes = hiding.nodes;
   const onPage = new Map(read.map((node) => [node.id, node]));
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const children = new Set(nodes.flatMap((node) => node.childIds));
-  const roots = nodes.filter((node) => !children.has(node.id));
+  const parents = new Map(nodes.flatMap((node) => node.childIds.map((id) => [id, node] as const)));
+  const roots = nodes.filter((node) => !parents.has(node.id));
   const lines: OutlineLine[] = [];
   const words: string[] = [];
   const withheld: string[] = [];
@@ -921,14 +921,27 @@ export function outlinePage(
   const namesHidden = (node: BrowserNode): boolean => onPage.get(node.id)?.name !== node.name;
   const lastLine = (): string | undefined => lines.at(-1)?.text;
 
-  /** The human check an element holds: a press on it could reach the check. */
-  const checkInside = (node: BrowserNode): string | undefined => {
-    for (const id of node.childIds) {
-      const child = byId.get(id);
-      const found = child && (humanCheckOf(child.frameUrl) ?? checkInside(child));
-      if (found) return found;
+  /** The human check each element holds, by the element's id: a press on it could reach the check. */
+  const checkInside = new Map<string, string>();
+  for (const node of nodes) {
+    const check = humanCheckOf(node.frameUrl);
+    let holder = check && parents.get(node.id);
+    while (check && holder && !checkInside.has(holder.id)) {
+      checkInside.set(holder.id, check);
+      holder = parents.get(holder.id);
     }
-    return undefined;
+  }
+
+  /**
+   * The human check a press on an element could reach. What is no control of
+   * its own, such as a piece of a row's words, hands its press to the
+   * clickable element it stands in, so that element's check is its own too.
+   */
+  const checkReached = (node: BrowserNode): string | undefined => {
+    let taker: BrowserNode | undefined = node;
+    while (taker && !taker.clickable && !isControl(taker) && !isFrame(taker))
+      taker = parents.get(taker.id);
+    return checkInside.get((taker && !isFrame(taker) ? taker : node).id);
   };
 
   /**
@@ -943,7 +956,7 @@ export function outlinePage(
     clear = true,
   ): string => {
     if (node.target === undefined) return "";
-    return ` [${refs.refFor(node.target, role, name, check ?? checkInside(node), clear)}]`;
+    return ` [${refs.refFor(node.target, role, name, check ?? checkReached(node), clear)}]`;
   };
 
   const named = (node: BrowserNode): boolean =>
