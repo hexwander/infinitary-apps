@@ -47,7 +47,7 @@ class CardsUndoJourney : CardBodyJourney() {
         picture("tap-undo-before")
         press("card-action-book-berth")
         assertTrue("Undo names the choice\n${dump()}", requireVisible(UNDO, "Undo after a tapped choice").contentDescription.endsWith("Book it"))
-        requireVisible(By.res("card-title").text(slip), "the next card, up at once", 1_000)
+        requireVisible(By.res("card-title").text(flag), "the next card, up at once", 1_000)
         picture("tap-undo-waiting")
         tap(UNDO)
         inFront(berth, "card-action-book-berth", "the card Undo brought back")
@@ -62,18 +62,25 @@ class CardsUndoJourney : CardBodyJourney() {
         assertEquals("Undo keeps the words typed on the card\n${dump()}", words, requireVisible(By.res("card-reply"), "the card's field").text)
         picture("tap-undo-back")
 
-        // 2. The next press sends the waiting one first, and waits itself.
-        press("card-action-book-berth")
+        // 2. The next press sends the waiting one first, and waits itself. Every card is read before, so the flag comes up
+        // with its buttons drawn: a card's first drawing can outlast the wait, which then sends the choice with no press.
+        read("tap-flag", flag, "card-action-raise")
+        read("tap-slip", slip, "card-action-open-slip")
+        read("tap-aside", aside, "card-action-order")
+        read("tap-note", note, "note-done")
+        read("tap-berth", berth, "card-action-book-berth")
+        val booked = press("card-action-book-berth")
         requireVisible(By.res("card-title").text(flag), "the card after the berth")
-        waitForShownBodyRevealed()
-        press("card-action-raise")
+        val raised = press("card-action-raise")
         waitForSent("tap-berth", "book-berth")
+        assertTrue("The wait's end sent the first choice, not the next press", tapState().sentAt.getValue("tap-berth") - booked < 4_000)
         assertTrue("Undo names the newer choice\n${dump()}", requireVisible(UNDO, "Undo after the next press").contentDescription.endsWith("Raise it"))
 
         // 3. Leaving the app sends the waiting choice.
         device.pressHome()
         waitForStop()
         waitForSent("tap-flag", "raise")
+        assertTrue("The wait's end sent the choice, not leaving the app", tapState().sentAt.getValue("tap-flag") - raised < 4_000)
         bringBack()
         reach()
         requireAbsent(UNDO, "A choice that went offers no Undo")
@@ -167,15 +174,26 @@ class CardsUndoJourney : CardBodyJourney() {
         device.hasObject(By.res("card-title").text(title)) || device.hasObject(By.res(button))
     }
 
-    private fun press(tag: String) {
+    /** Picked by name in the count's menu, which passes no other card. */
+    private fun read(card: String, title: String, button: String) {
+        tap(By.res("card-pager-count"))
+        tap(By.res("card-pager-pick-card-fm-$card"))
+        inFront(title, button, title)
+        waitForShownBodyRevealed()
+    }
+
+    /** Taps the shown card's `tag`, and answers the computer's time just before the tap. */
+    private fun press(tag: String): Long {
         CardNodes.reveal(device) { CardNodes.bounds(instrumentation, tag) }
+        val now = tapState().now
         tap(By.res(tag).enabled(true))
+        return now
     }
 
     /** The body's radio reports no checked state to UiAutomator, so the card's own count of answers shows the pick. */
     private fun picked() = eventually("The card never counted its pick") { device.hasObject(By.res("card-answers").hasDescendant(By.textStartsWith("1 of 1 picked"))) }
 
-    private class TapState(val open: List<String>, val aside: List<String>, val sent: Map<String, String>, val sentAt: Map<String, Long>, val repliedAt: Map<String, Long>)
+    private class TapState(val open: List<String>, val aside: List<String>, val sent: Map<String, String>, val sentAt: Map<String, Long>, val repliedAt: Map<String, Long>, val now: Long)
 
     private fun tapState(): TapState {
         val raw = home("swipe-decide-state", method = "GET")
@@ -184,7 +202,7 @@ class CardsUndoJourney : CardBodyJourney() {
         val sent = past.keys().asSequence().filter { !past.getJSONObject(it).isNull("actionId") }.associateWith { past.getJSONObject(it).getString("actionId") }
         val replied = raw.getJSONObject("repliedAt")
         return TapState(list(raw.optJSONArray("openIds")), list(raw.optJSONArray("minimizedIds")), sent,
-            sent.keys.associateWith { past.getJSONObject(it).getLong("at") }, replied.keys().asSequence().associateWith(replied::getLong))
+            sent.keys.associateWith { past.getJSONObject(it).getLong("at") }, replied.keys().asSequence().associateWith(replied::getLong), raw.getLong("now"))
     }
 
     private fun waitForState(what: String, test: (TapState) -> Boolean) {
