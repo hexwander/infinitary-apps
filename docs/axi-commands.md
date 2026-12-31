@@ -341,6 +341,7 @@ There `infinitary-crew-shell` runs the command as its child rather than replacin
 A heavy run the shell starts leads a job of its own made inside the shell's, and its wrapper reads as having no parent, so its programs are the crew's through the shell's job around the run's: a program is in a crew shell's job when that job lists it, whatever jobs the app made inside it.
 A request whose caller the system could not name is refused too, with help to run the command again ([except where Linux hides callers](axi-commands/hidden-callers-on-linux.md)).
 The yes at a computer (`docs/managed-policy.md`, "A yes on this computer") follows the same rule: `infinitary-axi` never reaches its answer and end requests (`PERSON_HERE_CHANNELS`), the local door refuses them to the crew's programs, and the work commands that answer it, `work allow` and `work end`, go through a door of the running work's own that reads the caller the same way (`LocalYesDoorServer`).
+`infinitary tailscale` refuses the same programs by the same reading, on a path of its own that the switch in Integrations does not close (`docs/run.md`, "Tailscale by command").
 
 The account stays the only boundary on the computer (`docs/connection.md`, "Reading the key is the permission"), and a crewmate's shell runs with no sandbox (the captain's decision in `src/core/pi/bashTool.ts`), so the door cannot refuse:
 
