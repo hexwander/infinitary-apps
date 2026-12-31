@@ -412,8 +412,12 @@ The listed uses are:
   and the ways of merging it may use, so a ban on one account or one way of merging is judged on facts.
   It is also told the one branch the merge puts the change into (`merge_goes_into`),
   or that the app does not know which:
-  leave to merge into a branch a direction names covers a merge into that branch only,
-  and the branch comes from the rule the merge card names it by (`changeMergesInto`, `src/core/orchestrator/changeBase.ts`).
+  leave to merge into a branch a direction names covers a merge into that branch only.
+  Such leave decides nothing about a merge into another branch, so the project's setting applies,
+  except where it is the direction a task was set at its start to merge by itself under:
+  there the question answers ask naming it, since any other answer would merge.
+  That covers leave for develop in a project where develop stands beside main.
+  The branch comes from the rule the merge card names it by (`changeMergesInto`, `src/core/orchestrator/changeBase.ts`).
   On a plain Git host,
   where the app holds no sign-in,
   it says instead that the app pushes the change's own commits with git as a fast-forward,
@@ -487,7 +491,8 @@ The listed uses are:
   another direction forbids the merge as above,
   its kept risk reading is missing or unsure,
   its risk reading is not met as `mergeChoice` compares it,
-  or the answer asks naming it;
+  or the answer asks naming it,
+  as it does where that direction's words name a branch this merge does not go into;
   any other answer merges,
   since the task's setting,
   not the answer,

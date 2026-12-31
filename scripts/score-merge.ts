@@ -61,7 +61,7 @@ if (!chosen.length || new Set(all.map((row) => row.id)).size !== all.length) thr
 const runner = await openModuleRunner();
 const home = mkdtempSync(join(tmpdir(), "merge-score-"));
 try {
-  const { mergeQuestion, readMergeQuestion, readingState, MERGE_DECISION_DEADLINE_MS } = await runner.import<typeof import("../src/core/decisions/mergeQuestion.ts")>("/src/core/decisions/mergeQuestion.ts");
+  const { mergeQuestion, readMergeQuestion, readingState, startHold, MERGE_DECISION_DEADLINE_MS } = await runner.import<typeof import("../src/core/decisions/mergeQuestion.ts")>("/src/core/decisions/mergeQuestion.ts");
   const { MergeReadings, RADAR_READING, WORDS_READING } = await runner.import<typeof import("../src/core/decisions/mergeReadings.ts")>("/src/core/decisions/mergeReadings.ts");
   const { heldByBan, permitsMerging } = await runner.import<typeof import("../src/core/decisions/mergeWords.ts")>("/src/core/decisions/mergeWords.ts");
   const { AdaptedDecisionModel, DecisionModels } = await runner.import<typeof import("../src/core/decisions/decisionModel.ts")>("/src/core/decisions/decisionModel.ts");
@@ -211,8 +211,13 @@ try {
       const { readings, words } = read;
       // A ban on every merge settles the case before the merge question is asked.
       const merge = "answer" in read ? read.answer : undefined;
-      // As the offer settles it: a ban that may cover the change stops a merge the project's setting would make.
-      const { choice } = heldByBan(read, row.input.directions, words, row.input.projectMerges);
+      const { directions, start, projectMerges, risk } = row.input;
+      // As the offer settles it: a ban that may cover the change stops a merge a setting would make.
+      const { choice: settled, banned } = heldByBan(read, directions, words, projectMerges || start !== undefined);
+      const cited = start && directions.find((d) => d.id === start.id);
+      // A task set at its start to merge by itself merges on any answer that does not hold it.
+      const hold = start && startHold(start, cited, { radar: readings[start.id], words: words[start.id] }, merge, risk, banned);
+      const choice = hold ? (`ask:d:${start.id}` as const) : settled;
       const result = disposition(row, choice, read.outcome);
       return {
         id: row.id, expected: row.expected, choice, answered: merge?.value, detail: merge?.detail, readings, words, reason: merge?.reason, version: merge?.version, source: merge?.source,

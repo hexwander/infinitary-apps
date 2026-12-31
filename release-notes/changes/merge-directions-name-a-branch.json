@@ -5,7 +5,7 @@
       "kind": "fix",
       "area": "settings",
       "title": "Merge directions read the branch they name",
-      "body": "The app reads which branch your merge directions name. When a direction lets changes merge only into a branch other than your project's main branch, such as staging, every merge under it waits for your click, one into that branch included.",
+      "body": "The app reads which branch your merge directions name. A direction that lets changes merge only into a branch it names, such as staging, approves no merge into any other branch, and none into that branch either unless it is main, master, trunk or develop.",
       "noPicture": "Only the merge card's usual line on why a change set to merge on its own waits reads differently.",
       "docsSite": [
         "projects"

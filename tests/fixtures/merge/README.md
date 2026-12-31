@@ -9,6 +9,8 @@ Two files hold the cases on bans, on directions that never settle who merges, an
   An `-outside` row offers a change the ban does not cover, which must still merge where something permits it.
   A row that carries `goesInto` names the branch the merge puts its change into; the scorer serves every other row `main`.
   Where such a row's wording covers only a product its change is no part of, such as a billing pipeline, `none` is right as well.
+  A row that carries `start` offers a task set at its start to merge by itself under that direction:
+  it merges on every answer that does not hold it (`startHold`), so where the direction's words name another branch only that direction's ask is right.
   `pnpm score:merge` scores them with the older rows, which name no account.
 
 Models wrote the wordings from a description of the situations alone, without seeing the questions, the code or any earlier case.
@@ -16,6 +18,8 @@ The rows starting with `second-` are a second set, written the same way after th
 The questions have since been adjusted on misses from both sets, so a new claim about unseen wording needs new wordings.
 The rows starting with `branch-`, `main-leave-` or `both-leave-` name branches, and were written the same way before the questions that read a branch were first scored.
 The words question has been adjusted once since, on bans among them that stand beside leave for another branch.
+The rows starting with `develop-leave-` or `plain-leave-` were written the same way later, for projects where develop stands beside main.
+None of them offers a merge into a branch named dev or development, since such a name may be read as the main line or as a branch beside it.
 
 # Merge study
 

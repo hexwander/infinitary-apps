@@ -385,7 +385,8 @@ its own words were not read as permitting merges or permit them only into a bran
 another direction forbids the merge (`banHolding`),
 its kept risk reading is missing or unsure,
 its risk rule is not met by the declared ratings as `mergeChoice` compares them,
-or the answer asks naming that direction (`startHold`,
+or the answer asks naming that direction,
+as it does where its words name a branch this merge does not go into (`startHold`,
 `src/core/decisions/mergeQuestion.ts`).
 Any other answer,
 unsure,
