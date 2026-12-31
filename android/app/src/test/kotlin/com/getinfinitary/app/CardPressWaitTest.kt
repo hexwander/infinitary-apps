@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -181,6 +182,21 @@ class CardPressWaitTest : PhoneScreenFixture() {
         picture("press-wait-changed")
         undoRunsOut()
         assertEquals(emptyList<String>(), answers())
+    }
+
+    /** On a narrow phone a long choice's Undo leaves "2 new" no room, which was drawn cut to "2". It comes back once Undo goes. */
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    @Test fun theNewCountShowsWholeOrNotAtAllBesideUndo() {
+        val more = JsonObject(buoys.jsonObject + listOf("id", "lifecycleId", "offerId", "currentUpdateId").associateWith { JsonPrimitive("more-$it") })
+        home(listOf(chart, buoys, more, note), swipe = false)
+        compose.onNodeWithTag("card-new", useUnmergedTree = true).assertIsDisplayed()
+        tap("card-action-publish", "c-chart")
+        compose.onNodeWithTag("swipe-undo").assertIsDisplayed()
+        picture("press-wait-narrow")
+        compose.onNodeWithTag("card-new", useUnmergedTree = true).assertIsNotDisplayed()
+        assertTrue("The arrow marks the new cards meanwhile", showing("card-new-dot-next"))
+        undoRunsOut()
+        compose.onNodeWithTag("card-new", useUnmergedTree = true).assertIsDisplayed()
     }
 
     /**

@@ -231,7 +231,7 @@ internal fun CardPager(
     LaunchedEffect(chrome, saying) { chrome?.change { pin(PhoneChrome.Pin.Undo, saying) } }
     val undoInPill = held != null && chrome?.overRow == true
     val count = PhoneMessages.`phoneCardsPagerPosition`(`position` = PhoneCardLinks.number(at + 1), `total` = PhoneCardLinks.number(cards.size))
-    PagerPlace((cards.size > 1 || held != null) && !aside, count, undoInPill = undoInPill, pager = {
+    PagerPlace((cards.size > 1 || held != null) && !aside, count, undo = held != null, pager = {
         Row(
             Modifier.fillMaxHeight().widthIn(min = if (undoInPill) chrome!!.restingPager.dp else 0.dp).testTag("card-pager"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
