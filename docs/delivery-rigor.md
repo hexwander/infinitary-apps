@@ -1722,17 +1722,17 @@ so approving a plan whose Build button also carries a yes closes the plan as bef
 
 ### Where a consent card stands
 
-Every agent read of a card that asks a yes says where the card stands now and who answered it,
+A by-key `tasks` read, its `card` and `card_words` fields and a card read (`tasks card`) say where a card that asks a yes stands now and who answered it,
 from one owner (`ConsentCards` and `consentStanding`,
 `src/core/orchestrator/consentStanding.ts`;
 outside #2906).
-It is worked out at each read from typed facts:
+It is worked out at each of these reads from typed facts:
 the yes the card offers (`delivery.allowanceOffers`),
 the yes the app keeps (`delivery.captainAllowances`),
 the row a yes taken back leaves,
 and how the card ended;
 never from the card's words or the pressed button alone,
-so a card saved before the owner existed reads the same as one shown today.
+so there a card saved before the owner existed reads the same as one shown today.
 
 | State | When | Who answered |
 | --- | --- | --- |
@@ -1744,12 +1744,15 @@ so a card saved before the owner existed reads the same as one shown today.
 | `withdrawn` | It closed with no choice of the captain's: its author withdrew it, its own script pressed a button, or the app closed it | crewmate or app, else whom the record names |
 | `taken-back` | They gave the yes and took it back since | captain |
 
-A by-key `tasks` read lists each in `consents`, a card read (`tasks card`) carries its own in `consent`,
+The by-key read lists each in `consents`, the card read carries its own in `consent`,
 and the same words stand in `card`, `card_words` and the card read's body where the strip the captain sees is drawn (`bodyWithStanding`);
 a stopped call's strip, which shows the exact call, stays beside them.
 The words name the state, what the card asked for, and any earlier yes on the same card, which stands for what it covered then.
 The answer to the emit that put the card up says it waits,
 and a conversation that replaces the task's earlier one reads the same line for each card still waiting (`restartStanding.ts`), unless the task is a review.
+Any other read that quotes a card gives its words as they were saved,
+such as the task read's `timeline` field, the words a text search matched and the first mate's digest of its open cards (`openCardDigest`).
+A card saved before the owner existed can still say there that its yes "is kept", so only the reads named above say whether it was given.
 The captain's own card keeps the strip, since it says what their click would do.
 A crewmate that closes its own unanswered consent card wakes the first mate at once (`docs/inbox.md`, "Routine reports ride along").
 

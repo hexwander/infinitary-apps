@@ -10,13 +10,13 @@ import type { TaskService } from "../tasks/taskService";
 import { escapeCardText } from "./cardText";
 
 /**
- * Where a crewmate's consent card stands, the one owner every read asks
- * (docs/delivery-rigor.md, "What the captain already allowed"): the task
- * read, its card and its card's words, the card read, the emit's answer and
- * the message a new conversation opens with. It is worked out from typed
- * facts at every read - the yes the card offers, the yes the app keeps and
- * how the card ended - so a card saved before this reads the same as one
- * shown today, and the body's own words never say a yes is kept.
+ * Where a crewmate's consent card stands, the one owner these ask
+ * (docs/delivery-rigor.md, "Where a consent card stands"): the task read,
+ * its card and its card's words, the card read, the emit's answer and the
+ * message a new conversation opens with. It is worked out from typed facts
+ * each time - the yes the card offers, the yes the app keeps and how the
+ * card ended - so in them a card saved before this reads the same as one
+ * shown today. Any other read that quotes a card gives its saved words.
  */
 
 export type ConsentState =
@@ -103,7 +103,7 @@ function answersThisVersion({ offer, offeredAt }: ConsentFacts, kept: CaptainAll
 }
 
 /**
- * The state, who gave it and the words every read serves for it. `mark` goes
+ * The state, who gave it and the words these reads serve for it. `mark` goes
  * around the card author's own words, for a card an unsafe data reader wrote.
  */
 export function consentStanding(
