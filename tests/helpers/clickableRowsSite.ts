@@ -10,7 +10,7 @@ import type { CrewmateBrowser } from "../../src/core/browser/taskBrowsers";
 const rowsPage = (port: number) => `<!doctype html><title>Rows</title>
 <style>body{font:20px sans-serif;margin:12px}.row{cursor:pointer;width:480px;margin:0 0 10px;padding:12px;text-align:center}</style>
 <div class="row" id="plain">Plain row</div>
-<div class="row" id="holding">Row around <button id="inner">Inner button</button> it</div>
+<div class="row" id="holding">Row <button id="inner">Inner button</button> here</div>
 <div class="row" id="framed">Row with<br><iframe title="Another site" width="300" height="60" src="http://localhost:${port}/framed"></iframe></div>
 <p id="heard">Heard:</p>
 <script>const hear=name=>{heard.textContent+=' '+name};
@@ -62,7 +62,7 @@ export async function clickEachRow(call: Call, url: string): Promise<string | un
   await call("navigate", { url: `http://localhost:${new URL(url).port}/framed` });
   const { text } = await call("navigate", { url });
   if (!text.includes("Frame words")) throw new Error(`The frame did not load: ${text}`);
-  for (const name of ["Plain row", "Row around it", "Row with", "Inner button"]) {
+  for (const name of ["Plain row", "Row here", "Row with", "Inner button"]) {
     const line = text.split("\n").find((each) => each.includes(`"${name}"`));
     const ref = line && /\[(g\d+:e\d+)\]/.exec(line)?.[1];
     if (!ref) throw new Error(`No ref for ${name}: ${text}`);

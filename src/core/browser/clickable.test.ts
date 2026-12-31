@@ -59,6 +59,9 @@ describe("what a page makes clickable", () => {
       // A label and a wrapper say only what the control in them does.
       'checkbox "Window seat" [g1:e18] (not checked)',
       'link "Bag rules" [g1:e19] → https://flights.example/oslo#rules',
+      // What one writes in a row is not the row's own words.
+      'clickable "Note" [g1:e20]',
+      '  text "Aisle, please"',
       // One line of words that listens, over the whole window.
       'text "New fares every hour"',
     ]);
