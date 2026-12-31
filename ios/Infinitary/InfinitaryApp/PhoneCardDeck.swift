@@ -1082,7 +1082,7 @@ extension PhoneCards {
         let flight = await flyTapped(id, direction)
         if case .taken = flight { return true }
         // The card did not change or close, and the computer is still in reach, while its answers were read and it flew.
-        let live = stack.first { $0.id == id }.map(PhoneSwipeCardVersion.init)
+        let live = openCards.first { $0.id == id }.map(PhoneSwipeCardVersion.init)
         guard session.canChange, live == version else {
             let words = !session.canChange ? notSentForReach
                 : live == nil ? PhoneMessages.phoneCardsSwipeNotSentClosed() : PhoneMessages.phoneCardsSwipeNotSentChanged()
@@ -1365,7 +1365,7 @@ extension PhoneCards {
             guard deck.flights.isCurrent(token) else { return }
             // The card did not change or close, and the computer is still in reach, while it flew.
             guard session.canChange,
-                  let live = stack.first(where: { $0.id == card.id }),
+                  let live = openCards.first(where: { $0.id == card.id }),
                   PhoneSwipeCardVersion(live) == version else {
                 if stack.contains(where: { $0.id == card.id }) {
                     glideDeckBack(speed: nil)
@@ -1451,7 +1451,8 @@ extension PhoneCards {
         return nil
     }
 
-    /// Reconciles menu and hold state when any card in the stack changes (`PhoneSwipeCardVersion`).
+    /// Closes the swipe menu when its card changes or leaves the stack, and drops the held choice when its card changes or
+    /// closes on the computer (`PhoneSwipeCardVersion`).
     func reconcileDeckStack() {
         if let menuVersion = deck.menuCardVersion {
             let stillSame = stack.first(where: { $0.id == menuVersion.cardID }).map(PhoneSwipeCardVersion.init) == menuVersion
@@ -1459,7 +1460,7 @@ extension PhoneCards {
         }
         // Set only when it changed: a change made in place draws the cards again even when it left the hold as it was.
         var hold = deck.hold
-        let effect = hold.stackChanged(stack.map(PhoneSwipeCardVersion.init))
+        let effect = hold.stackChanged(openCards.map(PhoneSwipeCardVersion.init))
         if hold != deck.hold { deck.hold = hold }
         if case .dropped(let entry, let why) = effect {
             deck.cancelHoldTimer()
@@ -1508,7 +1509,7 @@ extension PhoneCards {
     /// then sends through `session.change`; a choice that cannot go is not sent, and the pager says why.
     @discardableResult private func sendVerified(_ entry: PhoneSwipeHold<PhoneSwipePreparedSend>.Entry) -> Task<Void, Never>? {
         let id = entry.version.cardID
-        let live = stack.first(where: { $0.id == id })
+        let live = openCards.first(where: { $0.id == id })
         guard session.canChange, let live, PhoneSwipeCardVersion(live) == entry.version else {
             deck.hold.settled(id)
             giveBack(entry.payload)

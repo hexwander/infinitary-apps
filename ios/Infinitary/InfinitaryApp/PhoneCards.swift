@@ -70,6 +70,9 @@ struct PhoneCards<Content: View>: View {
         let own = panels?.stackCards ?? []
         return own.isEmpty ? session.stack : session.stack + own
     }
+    /// `stack` with the cards the project focus holds back from Home, which are open all the same: a waiting choice's card
+    /// is looked for here, so a project picked in the Filter sheet meanwhile drops no choice.
+    var openCards: [PhoneCard] { session.openStack + (panels?.stackCards ?? []) }
     func hasSeen(_ card: PhoneCard) -> Bool {
         if let entry = card.panelEntryID { return panels?.cards.unread.contains(entry) != true }
         return session.hasSeen(card)
@@ -140,6 +143,8 @@ struct PhoneCards<Content: View>: View {
             session.call.mover = { move in await voiceMove(move) }
         }
         .onChange(of: stack.map(PhoneSwipeCardVersion.init)) { _, _ in reconcileDeckStack() }
+        // A waiting choice's card can change or close while the project focus keeps it off the stack.
+        .onChange(of: openCards.map(PhoneSwipeCardVersion.init)) { _, _ in reconcileDeckStack() }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { flushHeld(); dismissDeckMenu(glideBack: false) }
         }
@@ -274,7 +279,7 @@ struct PhoneCards<Content: View>: View {
     /// (INF-11143), which are the cards a throw brings up, and the cards after and before the shown one, which the chevrons
     /// bring up. Both keep the card held for Undo, which Undo brings back as it was.
     var keptCards: [PhoneCard] {
-        let held = deck.heldEntry.flatMap { entry in stack.first { $0.id == entry.version.cardID } }
+        let held = deck.heldEntry.flatMap { entry in openCards.first { $0.id == entry.version.cardID } }
         guard swipeToDecide && past == nil else { return rowCards.map(\.card) + [held].compactMap { $0 } }
         let slots = deckSlots
         var cards = slots.map(\.card)
