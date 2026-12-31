@@ -39,6 +39,7 @@ Name the stopped build in `replaces` on `closed` and on `publishable`; any other
 ## Pass and stop
 
 A build passes with one full day with testers, 25 phones that used it, at least one each on Android 16 and 17, and no new crash, freeze or blocking report.
+A phone that never told its Android version or how its last run ended proves neither, so those 25 are phones that told how their last run ended (`docs/android/soak-check.md`, "What it reads").
 The card in step 5 comes when the day ends either way, and names what is missing.
 `publishable` with `captain_choice` `publish` checks the time, the review and the order; it reads no phones or crashes, so the card names those from the check's `print`.
 `publish-before-testers-time` records that the captain accepted a shorter time with testers.

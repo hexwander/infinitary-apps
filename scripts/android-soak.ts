@@ -39,8 +39,12 @@ export type Readings = {
   play: Reading<Fault[]>;
   /** The share of people with a crash or a freeze, null for one Google does not show yet. */
   rates: Reading<{ crash: number | null; freeze: number | null }>;
-  /** Phones on this version: how many used it, by API level, and how many started after a crash or a freeze of it. */
-  phones: Reading<{ used: number; byApi: Record<string, number>; crashed: number; frozen: number }>;
+  /**
+   * Phones on this version: how many used it and how many started after a crash or a freeze of it. Only some phones can
+   * tell: `byApi` counts among the `toldApi` used phones that named their Android version, and a crash or a freeze is
+   * ruled out only for the `toldLastRun` used phones that said how their last run ended.
+   */
+  phones: Reading<{ used: number; toldApi: number; byApi: Record<string, number>; toldLastRun: number; crashed: number; frozen: number }>;
   /** What the crew read in testers' reports. */
   reports: Reading<"none" | "blocking">;
 };
@@ -98,8 +102,10 @@ export function judge({ audience, since, hours, readings, known, now }: Question
   if (!fresh(phones, MAX_AGE.phones, now)) missing.push("no recent phone counts from Diagnostics");
   else if (audience === "testers") {
     if (phones.value.used < BARS.phones) missing.push(`fewer than ${BARS.phones} phones used it`);
-    for (const [api, name] of Object.entries(BARS.androids)) if (!((phones.value.byApi[api] ?? 0) >= 1)) missing.push(`no phone on ${name} used it`);
-  }
+    // The bar's phones are the ones with no crash, which a phone that never told may not be.
+    if (phones.value.toldLastRun < BARS.phones) missing.push(`fewer than ${BARS.phones} phones that used it told how their last run ended`);
+    for (const [api, name] of Object.entries(BARS.androids)) if (!((phones.value.byApi[api] ?? 0) >= 1)) missing.push(`no phone that told its Android version was on ${name}`);
+  } else if (phones.value.toldLastRun < 1) missing.push("no phone that used it told how its last run ended");
   if (audience === "testers" && !(reports && ends !== null && reports.at >= ends && reports.at <= now)) missing.push("testers' reports are not read since their time ended");
 
   const unknown = causes.filter((cause) => !known.includes(cause));
