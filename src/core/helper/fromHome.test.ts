@@ -654,6 +654,23 @@ describe("the work mode started by its home over Remote Login", () => {
     expect(helperStatus(at.dataDir)).toEqual(helperWords.notJoined);
   });
 
+  // The plan after outside report #3591, point a: a home from before refuses an outcome with a key
+  // it does not know, and would read the removal as failed.
+  it("answers its home as ever when it leaves a person's folder", async () => {
+    const at = await joined();
+    const notes = join(at.dataDir, "worktrees", "my.notes");
+    mkdirSync(notes, { recursive: true });
+    writeFileSync(join(notes, "plan.txt"), "typed by hand\n");
+    const outcome = await removeFromHome({
+      dataDir: at.dataDir,
+      background: at.background,
+      backgroundEnv: {},
+      expected: EXPECTED,
+    });
+    expect(readWorkOutcome(workOutcomeLine(outcome))).toEqual({ firstmate: "removed", kept: [] });
+    expect(readFileSync(join(notes, "plan.txt"), "utf8")).toBe("typed by hand\n");
+  });
+
   it("leaves the Claude login Firstmate made here to the work's own run, which it starts again to sign it out", async () => {
     const at = await joined();
     const claude = claudeOnComputer(at.dataDir, "made");

@@ -37,12 +37,21 @@ type RecordedCopy = {
   repoDir: string;
   /** Read from a folder at an app's place that is a repository itself (`workspaceAt`). */
   standsAlone?: true;
+  /** The app's own record says the task is open with its copy at `cwd`, which decides for a copy made before copies had marks. */
+  recorded?: true;
 };
 
 /** True when `path` is `folder` itself or anywhere beneath it. */
 export function holds(folder: string, path: string): boolean {
   const rel = relative(resolve(folder), resolve(path));
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+/** Why nothing is made or changed at a task's place that holds files git reads as no working copy. */
+export function historyUnread(dir: string): Error {
+  return new Error(
+    `Infinitary cannot read the work history in ${dir}. The working copy stays here until its history can be read.`,
+  );
 }
 
 /**
@@ -99,10 +108,11 @@ export async function folderAtCopy(copy: RecordedCopy): Promise<FolderAtCopy> {
     if (marks.includes(copyMarkFor(taskId)) || marks.includes(HANDOVER_REF)) return "own";
     if (marks.length) return "foreign";
     if (noted !== "none") return noted === "own" ? "own" : "foreign";
-    const head = await git(cwd, ["rev-parse", "--symbolic-full-name", "HEAD"]);
-    if (!head.startsWith("refs/heads/")) return "foreign";
     const project = await repositoryAt(cwd);
     if ((await commonDir(project)) !== (await commonDir(repoDir))) return "foreign";
+    if (copy.recorded) return "own";
+    const head = await git(cwd, ["rev-parse", "--symbolic-full-name", "HEAD"]);
+    if (!head.startsWith("refs/heads/")) return "foreign";
     const on = head.slice("refs/heads/".length);
     return on === branch || (await taskOfBranch(project, on)) === taskId ? "own" : "foreign";
   } catch {

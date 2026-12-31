@@ -366,14 +366,19 @@ export const helperWords = {
    * What removing it took away here (`./cleanUp.ts`): everything Firstmate
    * set up, but a working copy holding work that never came home, and what
    * it could not remove yet, which it tries again unless a join that clears
-   * the note follows (`triesAgain: false`); and with `claude`, what became of
-   * this user's Claude login.
+   * the note follows (`triesAgain: false`); with `claude`, what became of
+   * this user's Claude login; and what stays because Firstmate cannot tell
+   * that it made it (`left`).
    */
   cleanedUp: (
     kept: readonly string[],
     unreadable: readonly string[] = [],
     unremoved: readonly string[] = [],
-    options: { triesAgain?: boolean; claude?: MachineLoginOutcome | "later" } = {},
+    options: {
+      triesAgain?: boolean | undefined;
+      claude?: MachineLoginOutcome | "later" | undefined;
+      left?: readonly string[] | undefined;
+    } = {},
   ) => [
     ...(unremoved.length === 0
       ? ["Infinitary removed what it set up here, with its sign-ins."]
@@ -390,6 +395,9 @@ export const helperWords = {
       (dir) =>
         `Infinitary could not read the work history in ${dir}, so it kept that folder and the projects it needs here.`,
     ),
+    ...(options.left?.length
+      ? [`Infinitary left what it cannot tell it made, in ${options.left.join(", ")}.`]
+      : []),
   ],
 
   /** What became of this user's Claude login as Firstmate let it go (`claudeLogin`). */

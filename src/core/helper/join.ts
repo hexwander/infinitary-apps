@@ -358,7 +358,8 @@ async function findWithLink(
       ...(cleaned
         ? helperWords.cleanedUp(cleaned.kept, cleaned.unreadable, cleaned.unremoved, {
             triesAgain: false,
-            ...(cleaned.claude ? { claude: cleaned.claude } : {}),
+            claude: cleaned.claude,
+            left: cleaned.left,
           })
         : []),
     ]);
@@ -468,7 +469,8 @@ async function leaveFor(
         ...(cleaned
           ? helperWords.cleanedUp(cleaned.kept, cleaned.unreadable, cleaned.unremoved, {
               triesAgain: false,
-              ...(cleaned.claude ? { claude: cleaned.claude } : {}),
+              claude: cleaned.claude,
+              left: cleaned.left,
             })
           : []),
       ]);
