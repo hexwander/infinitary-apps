@@ -18,6 +18,6 @@ Any other folder there is a person's:
 
 - `PlacedTasks.list` and the roster leave it out, so its home never takes it for a task it has no record of.
 - Making a task's folder or saving its state is refused there, and an applied order is not kept, since what the app wrote would make the folder read as its own at the next look.
-- `PlacedTasks.remove` and the computer's removal leave it as it is (`docs/helper.md`, "Removed").
+- `PlacedTasks.remove` and the computer's removal leave it as it is (`docs/helper/what-a-removal-leaves.md`).
 
 A deletion takes what tells the folder last, so one that something in it held back is still known at the next try.

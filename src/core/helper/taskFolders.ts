@@ -1,8 +1,9 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { taskStopsFileSchema } from "@shared/leftoverPrograms";
 import { z } from "zod";
-import { holdsNoFiles } from "../files/holdsNoFiles";
+import { folderEntries, holdsNoFiles } from "../files/holdsNoFiles";
 import { mountRefusal } from "../folderMounts";
 import { makeWritable, removeUnlocking } from "../removePastRefusals";
 import { AppendLog } from "../storage/appendLog";
@@ -47,7 +48,7 @@ export function madeTaskFolder(root: string): boolean {
   if (state) return state.task === undefined || state.task === basename(root);
   return (
     hasTempMarker(root) ||
-    LAYOUT.every((name) => isFolder(join(root, name))) ||
+    LAYOUT.every((name) => folderEntries(join(root, name))) ||
     holdsLine(join(root, "orders.jsonl"), orderLineSchema) ||
     holdsLine(join(root, "outbox.jsonl"), outboxLineSchema) ||
     taskStopsFileSchema.safeParse(json(join(root, STOPS_FILE_NAME))).success
@@ -84,7 +85,7 @@ export async function removeTaskFolder(root: string): Promise<unknown[]> {
   if (mounted) return [mounted];
   await makeWritable(root);
   const refusals: unknown[] = [];
-  for (const name of readdirSync(root))
+  for (const name of await readdir(root))
     if (!TELLS.has(name)) refusals.push(...(await removeUnlocking(join(root, name))));
   return refusals.length > 0 ? refusals : removeUnlocking(root);
 }
@@ -107,7 +108,6 @@ function json(file: string): unknown {
 }
 
 function holdsLine(file: string, line: z.ZodType): boolean {
-  if (!existsSync(file)) return false;
   try {
     return (
       new AppendLog(file).read((value) => line.safeParse(value).success || undefined).length > 0
@@ -115,8 +115,4 @@ function holdsLine(file: string, line: z.ZodType): boolean {
   } catch {
     return false;
   }
-}
-
-function isFolder(path: string): boolean {
-  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 }

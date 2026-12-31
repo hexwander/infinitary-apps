@@ -396,7 +396,7 @@ export const helperWords = {
         `Infinitary could not read the work history in ${dir}, so it kept that folder and the projects it needs here.`,
     ),
     ...(options.left?.length
-      ? [`Infinitary left what it cannot tell it made, in ${options.left.join(", ")}.`]
+      ? [m.devicesTerminalLeftInPlace({ places: options.left.join(", ") })]
       : []),
   ],
 

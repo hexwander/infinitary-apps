@@ -1,4 +1,5 @@
 import { copyFileSync, type Dirent, existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { MachineLoginOutcome } from "@shared/accounts";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
@@ -8,7 +9,7 @@ import { HOME_ADDRESSES_FILE, JoinedHome } from "../devices/joinedHome";
 import { DISPLAY_KEY_FILE, isDisplayKeyPart } from "../displayKey";
 import { endEveryContainer } from "../environments/computerEnvironments";
 import { ENVIRONMENTS_DIR } from "../environments/environmentFolders";
-import { holdsNoFiles, isFindersNote } from "../files/holdsNoFiles";
+import { folderEntries, holdsNoFiles, isFindersNote } from "../files/holdsNoFiles";
 import { refuseMounts } from "../folderMounts";
 import { HOME_ARRIVING_DIR } from "../homeMove/arriving";
 import { removeUnlocking } from "../removePastRefusals";
@@ -205,7 +206,7 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
   let clonesNeeded = false;
   let inCopies: Dirent[] = [];
   try {
-    inCopies = entriesOf(copies.worktreesDir);
+    inCopies = await entriesOf(copies.worktreesDir);
   } catch {
     // Nobody can tell what any copy in it holds: the folder stays whole, with every clone.
     kept.push(copies.worktreesDir);
@@ -245,7 +246,7 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
   await removeEmptied(copies.worktreesDir, remove);
   let inTasks: Dirent[] = [];
   try {
-    inTasks = entriesOf(tasksDir);
+    inTasks = await entriesOf(tasksDir);
   } catch {
     unremoved.push(tasksDir);
   }
@@ -336,9 +337,9 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
 }
 
 /** What the folder holds; nothing when it is not there. One that cannot be listed throws. */
-function entriesOf(dir: string): Dirent[] {
+async function entriesOf(dir: string): Promise<Dirent[]> {
   try {
-    return readdirSync(dir, { withFileTypes: true });
+    return await readdir(dir, { withFileTypes: true });
   } catch (caught) {
     if ((caught as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw caught;
@@ -347,7 +348,7 @@ function entriesOf(dir: string): Dirent[] {
 
 /** Removes one of the app's own folders once nothing is left in it. */
 async function removeEmptied(dir: string, remove: (path: string) => Promise<void>): Promise<void> {
-  if (existsSync(dir) && holdsNoFiles(dir)) await remove(dir);
+  if (holdsNoFiles(dir)) await remove(dir);
 }
 
 function isTaskName(name: string): boolean {
@@ -484,9 +485,5 @@ function holdsRecords(dir: string): boolean {
 const RECORDS = [MADE_LOGIN_FILE, CLAUDE_FOLDER_FILE] as const;
 
 function namesIn(dir: string): string[] {
-  try {
-    return readdirSync(dir);
-  } catch {
-    return [];
-  }
+  return (folderEntries(dir) ?? []).map((entry) => entry.name);
 }

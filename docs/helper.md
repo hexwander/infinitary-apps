@@ -1637,7 +1637,10 @@ What it left goes by the rule this Mac's own leftover working copies follow (`do
   What its working copy holds that never merged is kept there as one commit, comes home as a bundle and is fetched onto the task's kept ref, `refs/infinitary/kept/<task>`, in the project here whose origin the copy was cloned from, the project kept on this Mac alone whose repository there it is in (`local`), or this Mac's own local workspace for one of that computer's own.
   Both sides name that origin by the address each saved, since each computer's git may rewrite the same address its own way.
   A computer not yet updated past the Infinitary rename keeps it under `refs/fm3000/kept/<task>`, and the home takes the bundle's kept ref under either name.
-  Only then is the working copy deleted there, and then the task's folder under `tasks/` (`inf:session:remove`), which the computer removes only once the conversation is closed and the working copy is gone, and only when Infinitary made it (`docs/helper/task-folders.md`).
+  Only then is the working copy deleted there,
+  and then the task's folder under `tasks/` (`inf:session:remove`),
+  which the computer removes only once the conversation is closed and the working copy is gone,
+  and only when Infinitary made it (`docs/helper/task-folders.md`).
   A working copy with nothing unmerged goes at once.
 - **When its work has nowhere to go here,** it stays there: no project here was cloned from where it came from, the task is one this Mac records elsewhere, whose own work owns its kept ref here, or the kept ref here already holds other work, which is never written over.
   The feed says so once each time this Mac starts, naming the copy by its task's saved branch, or by the branch it has checked out there when this Mac no longer records the task: "Mac mini keeps a leftover working copy, because its work could not be saved on this computer first: inf/blue-footer-a1b2."
@@ -2604,20 +2607,7 @@ Removal reports the unreadable folders separately: Terminal says why each stays,
 A failed connected removal leaves the computer on the list and its task's working copy present; after its history is repaired, retry brings its work home before retiring the copy.
 Once nothing is kept and the removal has finished, the route, the logs, Electron's own files, the display's key with any part file a start left beside it, the `launch-fact.json` protocol 9.0 kept and `left.json` go too, and `status` says this user has joined nothing.
 The route goes under its write lock (`HomeRoute.remove`), since the home's SSH connection may still be renewing or withdrawing it from its own process.
-A file the person put in the folder stays.
-
-**What a person keeps beside the app's own** in `worktrees/` or `tasks/` stays too.
-The removal goes through both folders entry by entry, reading every working copy before anything goes, and deletes only what it can tell Infinitary made, or a folder with no files in it.
-A working copy is the app's by the rule every cleanup asks (`docs/task-record.md`, "Only the task's own copy goes");
-one from before copies had marks also counts while its task is recorded as open here, if it is a worktree of a clone this computer keeps.
-A task's folder is told by what is in it (`docs/helper/task-folders.md`).
-Everything else stays as it is: a person's worktree or clone, a folder of notes, a loose file.
-Terminal names each: "Infinitary left what it cannot tell it made, in …".
-It is no unmerged work (`left`, apart from `kept` in `cleanUp`'s answer), so the removal still finishes, and the agent and `left.json` go.
-`repos/` and `default-workspace/` stay while a folder left there is a worktree of a clone in one of them, and `worktrees/` and `tasks/` go only once empty.
-The note that tells a copy from another folder at its place (`docs/saved-data/own-copy-note.md`) stays beside each folder left or kept.
-The outcome of `remove --from-home` leaves out what was left, since a home from before refuses an outcome with a key it does not know.
-
+A file or folder the person put there stays, in `worktrees/` and `tasks/` too, and Terminal names what stays in those two (`docs/helper/what-a-removal-leaves.md`).
 While unmerged work is kept, or the removal has not finished, `left.json` stays so `status` can say which home and what is left.
 
 **A removal that cannot finish at once.**
@@ -2629,7 +2619,6 @@ The agent, the copy of Infinitary it starts and `installed.json` stay while anyt
 Terminal says "Infinitary could not remove all it set up here yet, in …" and "It tries again the next time this user logs in.", and `status` says the same after which home removed it; `remove --from-home` puts the paths in its outcome's `unremoved`.
 The next run finishes it, whichever starts first: the agent at the next login (`work run`, `finishRemoval` in `src/core/helper/run.ts`), or the home's `remove --from-home`.
 A working copy an earlier try began to remove is removed without being read again, since a copy half removed no longer reads as one.
-What tells a task's folder as the app's goes last, so a half removed one is still known at the next try.
 Once nothing is left, the note keeps only which home removed it.
 A new join clears the note, and nothing tries again on its own; a join that finds the home removed it says what stays (above, "Finding the home again").
 

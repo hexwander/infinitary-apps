@@ -1,7 +1,6 @@
 import {
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -31,6 +30,7 @@ import { placedSecretReceiptSchema } from "@shared/workSecrets";
 import { staySchema } from "@shared/workStay";
 import { z } from "zod";
 import { crewStore, isCrewStore, removeStore } from "../antigravity/antigravityHomes";
+import { folderEntries } from "../files/holdsNoFiles";
 import { openFound, plainFiles } from "../files/noFollow";
 import { writePiece } from "../files/pieces";
 import { KeyedTurns } from "../keyedTurns";
@@ -341,15 +341,11 @@ export class PlacedTasks {
 
   /** The tasks here by their folders; a folder of a person's own is none (docs/helper/task-folders.md). */
   list(): string[] {
-    try {
-      return readdirSync(this.tasksDir, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory() && placedTaskIdSchema.safeParse(entry.name).success)
-        .map((entry) => entry.name)
-        .filter((task) => isTaskFolder(join(this.tasksDir, task)))
-        .sort();
-    } catch {
-      return [];
-    }
+    return (folderEntries(this.tasksDir) ?? [])
+      .filter((entry) => entry.isDirectory() && placedTaskIdSchema.safeParse(entry.name).success)
+      .map((entry) => entry.name)
+      .filter((task) => isTaskFolder(join(this.tasksDir, task)))
+      .sort();
   }
 
   /** The tasks here whose conversation is not closed, sorted like `list`. */
@@ -359,8 +355,7 @@ export class PlacedTasks {
 
   /** Whether the task's own folder is here; a person's folder under its name is not. */
   has(task: string): boolean {
-    const { root } = this.folders(task);
-    return existsSync(root) && isTaskFolder(root);
+    return isTaskFolder(this.folders(task).root);
   }
 
   private foreign(task: string): boolean {

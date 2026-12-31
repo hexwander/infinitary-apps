@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { type Dirent, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -8,12 +8,19 @@ import { join } from "node:path";
  * showed a folder (`.DS_Store`) does not.
  */
 export function holdsNoFiles(dir: string): boolean {
-  try {
-    return readdirSync(dir, { withFileTypes: true }).every((entry) =>
+  return (
+    folderEntries(dir)?.every((entry) =>
       entry.isDirectory() ? holdsNoFiles(join(dir, entry.name)) : isFindersNote(entry.name),
-    );
+    ) ?? false
+  );
+}
+
+/** What the folder `dir` holds, or null when there is no folder there that can be listed. */
+export function folderEntries(dir: string): Dirent[] | null {
+  try {
+    return readdirSync(dir, { withFileTypes: true });
   } catch {
-    return false;
+    return null;
   }
 }
 
