@@ -222,6 +222,8 @@ async function buildServices(
   // it rewrites (W1 S9); late-bound because the agent is built below.
   let holdSeat: ((accountId: string) => Promise<() => void>) | undefined;
   let atHome = () => false;
+  // Until the windows can say, someone may be at one.
+  let someoneAnywhere = () => true;
   // A check answers only once the news has taken its read in, so it names
   // the models the board marks new by then: this computer's own accounts'
   // and, from their rows, a computer that runs work's.
@@ -546,6 +548,7 @@ async function buildServices(
     laid: laidBudgets,
     // Late-bound: the board's presentation refresh is set up with the crew below.
     scheduleWorkPresentation: () => scheduleWorkPresentation("devices"),
+    someoneAnywhere: () => someoneAnywhere(),
     step,
     // The build this Mac runs, which each computer is matched to (docs/devices.md, "Matching the home's build").
     ...(starter ? { homeBuild: starterBuild(starter) } : {}),
@@ -663,6 +666,7 @@ async function buildServices(
     homeName,
   });
   atHome = () => someoneHere.atHome();
+  someoneAnywhere = () => someoneHere.anywhere();
   const sourceLocation = ownSourceLocation(host.app, sourceComputer, starter);
   const source = () => readSelfSource(sourceLocation);
   const selfSourceDir = runbookSource;
