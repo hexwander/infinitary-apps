@@ -67,7 +67,7 @@ export async function programOnSearchPath(
   return undefined;
 }
 
-async function fileThere(path: string): Promise<boolean> {
+export async function fileThere(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isFile();
   } catch {
