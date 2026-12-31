@@ -217,6 +217,8 @@ export type OutgoingHost = {
     taskId: string,
     to: string,
   ) => Promise<{ ok: boolean; text: string; unanswered?: true }>;
+  /** Looks again now at a task's move that waits for the destination's answer, which its own look does only once a minute. */
+  lookAgain: (taskId: string) => void;
   cancelTask: (taskId: string) => void;
   /** The project folders the first mate keeps, but the personal workspace, which is in the record. */
   projects: () => { id: string; path: string }[];
@@ -1328,7 +1330,7 @@ export class OutgoingHomeMove {
       for (const id of asked) this.host.cancelTask(id);
       throw new Cancelled();
     };
-    const silent = async () => {
+    const silent = async (waiting: readonly LocalTask[] = []) => {
       stopIfCancelled();
       const now = this.clock();
       silentSince ??= now;
@@ -1336,6 +1338,7 @@ export class OutgoingHomeMove {
       if (now - silentSince >= limitMs) throw new Error(words.stoppedAnswering(shown));
       running.steps.waiting(true);
       this.say(running, "tasks", words.askingAgain(shown));
+      for (const task of waiting) this.host.lookAgain(task.id);
       await wait(againMs, undefined, { signal: running.remoteSignal });
     };
     // Only once a whole look was answered: a destination that answers each reading
@@ -1347,13 +1350,13 @@ export class OutgoingHomeMove {
     for (;;) {
       running.remoteSignal?.throwIfAborted();
       const local = await this.host.localTasks(running.to, running.remoteSignal);
-      const unanswered = local.some((task) =>
-        asked.has(task.id)
-          ? task.moving?.to === running.to && task.moving.unanswered
-          : !task.movable && task.unanswered,
+      const waiting = local.filter(
+        (task) =>
+          asked.has(task.id) && task.moving?.to === running.to && task.moving.unanswered === true,
       );
-      if (unanswered) {
-        await silent();
+      const unread = local.some((task) => !asked.has(task.id) && !task.movable && task.unanswered);
+      if (waiting.length || unread) {
+        await silent(waiting);
         continue;
       }
       const stays = local.find((task) => !task.movable && !asked.has(task.id));

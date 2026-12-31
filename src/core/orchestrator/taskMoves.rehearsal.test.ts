@@ -6,6 +6,9 @@ import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { describe, expect, it, vi } from "vitest";
 import { computerMoveHome, MINI, REAL_GIT_WAIT } from "../../../tests/helpers/computerMoveHome";
 import { fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
+import { destination, MINI_PIN, move, oldHome } from "../../../tests/helpers/homeMoveHarness";
+import { taskMovesOf } from "../homeMove/wiring";
+import { HOME_MOVE_WORDS } from "../homeMove/words";
 import type { MoveRefusal } from "../placed/automaticPlacement";
 import { platformUnread, waitsToHear } from "../placed/moveReasons";
 import { keptLoadRunOf } from "../tasks/keptLoadRuns";
@@ -256,6 +259,42 @@ describe("a move whose rehearsal refuses at the safe pause (real git)", { timeou
     runsThere.refusal = undefined;
     await h.supervisor.moves.runComputerMove(h.taskId);
     await vi.waitFor(() => expect(h.tasks.get(h.taskId)?.deviceId).toBe(MINI), REAL_GIT_WAIT);
+    await h.supervisor.disposeAll();
+  });
+
+  // INF-24173, from outside issue 2774: "asked again before the move gives up". The task's own
+  // move looks again once a minute, as long as the first mate's move waits, so that move asks it.
+  it("goes on once that computer answers, when a move of the first mate asks again", async () => {
+    const runsThere: { refusal?: MoveRefusal } = {};
+    const h = await startedHere({ rehearsal: { current: {} }, runsThere });
+    const computer = { name: "Mac mini", shown: "Mac mini", runsWork: true };
+    const { outgoing, progress } = move(oldHome(), destination(), {
+      ...taskMovesOf(h),
+      computer: () => computer,
+      pinOf: () => MINI_PIN,
+      projects: () => [],
+      tasksSilence: { againMs: 25, limitMs: 60_000 },
+      quiesce: async () => {
+        throw new Error("past the tasks");
+      },
+    });
+    expect((await outgoing.start(MINI)).ok).toBe(true);
+    const moving = () => h.tasks.get(h.taskId)?.shape?.computer_move;
+    await vi.waitFor(() => expect(moving()?.phase).toBe("waiting"), REAL_GIT_WAIT);
+    runsThere.refusal = platformUnread("Kun's Mac mini", true);
+    h.crewmate.finishPrompt();
+    await vi.waitFor(
+      () => expect(progress.at(-1)?.text).toBe(HOME_MOVE_WORDS.askingAgain("Mac mini")),
+      REAL_GIT_WAIT,
+    );
+    expect(h.moveIn).not.toHaveBeenCalled();
+
+    runsThere.refusal = undefined;
+    await vi.waitFor(() => expect(h.tasks.get(h.taskId)?.deviceId).toBe(MINI), REAL_GIT_WAIT);
+    await vi.waitFor(
+      () => expect(progress.at(-1)?.text).toContain("past the tasks"),
+      REAL_GIT_WAIT,
+    );
     await h.supervisor.disposeAll();
   });
 

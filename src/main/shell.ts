@@ -387,11 +387,7 @@ export class Shell {
 
   thisMac(): ThisMac {
     const shown = this.shownView();
-    if (shown) {
-      const mac = this.keptMac(shown.id, shown.view.thisMac());
-      const held = this.recordLeft.held();
-      return held && mac.role === "view" ? { ...mac, recordLeft: { path: held } } : mac;
-    }
+    if (shown) return this.keptMac(shown.id, shown.view.thisMac());
     const beside = this.mode?.kind === "beside";
     const command = this.mode?.kind === "beside" ? this.mode.beside.notice() : null;
     const workFor = this.ownShown() ? this.workGrant.controlSaid() : null;
@@ -889,13 +885,17 @@ export class Shell {
   }
 
   /**
-   * A kept first mate's state as the window reads it: one this computer only
-   * controls offers neither its work notice nor Take over, which stay with
+   * A kept first mate's state as the window reads it, asked or pushed: with
+   * the record a moved first mate left here (`RecordLeft`), and for one this
+   * computer only controls with neither its work notice nor Take over, which stay with
    * the first mate this computer runs work for (docs/view.md, "Several first mates").
    */
   private keptMac(id: string, mac: ThisMac): ThisMac {
-    if (id === PRIMARY || mac.role !== "view") return mac;
-    const { workSetup: _workSetup, takeOver: _takeOver, ...rest } = mac;
+    if (mac.role !== "view") return mac;
+    const held = this.recordLeft.held();
+    const said = held ? { ...mac, recordLeft: { path: held } } : mac;
+    if (id === PRIMARY) return said;
+    const { workSetup: _workSetup, takeOver: _takeOver, ...rest } = said;
     return { ...rest, runsWork: false };
   }
 

@@ -1225,7 +1225,8 @@ Such a computer is still asked, but its link stays on this computer's SSH whatev
 Only the Ready list Settings -> Devices reads (`inf:home-move:ready`) asks them: Move now's own read (`start`) asks no device again, since none of these lines blocks, and Ready to take over and Look for space to free read the list without them.
 A computer that stops answering while each started task is read against it, out of reach or its facts unanswered, is one line of its own saying it stopped answering while Infinitary checked it and to try again in a moment (`devicesMoveStoppedAnswering`), and never a reason a task cannot move: a task's refusal carries that fact beside its words (`MoveRefusal`, `src/core/placed/automaticPlacement.ts`; `readMoveOptions`, `src/core/orchestrator/computerMoves.ts`).
 A computer that answers on a version too old to say what it runs keeps its task's own line.
-Move now starts over that one line: the move's first step asks that computer again before it gives up (below, "What crosses").
+Move now stays off while that line stands, like any line that blocks.
+When Move now's own read is the first to find that computer silent, the move starts all the same, since its first step asks that computer again before it gives up (below, "What crosses").
 The map shows the destination’s own paired work service as part of Home, not as another computer.
 After the move it is part of Home: the first mate arriving there takes its work over (below, "The work already there").
 A note says what will differ after the move:
@@ -1309,6 +1310,12 @@ A home on a version without `home-move-steps` sends no steps, and the window sho
 ### What crosses
 
 The move first sends every started task on this computer to the destination, as a captain's move of each would (`requestComputerMove`), so each keeps its key, branch, files and record; a task that cannot move, or whose move waits on a problem or stops, stops the move before anything else crosses.
+A destination that gives no answer about a task, as it is read, as it is asked to move or as its own move asks at its safe pause, refused nothing:
+the move says that computer is not answering,
+asks again every two seconds,
+a task's waiting move included (`lookAgain`),
+and gives up only once it has stayed silent for a minute (`TASKS_SILENCE_MS`,
+`src/core/homeMove/outgoing.ts`).
 Each project folder outside the data folder, and the local-only repository of tasks with no project (`default-workspace/`), crosses as a git bundle of every ref, with its remotes as saved in its git config (never as a `url.<base>.insteadOf` rule rewrites them, which `git remote get-url` applies), and is cloned there under the same place relative to the home folder or data folder, or in `fleet/` when it lay elsewhere; a folder already there is never written over, and the project lands beside it.
 The destination reads the old home's paths with the old home's own path rules, which the manifest's data folder names (`pathRulesOf`): a Windows home's `C:\...` paths on Linux or a Mac, or a Linux or Mac home's on Windows, so a project lands under its relative place or as `fleet/<its folder's name>`, never in a folder named after its whole old path.
 A project carries at most `MOVED_PROJECT_REMOTES` (32) remotes, which is all a destination reads: origin first, then the project's own remotes, then the app's task remotes (`taskRemoteName`, `infinitary-<branch>`), so a project with 32 or more live tasks still keeps origin and its own remotes, and leaves out task remotes past the limit (`carriedRemoteNames`, `src/core/homeMove/outgoingProjectReads.ts`).
@@ -1656,7 +1663,8 @@ and the Antigravity program's own folder goes at the next start (`docs/task-rete
 ### The computer it leaves
 
 The computer the first mate leaves, by a move or by stepping down after a takeover, starts again as a Mac of the new home that runs its work (above, "Every device follows"), and keeps the sign-ins the first mate had there, since a move never carries them.
-It closes the record's database before it sets the record aside,
+It keeps the new home's grant first, so a quit from here on opens as a window of the new home.
+It then closes the record's databases, its knowledge's too, before it sets the record aside,
 since Windows refuses to move a file a program has open,
 its own included (`Core.closeRecord`;
 `putRecordAside`,

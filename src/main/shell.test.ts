@@ -453,7 +453,7 @@ describe("the app as a view of another Mac", () => {
         return air.own.core;
       }) as unknown as () => Promise<typeof air.own.core>);
       const letGo = () => rmSync(block);
-      return { air, db, stops, dataDir, joinedDir, work, options, letGo, userData };
+      return { air, pro, db, stops, dataDir, joinedDir, work, options, letGo, userData };
     }
 
     it("closes the record before each try, once the first mate stopped, and goes on when a try works", async () => {
@@ -471,6 +471,21 @@ describe("the app as a view of another Mac", () => {
       );
     });
 
+    it("opens as a window of the new home after a quit during the tries", async () => {
+      const at = await movesAway({ recordTries: { everyMs: 5, limitMs: 60_000 } });
+      await at.air.shell.start();
+      await at.air.until(() => at.air.own.closeRecord.mock.calls.length > 1);
+      expect(at.air.relaunch).not.toHaveBeenCalled();
+
+      const window = shell(at.joinedDir, at.work, at.options);
+      await window.shell.start();
+      expect(window.view().name).toBe("Mac Studio");
+      expect(window.startCore).not.toHaveBeenCalled();
+      expect(window.joined.homeNumber()).toBe(2);
+      at.letGo();
+      await at.air.until(() => at.air.relaunch.mock.calls.length === 1);
+    });
+
     it("still follows the new home and keeps the task's stops, then says what is held until Try again works", async () => {
       const at = await movesAway();
       await at.air.shell.start();
@@ -486,6 +501,14 @@ describe("the app as a view of another Mac", () => {
       expect(window.startCore).not.toHaveBeenCalled();
       await window.shell.setRecordAside();
       expect(window.view().recordLeft).toBeDefined();
+
+      // The window replaces all it holds with each push, so one about the link keeps the notice.
+      const said = () =>
+        window.pushes.filter((push) => push.channel === "inf:devices:this-mac").at(-1)?.payload;
+      await window.until(() => window.view().contact === "in-reach");
+      await at.pro.quit();
+      await window.until(() => (said() as { contact?: string }).contact === "closed");
+      expect(said()).toMatchObject({ recordLeft: window.view().recordLeft });
 
       at.letGo();
       await window.shell.setRecordAside();

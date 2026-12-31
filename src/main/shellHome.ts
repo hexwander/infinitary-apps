@@ -180,9 +180,9 @@ export class ShellHome {
 
   /**
    * The first mate moved to another computer (docs/devices.md, "Moving the
-   * first mate"): it stops here, its record goes aside where nothing opens
-   * it again, and this computer opens as a window of the new home with the
-   * grant handed over. A record another program holds is left marked for a
+   * first mate"): it stops here, keeps the grant handed over, its record
+   * goes aside where nothing opens it again, and this computer opens as a
+   * window of the new home. A record another program holds is left marked for a
    * later try (`putRecordAside`), and the person is told which file it is: by
    * the window of the new home (`RecordLeft`), and by a run with no window as
    * it ends. A move that failed after it stopped starts it again.
@@ -206,6 +206,12 @@ export class ShellHome {
     await this.stopHome().catch((error: unknown) =>
       console.warn(`[shell] the first mate did not stop cleanly: ${String(error)}`),
     );
+    // Kept before the record's tries, which can last a while: a quit during them opens as a
+    // window of the new home, where nothing else here still names it.
+    const joinedAt = this.host.now();
+    this.host.firstMates.joinAsTop(handOver.grant, joinedAt, handOver.name);
+    this.options.joined.keepHomeNumber(handOver.homeNumber);
+    if (handOver.steppedDown) this.options.joined.keepSteppedDown(handOver.steppedDown);
     const work = this.options.work;
     if (core && userData) {
       held = await putRecordAside(userData, handOver.move, {
@@ -239,10 +245,6 @@ export class ShellHome {
         dataDir: userData,
         log: (line) => console.warn(`[shell] ${line}`),
       });
-    const joinedAt = this.host.now();
-    this.host.firstMates.joinAsTop(handOver.grant, joinedAt, handOver.name);
-    this.options.joined.keepHomeNumber(handOver.homeNumber);
-    if (handOver.steppedDown) this.options.joined.keepSteppedDown(handOver.steppedDown);
     // It stays a computer that runs work: its work keeps the same grant and
     // starts in the background, as a Mac that joined does.
     if (work) {

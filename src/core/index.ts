@@ -71,9 +71,9 @@ export type Core = {
    */
   dispose: () => Promise<void>;
   /**
-   * Lets go of the record's database, after `dispose` and only for a first
-   * mate that leaves this computer: a quit leaves it to the process's end,
-   * since a late write would fail on a closed one.
+   * Lets go of the record's databases, its knowledge's too, after `dispose`
+   * and only for a first mate that leaves this computer: a quit leaves them to
+   * the process's end, since a late write would fail on a closed one.
    */
   closeRecord: () => void;
 };
@@ -586,6 +586,8 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
     },
     closeRecord: () => {
       if (services.recordDatabase.open) services.recordDatabase.close();
+      // Its knowledge is a database of its own, open from its first use on.
+      services.knowledge?.close();
     },
   };
 }
