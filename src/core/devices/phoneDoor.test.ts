@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -446,7 +446,14 @@ describe("the computer link command", () => {
     mkdirSync(join(data, "joined"));
     writeFileSync(join(data, "joined", "home.json"), "{}");
     expect(await ask()).toEqual({ none: "works-for", home: "a_Public-pin9" });
-    writeFileSync(join(data, RETIRED_PROFILE_MARKER), "");
+    rmSync(data, { recursive: true });
+    expect(await ask()).toEqual({ none: "not-open" });
+    // Work not moved yet is still in the older app's folder, until the move leaves its marker there.
+    const older = join(home, ".config", "firstmate-3000");
+    mkdirSync(join(older, "work"), { recursive: true });
+    writeFileSync(join(older, "work", "home.json"), JSON.stringify(grant, null, 2));
+    expect(await ask()).toEqual({ none: "works-for", home: "a_Public-pin9" });
+    writeFileSync(join(older, RETIRED_PROFILE_MARKER), "");
     expect(await ask()).toEqual({ none: "not-open" });
   });
 });

@@ -96,7 +96,8 @@ const POLICY_REFUSALS: ReadonlySet<string> = new Set([
 /**
  * Where an account's Infinitary keeps its data: the folder this app was told
  * to use, then the release's and a development run's, on a Mac and on Linux.
- * Firstmate 3000's are only looked at for a running app that is too old.
+ * Firstmate 3000's are only looked at for a running app that is too old, and
+ * for work a computer runs for another first mate, which can still live there.
  */
 const DATA_FOLDERS = [
   '"$INFINITARY_USER_DATA_DIR"',
@@ -192,7 +193,7 @@ const COMPUTER_LINK_SCRIPT_TEXT = [
   "d=",
   `for c do if [ -n "$c" ] && [ -r "$c/${PHONE_DOOR_FOLDER}/${PHONE_DOOR_FILES.key}" ] && [ -r "$c/${PHONE_DOOR_FOLDER}/${PHONE_DOOR_FILES.address}" ]; then d=$c; break; fi; done`,
   `if [ -z "$d" ]; then for c do [ -n "$c" ] && p=$(cat "$c/${PHONE_DOOR_CLOSED}" 2>/dev/null) && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && { ${sayComputer(`none ${COMPUTER_LINK_NONE.organization}`)}; exit 0; }; done`,
-  `for c do [ -n "$c" ] && [ -f "$c/work/home.json" ] || continue`,
+  `for c in "$@" ${OLDER_FOLDERS.join(" ")}; do [ -n "$c" ] && [ -f "$c/work/home.json" ] || continue`,
   `[ -e "$c/${RETIRED_PROFILE_MARKER}" ] && continue`,
   // A first mate's record with no window's grant beside it is one that lives there.
   `[ -e "$c/joined/home.json" ] || { [ -e "$c/firstmate.db" ] && continue; }`,

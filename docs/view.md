@@ -214,7 +214,7 @@ with several kept,
 while the window controls another computer's first mate,
 and on this computer's own only first mate where a join keeps it (`FirstMatesView.keeps`).
 An untouched first mate, one beside a command and one whose organization lets no other be shown (`FirstMatesView.organizationAllows`) keep an empty top left.
-The window reads the list again when its first mate stops being untouched, so the line comes with the first thing done there.
+The window reads the list again once its first mate is no longer untouched, so the line comes with the first sign-in there.
 Command search lists each first mate as "Show your first mate on MacBook Pro", and the shown one refuses; a switch refused from there opens the menu to say why.
 
 **Add another first mate.**

@@ -5,7 +5,6 @@ import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { parsePairingLink } from "../../src/shared/devices";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { joinAtRefusalWords } from "../../src/shared/joinByAddress";
 import { scratchDir } from "../helpers/scratchDirs";
 import { SSH_SERVER_AVAILABLE, type SshServer, startSshServer } from "../helpers/sshServer";
 import { ask } from "./deviceFixtures";
@@ -241,10 +240,15 @@ test("Join by its address says what it found there", async () => {
       join(worker, "work", "home.json"),
       JSON.stringify({ homeKey: parsePairingLink(link).key }),
     );
-    for (const [there, refused, worksFor] of [
-      [phones.userDataDir, "organization", undefined],
-      [closed.userDataDir, "organization", undefined],
-      [worker, "works-for", "MacBook Pro"],
+    const organization = m.devicesJoinAtOrganization({ name: sshd.address });
+    const worksFor = m.devicesJoinAtWorksFor({
+      address: `ssh://${sshd.address}:${sshd.port}`,
+      name: "MacBook Pro",
+    });
+    for (const [there, refused, words] of [
+      [phones.userDataDir, "organization", organization],
+      [closed.userDataDir, "organization", organization],
+      [worker, "works-for", worksFor],
     ] as const) {
       const mini = await launchApp({
         userDataDir: own.shift(),
@@ -252,7 +256,7 @@ test("Join by its address says what it found there", async () => {
       });
       try {
         const { app, page } = mini;
-        if (worksFor) {
+        if (refused === "works-for") {
           await joinByLink(page, link);
           await controls(page, "Chart the harbour");
         }
@@ -263,9 +267,7 @@ test("Join by its address says what it found there", async () => {
         const warn = page.locator(`[data-join-refused="${refused}"]`);
         await expect(yes.or(warn).first()).toBeVisible();
         if (await yes.isVisible()) await pressKey(yes, "Enter");
-        await expect(warn).toContainText(
-          joinAtRefusalWords(refused, `ssh://${sshd.address}:${sshd.port}`, undefined, worksFor),
-        );
+        await expect(warn).toContainText(words);
         await expect(page.locator("#join-address")).toHaveValue(sshd.address);
       } finally {
         await mini.close();
