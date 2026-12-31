@@ -846,20 +846,26 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
     const open = cards.snapshot();
     const openIds = open.filter((c) => !c.minimized).map((c) => toLogical.get(c.id) ?? c.id);
     const minimizedIds = open.filter((c) => c.minimized).map((c) => toLogical.get(c.id) ?? c.id);
-    const pastActions: Record<string, { how: string; actionId: string | null }> = {};
+    const pastActions: Record<string, { how: string; actionId: string | null; at: number }> = {};
+    // When the person's reply on each card came, on the same clock as `at`, so the order of the two reads whatever the
+    // phone took over them.
+    const repliedAt: Record<string, number> = {};
     for (const [logical, actual] of ids) {
+      const reply = cards.thread(actual).messages.find((message) => message.who === "captain");
+      if (reply) repliedAt[logical] = reply.at;
       const past = cards.past(actual);
       if (past?.ending) {
         pastActions[logical] = {
           how: past.ending.how,
           actionId: "actionId" in past.ending ? (past.ending.actionId ?? null) : null,
+          at: past.ending.at,
         };
       }
     }
     const stripCard = stripCards.get(core);
     const answeredAt = stripCard && cards.past(stripCard.cardId)?.ending.at;
     const stripLeadMs = stripCard?.sentAt && answeredAt ? answeredAt - stripCard.sentAt : null;
-    return { openIds, minimizedIds, pastActions, stripLeadMs };
+    return { openIds, minimizedIds, pastActions, repliedAt, stripLeadMs };
   }
   return undefined;
 }

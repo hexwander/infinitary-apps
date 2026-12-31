@@ -3,9 +3,12 @@ import XCTest
 /// The cards-undo part (scripts/phone-test-plan.ts), for the reports in #2904 and #2781 of a card's button pressed by mistake.
 /// Result: with Swipe to decide off, a tapped choice and a tapped Got it wait 4 seconds with Undo in the count's place before
 /// the computer hears them; Undo brings the card back with its pick and its words, and nothing goes; the next press sends the
-/// waiting one first; leaving the app sends it; a card changed on the computer meanwhile comes back saying why; the minus goes
-/// at once; and after the last card Undo stands there alone. The cards-swipe part taps a choice with the switch on.
-/// Data: the disposable test home's cards (tests/helpers/phoneSwipeFixture.ts) and the actions it received.
+/// waiting one first; leaving the app sends it; a card changed on the computer meanwhile comes back saying why; a reply on
+/// another card leaves it waiting; the minus goes at once; after the last card Undo stands there alone; and Discard, which
+/// asked first, and a Secrets card's choice go at once. The cards-swipe part taps a choice with the switch on, and the
+/// cards-carried part brings back a card with a note and a photo.
+/// Data: the disposable test home's cards (tests/helpers/phoneSwipeFixture.ts), its real Secrets controller's card, and the
+/// actions it received.
 extension PhoneJourney {
     func testCardPressWaits() async throws {
         try await launchJoined()
@@ -29,7 +32,7 @@ extension PhoneJourney {
         reveal(reply); focusForPhoneTyping(reply, in: app); reply.typeText(words)
         try await dismissKeyboardForProbe()
         picture("tap-undo-before")
-        press("book-berth")
+        pressChoice("book-berth")
         XCTAssertTrue(undo.waitForPresence(timeout: 10), "A tapped choice must wait with Undo: \(app.debugDescription)")
         XCTAssertTrue(undo.label.hasSuffix("Book it"), "Undo must name the choice: \(undo.label)")
         XCTAssertTrue(cardHeading(slip).exists, "The next card must come up at once")
@@ -47,10 +50,10 @@ extension PhoneJourney {
         picture("tap-undo-back")
 
         // 2. The next press sends the waiting one first, and waits itself.
-        press("book-berth")
+        pressChoice("book-berth")
         XCTAssertTrue(cardHeading(flag).waitForPresence(timeout: 10), app.debugDescription)
         waitForShownBodyRevealed()
-        press("raise")
+        pressChoice("raise")
         let first = try await readPhoneUntil(10, interval: 0.1, read: { try await tapState() }) { $0.sent["tap-berth"] != nil }
         XCTAssertEqual(first.sent["tap-berth"], "book-berth", "The next press must send the waiting choice: \(first)")
         XCTAssertTrue(undo.label.hasSuffix("Raise it"), "Undo must name the newer choice: \(undo.label)")
@@ -65,7 +68,7 @@ extension PhoneJourney {
         // 4. A card changed on the computer while its choice waits comes back, says why and sends nothing.
         showCard(slip)
         waitForShownBodyRevealed()
-        press("open-slip")
+        pressChoice("open-slip")
         XCTAssertTrue(undo.waitForPresence(timeout: 10), app.debugDescription)
         _ = try await home("tap-wait-change")
         let notSent = app.staticTexts["swipe-not-sent"].firstMatch
@@ -79,7 +82,26 @@ extension PhoneJourney {
             return state.open.contains("tap-slip") && state.sent["tap-slip"] == nil
         }
 
-        // 5. The minus goes at once, with no Undo.
+        // 5. A reply sent on another card leaves the choice waiting: the computer has the reply before it has the choice.
+        showCard(note)
+        showCard(aside)
+        waitForShownBodyRevealed()
+        reveal(reply); focusForPhoneTyping(reply, in: app); reply.typeText("Two of each")
+        try await dismissKeyboardForProbe()
+        showCard(slip)
+        waitForShownBodyRevealed()
+        pressChoice("not-now")
+        XCTAssertTrue(cardHeading(aside).waitForPresence(timeout: 10), app.debugDescription)
+        let send = app.buttons["send-reply"].firstMatch
+        reveal(send); tapOnPhone(send, orbiting: true)
+        try await waitForSent("tap-slip", "not-now")
+        let replied = try await readPhoneUntil(10, read: { try await tapState() }) { $0.repliedAt["tap-aside"] != nil }
+        let reached = try XCTUnwrap(replied.repliedAt["tap-aside"], "The reply never reached the computer: \(replied)")
+        XCTAssertLessThan(reached, try XCTUnwrap(replied.sentAt["tap-slip"]), "A reply on another card sent the waiting choice")
+        XCTAssertTrue(undo.waitForAbsence(timeout: 10), app.debugDescription)
+        tapOnPhone(app.buttons["thread-return"])
+
+        // 6. The minus goes at once, with no Undo.
         showCard(aside)
         waitForShownBodyRevealed()
         tapOnPhone(app.buttons["put-aside-card"])
@@ -88,11 +110,7 @@ extension PhoneJourney {
         let put = try await readPhoneUntil(10, read: { try await tapState() }) { $0.aside.contains("tap-aside") }
         XCTAssertTrue(put.aside.contains("tap-aside"), "The minus must reach the computer: \(put)")
 
-        // 6. After the last card, a waiting Got it leaves Undo alone in the count's place, and Undo brings the note back.
-        showCard(slip)
-        waitForShownBodyRevealed()
-        press("not-now")
-        try await waitForSent("tap-slip", "not-now")
+        // 7. After the last card, a waiting Got it leaves Undo alone in the count's place, and Undo brings the note back.
         XCTAssertTrue(cardHeading(note).waitForPresence(timeout: 10), app.debugDescription)
         waitForShownBodyRevealed()
         let gotIt = app.buttons["note-done"].firstMatch
@@ -111,10 +129,33 @@ extension PhoneJourney {
         let read = try await readPhoneUntil(10, read: { try await tapState() }) { !$0.open.contains("tap-note") }
         XCTAssertFalse(read.open.contains("tap-note") || read.aside.contains("tap-note"), "Got it must close the note once it goes: \(read)")
         XCTAssertTrue(undo.waitForAbsence(timeout: 10), app.debugDescription)
+
+        // 8. A choice that asks first goes at once when its question is answered.
+        let discard = try await home("swipe-discard-fixture")
+        showCard(try XCTUnwrap(discard["title"] as? String))
+        waitForShownBodyRevealed()
+        pressChoice("discard")
+        let confirm = app.buttons["card-discard-confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(confirm)
+        XCTAssertFalse(undo.waitForPresence(timeout: 2), "Discard asked first, so it has no Undo: \(app.debugDescription)")
+        try await waitForSent("buoy-merge", "discard")
+
+        // 9. So does a choice on a Secrets card.
+        _ = try await home("secrets-ready")
+        let asked = try await home("secrets-ask-keep")
+        let ask = try XCTUnwrap(asked["title"] as? String)
+        showCard(ask)
+        waitForShownBodyRevealed()
+        pressChoice(try XCTUnwrap(asked["dontSave"] as? String))
+        XCTAssertFalse(undo.waitForPresence(timeout: 2), "A Secrets card's choice has no Undo: \(app.debugDescription)")
+        XCTAssertTrue(cardHeading(ask).waitForAbsence(timeout: 20), app.debugDescription)
+        let kept = try await home("secrets-kept", method: "GET")
+        XCTAssertEqual(kept["asks"] as? Int, 0, "The computer must hear the Secrets choice")
     }
 
     /// Taps a choice of the shown card.
-    private func press(_ action: String) {
+    private func pressChoice(_ action: String) {
         let button = app.buttons["card-action-\(action)"].firstMatch
         XCTAssertTrue(button.waitForPresence(timeout: 10), app.debugDescription)
         waitUntilEnabled(button)
@@ -122,13 +163,12 @@ extension PhoneJourney {
         tapOnPhone(button)
     }
 
-    private struct TapState { let open: [String], aside: [String], sent: [String: String] }
-
     private func tapState() async throws -> TapState {
         let raw = try await home("swipe-decide-state", method: "GET")
         let past = raw["pastActions"] as? [String: [String: Any]] ?? [:]
         return TapState(open: raw["openIds"] as? [String] ?? [], aside: raw["minimizedIds"] as? [String] ?? [],
-                        sent: past.compactMapValues { $0["actionId"] as? String })
+                        sent: past.compactMapValues { $0["actionId"] as? String },
+                        sentAt: past.compactMapValues { $0["at"] as? Double }, repliedAt: raw["repliedAt"] as? [String: Double] ?? [:])
     }
 
     private func waitForSent(_ card: String, _ action: String) async throws {
@@ -136,3 +176,5 @@ extension PhoneJourney {
         XCTAssertEqual(state.sent[card], action, "\(state)")
     }
 }
+
+private struct TapState { let open: [String], aside: [String], sent: [String: String], sentAt: [String: Double], repliedAt: [String: Double] }

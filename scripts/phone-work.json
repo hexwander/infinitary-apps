@@ -505,7 +505,11 @@
   },
   "cards-undo": {
     "iphone": {
-      "reads": 356,
+      "reads": 560,
+      "launches": 1
+    },
+    "ipad": {
+      "reads": 560,
       "launches": 1
     }
   },

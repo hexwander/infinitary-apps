@@ -7,4 +7,4 @@ The next choice on another card, a press that goes at once and opening the menu 
 A reply typed on another card or another tab leaves it waiting.
 A tapped card leaves and comes back with a cut, in the row and the deck alike.
 
-`CardPressWaitTest` covers a tapped choice with the switch off, and the `cards-undo` part (`CardsUndoJourney`) the iPhone journey's steps on a phone.
+`CardPressWaitTest` covers a tapped choice with the switch off, and the `cards-undo` part (`CardsUndoJourney`) the iPhone journey's steps on a phone and a tablet.

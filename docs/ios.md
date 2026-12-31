@@ -370,6 +370,7 @@ a new card,
 with "N new" coming beside the pager,
 draws the stage and neither the workspace nor the shown card,
 and a message on the shown card or a change to it draws it, with what changed on screen.
+It also checks that a waiting choice is sent when a project picked meanwhile keeps its card off Home.
 It also checks that the card stands at the height its loaded body gives it,
 and that a swipe makes one pane and one web view,
 both once the deck rests,
@@ -634,7 +635,7 @@ and `PhoneCardDeckPlaceTests` reads from a window's pixels that a 60-point drag 
 in either layout direction,
 moves the card's foot with the finger,
 leans its top the same way and shows the bookmark beyond the edge it moves away from;
-the `cards-undo` part (`PhoneJourney+CardsUndo.swift`) drives a tapped choice that waits with the switch off,
+the `cards-undo` part (`PhoneJourney+CardsUndo.swift`) drives a tapped choice that waits with the switch off, on iPhone and iPad,
 and the `cards-swipe` part (`PhoneJourney+CardsSwipe.swift`) drives the switch,
 deck,
 throw,

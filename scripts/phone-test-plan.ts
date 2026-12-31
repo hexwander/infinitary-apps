@@ -141,7 +141,7 @@ export const PHONE_PARTS = [
   { name: "cards-edges", test: "testCardRowEdges", photos: false },
   { name: "cards-swipe", test: "testCardsSwipeToDecide", photos: false, keys: true, devices: ["ipad"], why: "Swipe to decide runs on iPhone and iPad, with its 120 pt decide cap and popover menu on wide screens" },
   // #2904, #2781: a tapped choice or Got it waits 4 seconds with Undo, with Swipe to decide off as on.
-  { name: "cards-undo", test: "testCardPressWaits", photos: false },
+  { name: "cards-undo", test: "testCardPressWaits", photos: false, devices: ["ipad"], why: "on the iPad's wide layout Undo stands in the pager under a narrower card column, beside the sidebar" },
   // INF-3124: a thread read from its start keeps its place as new lines arrive.
   { name: "cards-place", test: "testThreadKeepsItsPlace", photos: false },
   // INF-3296: notes on a card's parts and selected words, queued and sent as one reply.

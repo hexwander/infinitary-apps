@@ -16,9 +16,12 @@ import org.junit.runner.RunWith
  * and #2781 of a card's button pressed by mistake: with Swipe to decide off, a tapped choice and a tapped Got it wait 4 seconds
  * with Undo in the count's place before the computer hears them; Undo brings the card back with its pick and its words, and
  * nothing goes; the next press sends the waiting one first; leaving the app sends it; a card changed on the computer meanwhile
- * comes back saying why; the minus goes at once; and after the last card Undo stands there alone. The `cards-swipe` part taps a choice with the switch on.
+ * comes back saying why; a reply on another card leaves it waiting; the minus goes at once; after the last card Undo stands
+ * there alone; and Discard, which asked first, and a Secrets card's choice go at once. The `cards-swipe` part taps a choice
+ * with the switch on, and the `cards-carried` part brings back a card with a note and a photo.
  *
- * Data: the disposable test home's cards (tests/helpers/phoneSwipeFixture.ts) and the actions it received.
+ * Data: the disposable test home's cards (tests/helpers/phoneSwipeFixture.ts), its real Secrets controller's card, and the
+ * actions it received.
  */
 @RunWith(AndroidJUnit4::class)
 class CardsUndoJourney : CardBodyJourney() {
@@ -40,12 +43,7 @@ class CardsUndoJourney : CardBodyJourney() {
         requireVisible(By.text("Berth C"), "the question's second option").tapWhenStill()
         picked()
         val words = "Near the fuel dock"
-        CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-reply") }
-        tap(By.res("card-reply"))
-        assertTrue("No keyboard came for the card's field\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) != null })
-        device.executeShellCommand("input text ${words.replace(" ", "%s")}")
-        tap(By.res("hide-keyboard"))
-        assertTrue("The keyboard stayed up\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) == null })
+        write(words)
         picture("tap-undo-before")
         press("card-action-book-berth")
         assertTrue("Undo names the choice\n${dump()}", requireVisible(UNDO, "Undo after a tapped choice").contentDescription.endsWith("Book it"))
@@ -95,7 +93,24 @@ class CardsUndoJourney : CardBodyJourney() {
             "tap-slip" in state.open && state.sent["tap-slip"] == null
         }
 
-        // 5. The minus goes at once, with no Undo.
+        // 5. A reply sent on another card leaves the choice waiting: the computer has the reply before it has the choice.
+        showCard(note)
+        showCard(aside)
+        waitForShownBodyRevealed()
+        write("Two of each")
+        showCard(slip)
+        waitForShownBodyRevealed()
+        press("card-action-not-now")
+        requireVisible(By.res("card-title").text(aside), "the card with a reply ready")
+        press("card-send")
+        waitForSent("tap-slip", "not-now")
+        waitForState("the reply on the computer") { "tap-aside" in it.repliedAt }
+        val state = tapState()
+        assertTrue("A reply on another card sent the waiting choice", state.repliedAt.getValue("tap-aside") < state.sentAt.getValue("tap-slip"))
+        assertTrue("Undo leaves once the choice goes\n${dump()}", waitForGone(UNDO))
+        tap(By.res("thread-return"))
+
+        // 6. The minus goes at once, with no Undo.
         showCard(aside)
         waitForShownBodyRevealed()
         press("card-aside")
@@ -103,11 +118,7 @@ class CardsUndoJourney : CardBodyJourney() {
         requireAbsent(UNDO, "Put aside answers nothing, so it has no Undo")
         waitForState("the card put aside on the computer") { "tap-aside" in it.aside }
 
-        // 6. After the last card, a waiting Got it leaves Undo alone in the count's place, and Undo brings the note back.
-        showCard(slip)
-        waitForShownBodyRevealed()
-        press("card-action-not-now")
-        waitForSent("tap-slip", "not-now")
+        // 7. After the last card, a waiting Got it leaves Undo alone in the count's place, and Undo brings the note back.
         requireVisible(By.res("card-title").text(note), "the last card")
         waitForShownBodyRevealed()
         press("note-done")
@@ -122,6 +133,33 @@ class CardsUndoJourney : CardBodyJourney() {
         press("note-done")
         waitForState("Got it closing the note once it goes") { "tap-note" !in it.open && "tap-note" !in it.aside }
         assertTrue("Undo leaves once the choice goes\n${dump()}", waitForGone(UNDO))
+
+        // 8. A choice that asks first goes at once when its question is answered.
+        showCard(home("swipe-discard-fixture").getString("title"))
+        waitForShownBodyRevealed()
+        press("card-action-discard")
+        tap(By.res("card-discard-confirm"))
+        CardNodes.staysTrue(2_000, "Undo stood for Discard, which asked first") { !device.hasObject(UNDO) }
+        waitForSent("buoy-merge", "discard")
+
+        // 9. So does a choice on a Secrets card.
+        home("secrets-ready")
+        val asked = home("secrets-ask-keep")
+        showCard(asked.getString("title"))
+        waitForShownBodyRevealed()
+        press("card-action-${asked.getString("dontSave")}")
+        CardNodes.staysTrue(2_000, "Undo stood for a Secrets card's choice") { !device.hasObject(UNDO) }
+        eventually("The Secrets choice never reached the computer") { home("secrets-kept", method = "GET").getInt("asks") == 0 }
+    }
+
+    /** Types `words` in the shown card's field and puts the keyboard away. */
+    private fun write(words: String) {
+        CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-reply") }
+        tap(By.res("card-reply"))
+        assertTrue("No keyboard came for the card's field\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) != null })
+        device.executeShellCommand("input text ${words.replace(" ", "%s")}")
+        tap(By.res("hide-keyboard"))
+        assertTrue("The keyboard stayed up\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) == null })
     }
 
     /** A card comes back scrolled where it was left, so on a short screen its title or its button is out of sight. */
@@ -137,14 +175,16 @@ class CardsUndoJourney : CardBodyJourney() {
     /** The body's radio reports no checked state to UiAutomator, so the card's own count of answers shows the pick. */
     private fun picked() = eventually("The card never counted its pick") { device.hasObject(By.res("card-answers").hasDescendant(By.textStartsWith("1 of 1 picked"))) }
 
-    private class TapState(val open: List<String>, val aside: List<String>, val sent: Map<String, String>)
+    private class TapState(val open: List<String>, val aside: List<String>, val sent: Map<String, String>, val sentAt: Map<String, Long>, val repliedAt: Map<String, Long>)
 
     private fun tapState(): TapState {
         val raw = home("swipe-decide-state", method = "GET")
         fun list(array: JSONArray?) = array?.let { List(it.length()) { at -> it.getString(at) } }.orEmpty()
         val past = raw.getJSONObject("pastActions")
         val sent = past.keys().asSequence().filter { !past.getJSONObject(it).isNull("actionId") }.associateWith { past.getJSONObject(it).getString("actionId") }
-        return TapState(list(raw.optJSONArray("openIds")), list(raw.optJSONArray("minimizedIds")), sent)
+        val replied = raw.getJSONObject("repliedAt")
+        return TapState(list(raw.optJSONArray("openIds")), list(raw.optJSONArray("minimizedIds")), sent,
+            sent.keys.associateWith { past.getJSONObject(it).getLong("at") }, replied.keys().asSequence().associateWith(replied::getLong))
     }
 
     private fun waitForState(what: String, test: (TapState) -> Boolean) {
