@@ -21,6 +21,7 @@ import {
   type InsideCopy,
   insideCopyOf,
   leftInside,
+  uncarriedInside,
 } from "./insideCopy";
 import { lacking, localFetch } from "./localFetch";
 import { stashesOf } from "./stashes";
@@ -121,11 +122,13 @@ export type BranchApart = { branch: string; tip: string };
  * `copy` is the task's copy inside for a caller that is about to destroy it;
  * any other leaves it to be found. `whole` is for one after which this clone
  * or the copy inside can go: it refuses, by name, while the inside holds a
- * file git there cannot read, since that file is nowhere else.
+ * file git there cannot read, or a repository's work that comes with no
+ * reading, since either is nowhere else. `files` leaves the repositories to a
+ * caller that asks about them itself (`uncarriedInside`).
  */
 export function syncTaskClone(
   cwd: string,
-  { copy, whole = false }: { copy?: InsideCopy; whole?: boolean } = {},
+  { copy, whole = false }: { copy?: InsideCopy; whole?: boolean | "files" } = {},
 ): Promise<BranchApart | undefined> {
   if (!taskCloneAt(cwd)) return Promise.resolve(undefined);
   return turns.run(resolve(cwd), async () => {
@@ -136,21 +139,31 @@ export function syncTaskClone(
     const apart = await bringHome(cwd, now, inside);
     const left = whole && inside ? leftInside(inside.id) : [];
     if (left.length) throw new CopyHoldsUnreadFiles(left);
+    if (whole === true && inside) {
+      const { repositories = (await uncarriedInside(inside)).repositories } = inside;
+      if (repositories.length) throw new CopyHoldsRepositories(repositories);
+    }
     return apart;
   });
 }
 
-const NAMED_UNREAD = 10;
+const NAMED = 10;
+const named = (paths: readonly string[]) => {
+  const names = paths.slice(0, NAMED).join(", ");
+  return paths.length > NAMED ? `${names}, …` : names;
+};
 
 /** The copy inside holds files git there cannot read, so neither it nor its clone may go. */
 export class CopyHoldsUnreadFiles extends SaidError {
   constructor(left: readonly string[]) {
-    const names = left.slice(0, NAMED_UNREAD).join(", ");
-    super(
-      saidPart("crewmateContainerUnread", {
-        names: left.length > NAMED_UNREAD ? `${names}, …` : names,
-      }),
-    );
+    super(saidPart("crewmateContainerUnread", { names: named(left) }));
+  }
+}
+
+/** The copy inside holds repositories whose work comes with no reading, so neither it nor its clone may go. */
+export class CopyHoldsRepositories extends SaidError {
+  constructor(readonly repositories: readonly string[]) {
+    super(saidPart("crewmateContainerRepositories", { names: named(repositories) }));
   }
 }
 

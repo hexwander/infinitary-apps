@@ -4,7 +4,7 @@ import { DeviceOutOfReachError } from "../connection/connection";
 import { FolderHoldsMount } from "../folderMounts";
 import { checkFile } from "../knowledge/sources";
 import { CopyInUse } from "../workspace/copyInUse";
-import { CopyHoldsUnreadFiles } from "../workspace/taskClone";
+import { CopyHoldsRepositories, CopyHoldsUnreadFiles } from "../workspace/taskClone";
 import { holdsUnmergedWork, type UnmergedWork } from "../workspace/unmergedWork";
 import type { KeptWork } from "../workspace/workspaceService";
 
@@ -113,10 +113,10 @@ export type ComputerCopiesSide = {
   take: (taskId: string, kept: KeptWork, repoDir: string) => Promise<void>;
   /**
    * Removes the copy, which holds no work beyond `kept` (the commit the
-   * home holds, or null for none): refuses with `CopyHoldsUnkeptWork` or
-   * `CopyHoldsUnreadFiles` when it does, with `FolderHoldsMount` when
-   * something is mounted in it, with `CopyInUse` while a program is using
-   * it, or over the link with `CopyKeptThere`.
+   * home holds, or null for none): refuses with `CopyHoldsUnkeptWork`,
+   * `CopyHoldsUnreadFiles` or `CopyHoldsRepositories` when it does, with
+   * `FolderHoldsMount` when something is mounted in it, with `CopyInUse`
+   * while a program is using it, or over the link with `CopyKeptThere`.
    */
   retire: (taskId: string, kept: string | null) => Promise<void>;
   /**
@@ -231,6 +231,7 @@ export async function retireCopy(
     if (
       caught instanceof CopyHoldsUnkeptWork ||
       caught instanceof CopyHoldsUnreadFiles ||
+      caught instanceof CopyHoldsRepositories ||
       caught instanceof FolderHoldsMount ||
       caught instanceof CopyKeptThere
     )
