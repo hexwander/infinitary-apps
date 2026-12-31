@@ -11,7 +11,7 @@
  * asker and way a merge names its pull request, with each state of the proof.
  */
 import type { MergeReview } from "@shared/mergeReview";
-import type { Rigor } from "@shared/repos";
+import type { Rigor } from "@shared/rigor";
 import { expect, it } from "vitest";
 import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
 import {

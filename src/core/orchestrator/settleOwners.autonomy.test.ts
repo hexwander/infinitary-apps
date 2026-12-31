@@ -684,8 +684,8 @@ describe("a Careful task's merge of a pull request named by its number", () => {
       });
       await tick();
     };
-    const card = () => h.cards().find((entry) => entry.title === "The selected change");
-    return { ...h, offer, card };
+    const offered = () => h.cards().find((entry) => entry.title === "The selected change");
+    return { ...h, offer, offered };
   }
 
   it("leaves Merge on a card that names no review until the selected pull request's proof is accepted", async () => {
@@ -694,7 +694,7 @@ describe("a Careful task's merge of a pull request named by its number", () => {
     await h.offer();
     h.crewmate.finishPrompt();
     await tick();
-    expect(merges(h.card())).toBe(true);
+    expect(merges(h.offered())).toBe(true);
     expect(h.authorization()?.status).not.toBe("standing");
     expect(h.forge.merges).toEqual([]);
 
@@ -742,9 +742,11 @@ describe("a Careful task's merge of a pull request named by its number", () => {
     ]);
     await tick();
     expect(h.forge.merges).toEqual([]);
-    expect(h.card()?.body).toContain("the version it would merge has no accepted live validation");
+    expect(h.offered()?.body).toContain(
+      "the version it would merge has no accepted live validation",
+    );
     // The card offers the version before the repair, so its buttons cannot merge the repaired one.
-    expect(merges(h.card())).toBe(true);
+    expect(merges(h.offered())).toBe(true);
     const told = h.ops.find((op) => op.includes("no accepted live validation"));
     expect(told).toContain(`a new merge card at ${REPAIRED} is the way to merge it`);
     expect(told).not.toContain("no new card is needed");
