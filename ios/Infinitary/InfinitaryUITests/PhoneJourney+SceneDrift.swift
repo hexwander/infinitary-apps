@@ -73,5 +73,7 @@ extension PhoneJourney {
         tapOnPhone(button)
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 20), "The card \(title) never left\n\(app.debugDescription)")
         XCTAssertTrue(app.scrollViews["crew-scene"].waitForPresence(timeout: 10), "The scene never came back\n\(app.debugDescription)")
+        // Undo stands under the scene and takes some of its height until it leaves.
+        undoRunsOut()
     }
 }
