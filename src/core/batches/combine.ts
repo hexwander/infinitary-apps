@@ -1557,7 +1557,10 @@ export async function pushBatch(input: {
  */
 export const PRACTICE_REF_PREFIX = "refs/infinitary/practice/";
 
-/** Publish `head` at `ref` where the project lives; refused when the ref is there already. */
+/**
+ * Publish `head` at `ref` where the project lives; refused when the ref is there already. A
+ * change is asked to rebuild only once this lands, so it runs at a program's usual priority.
+ */
 export async function pushRef(input: {
   repoDir: string;
   ref: string;
@@ -1574,7 +1577,7 @@ export async function pushRef(input: {
       input.remote ?? "origin",
       `${input.head}:${input.ref}`,
     ],
-    network(input.timeoutMs),
+    { ...network(input.timeoutMs), belowUi: false },
   );
 }
 
