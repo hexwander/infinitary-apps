@@ -337,14 +337,22 @@ fun PhoneWorkspace(
     // and its past card, or keeps it hidden, and a window opened after the last one closed starts on the open cards.
     val pastCards by session.pastCards.collectAsState()
     var pastId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The record whose Builds on row opened the past card, which hiding that card opens again.
+    var pastBack by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(shownCard) {
         val ask = shownCard ?: return@LaunchedEffect
         if (!session.answerShow(ask)) return@LaunchedEffect
         tab = PhoneTab.Home
         sceneRecord = null
         pastId = ask.card.takeIf { id -> id !in stageIds && session.pastCards.value.any { it.id == id } }
+        pastBack = ask.back.takeIf { pastId != null }
     }
     LaunchedEffect(stageIds) { pastId?.let { if (it in stageIds) pastId = null } }
+    fun hidePast() {
+        pastId = null
+        pastBack?.let { tab = PhoneTab.Tasks; rail = PhoneTab.Tasks; record = it }
+        pastBack = null
+    }
     val past = pastId?.let { id -> pastCards.firstOrNull { it.id == id } }
     val pastStage = remember(past) { past?.let(::listOf) }
     val homeStage = pastStage ?: stage
@@ -738,7 +746,7 @@ fun PhoneWorkspace(
                     // 48dp touch area: Compose widens a shorter round's touch area up into the pager, and the node drawn on top
                     // keeps the overlap.
                     Box(Modifier.layoutId(PagePart.Stage).zIndex(1f).waits(homeWaits)) {
-                        HomeStage(session, homeStage, bodies, scene, focus.focus, Modifier.fillMaxSize(), panels, pagerKeys, frosted, ::openFromScene, keeper, { pastId = null }, typing, fieldPhotos, pagerAside = cardTyping || (imeUp && onItsSide) || (beside && chrome.composerFocused), snug = imeUp && onItsSide,
+                        HomeStage(session, homeStage, bodies, scene, focus.focus, Modifier.fillMaxSize(), panels, pagerKeys, frosted, ::openFromScene, keeper, ::hidePast, typing, fieldPhotos, pagerAside = cardTyping || (imeUp && onItsSide) || (beside && chrome.composerFocused), snug = imeUp && onItsSide,
                             greetingDraft = { words -> draft.put(words) }, swipe = swipe) { card ->
                             inView = card
                             homeCard = card?.takeIf { it.panelEntryId == null }?.id

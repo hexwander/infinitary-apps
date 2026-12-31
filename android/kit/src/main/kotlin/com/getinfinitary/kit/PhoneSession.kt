@@ -1486,10 +1486,10 @@ class PhoneSession(
     suspend fun replace(ask: String, send: PhoneIntent.Kind, args: List<JsonElement>, restore: (() -> Unit)? = null): JsonElement =
         tapChanges.replace(ask, send, args, restore)
 
-    /** Turns Home to a card, as a row of Tasks or a line of Activity asks. */
-    fun show(card: String) {
+    /** Turns Home to a card, as a row of Tasks or a line of Activity asks; `back` is the record hiding a past card returns to. */
+    fun show(card: String, back: String? = null) {
         shows += 1
-        _shownCard.value = PhoneShown(card, shows)
+        _shownCard.value = PhoneShown(card, shows, back)
     }
 
     /** True the first time a window answers `ask`; no later window of this app turns to it again. */
@@ -1759,4 +1759,4 @@ class PhoneSession(
 }
 
 /** A card a screen or the computer showed; `id` tells two shows of the same card apart. */
-data class PhoneShown(val card: String, val id: Long)
+data class PhoneShown(val card: String, val id: Long, val back: String? = null)

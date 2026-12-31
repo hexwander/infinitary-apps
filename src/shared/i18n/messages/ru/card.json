@@ -891,6 +891,7 @@
   "cardReaderWritesLead": "Член экипажа в задаче «{task}» читает тексты, которые может написать кто угодно, поэтому каждая его запись на {place} ждёт вас. Каждая строка — один вызов и запрос, который он отправляет.",
   "cardReaderWritesTitle": "Разрешить запись на {place}?",
   "cardRecordBodyTitle": "Содержимое журнала задачи",
+  "cardRecordBuildsOn": "Опирается на",
   "cardRecordCare": "Тщательность: {care}",
   "cardRecordChecking": "Проверка, запустилась ли задача",
   "cardRecordChildrenClosed": "Закрыто {closed} из {total}",

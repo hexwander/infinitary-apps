@@ -780,6 +780,7 @@
   "cardReaderWritesLead": "“{task}”上的船员会读取任何人都能写的内容，所以它在 {place} 上的每次写入都要等你决定。每一行是一次调用及其发送的请求。",
   "cardReaderWritesTitle": "允许在 {place} 上写入吗？",
   "cardRecordBodyTitle": "任务记录正文",
+  "cardRecordBuildsOn": "基于",
   "cardRecordCare": "{care}把关",
   "cardRecordChecking": "正在确认它是否已开始",
   "cardRecordChildrenClosed": "已关闭 {closed} / {total}",

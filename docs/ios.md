@@ -1902,7 +1902,24 @@ The task record follows the Mac's record card (INF-2928 piece 2, the captain's d
 Its top row is the Mac's status pill, with the Tasks list's mark and word, then the pill's reason in its tone, the priority mark of an urgent, high or low open or active task, and the key; the title sits under it.
 While a start is in flight the record says Starting with no wait line under it, as the Mac's host leaves the start wait out.
 Its tabs are the Mac's: Info, Timeline, Cards and Files with their counts, Activity and Crewmate, each shown only when the Mac shows it; a task with only Info shows none.
-Info follows the Mac's order: what needs attention, where a failed or interrupted task's newest problem names the computer where it says this computer, as a window on another computer does (`docs/i18n.md`, "On the phone"), a charted filing's Why, how a closed task closed, then Part of, Waits on, Holds up and Parts, each key opening that task's record in the same sheet, or in the panel's place on a foldable's pages.
+Info follows the Mac's order:
+what needs attention,
+where a failed or interrupted task's newest problem names the computer where it says this computer,
+as a window on another computer does (`docs/i18n.md`,
+"On the phone"),
+a charted filing's Why,
+how a closed task closed,
+then Part of,
+Builds on,
+Waits on,
+Holds up and Parts,
+each key opening that task's record in the same sheet,
+or in the panel's place on a foldable's pages.
+Builds on gives the title of the task it is grounded in (`PhoneRecord.buildsOn`,
+the Mac's rule):
+a tap shows the card answered there on Home as a past card,
+whose Hide opens this record again (`PhoneMessageContext.showPast(_:from:)`),
+or opens that task's record when no card there was answered.
 The goal follows with the captain's words folded under it, then Project, Tags, Now and Progress, the row of facts (Model, Reasoning, the pull request with its checks, Review, Delivery and Runs on) and a closed More with the crewmate, the branch and the task's policies.
 The labels beside those rows share one column, as the crew summary's do (`PhoneFactRow`, above).
 The open More's rows share one of their own, which may take half of its row,

@@ -34,6 +34,16 @@ extension EnvironmentValues {
     var browser: PhoneBrowserOpening?
     /// INF-2935: a closed card a task record's Cards row read again, for Home to show as a past card.
     var pastCard: String?
+    /// The record a past card was opened from by its Builds on row, which hiding that card opens again.
+    private var pastFrom: (card: String, task: String)?
+    func showPast(_ id: String, from task: String? = nil) {
+        pastFrom = task.map { (id, $0) }
+        pastCard = id
+    }
+    func hidPast(_ id: String) {
+        if let pastFrom, pastFrom.card == id { pointTask = .init(id: pastFrom.task, record: true) }
+        pastFrom = nil
+    }
     /// A record tab a call's voice asked for, which the task's record shows once Tasks opens it (`openTask`).
     struct RecordTab: Equatable { let task: String; let tab: String }
     var voiceTab: RecordTab?
@@ -77,7 +87,7 @@ extension EnvironmentValues {
             try? await session.readPast(id)
             guard session.pastCards.contains(where: { $0.id == id }) else { return }
             beforeShow?()
-            pastCard = id
+            showPast(id)
         }
     }
     /// INF-3830 piece 3: a task a panel pointed at from the captain's own tap, for Tasks to open as a row's tap opens

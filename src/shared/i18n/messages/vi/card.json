@@ -780,6 +780,7 @@
   "cardReaderWritesLead": "Thủy thủ trong “{task}” đọc nội dung mà bất kỳ ai cũng có thể viết, nên mọi thao tác ghi của nó lên {place} đều chờ bạn duyệt. Mỗi dòng là một lệnh gọi và yêu cầu nó gửi đi.",
   "cardReaderWritesTitle": "Cho phép ghi lên {place}?",
   "cardRecordBodyTitle": "Nội dung hồ sơ tác vụ",
+  "cardRecordBuildsOn": "Dựa trên",
   "cardRecordCare": "Độ kỹ lưỡng {care}",
   "cardRecordChecking": "Đang kiểm tra xem đã khởi chạy chưa",
   "cardRecordChildrenClosed": "Đã đóng {closed} trên {total}",

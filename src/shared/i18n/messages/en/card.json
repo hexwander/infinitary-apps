@@ -817,6 +817,7 @@
   "cardReaderWritesLead": "The crewmate on “{task}” reads words anyone can write, so every write it makes on {place} waits for you. Each row is one call and the request it sends.",
   "cardReaderWritesTitle": "Allow writes on {place}?",
   "cardRecordBodyTitle": "Task record body",
+  "cardRecordBuildsOn": "Builds on",
   "cardRecordCare": "{care} rigor",
   "cardRecordChecking": "Checking whether it started",
   "cardRecordChildrenClosed": "{closed} of {total} closed",

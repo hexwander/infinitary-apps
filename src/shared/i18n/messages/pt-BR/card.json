@@ -854,6 +854,7 @@
   "cardReaderWritesLead": "O tripulante de “{task}” lê textos que qualquer pessoa pode escrever, então cada escrita que ele faz em {place} espera a sua decisão. Cada linha é uma chamada e a solicitação que ela envia.",
   "cardReaderWritesTitle": "Permitir escritas em {place}?",
   "cardRecordBodyTitle": "Corpo do registro da tarefa",
+  "cardRecordBuildsOn": "Baseia-se em",
   "cardRecordCare": "Cuidado {care}",
   "cardRecordChecking": "Verificando se começou",
   "cardRecordChildrenClosed": "{closed} de {total} encerradas",
