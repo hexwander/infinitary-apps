@@ -1945,7 +1945,13 @@ Nothing parses hours out of a direction: the first mate sets a computer's hours 
 Which question an answerer gets is `QUESTION_FOR`, set from the scored gate (`docs/decision-models.md`, "Scoring it");
 a native decision model such as Jev is asked narrow ones instead ([Each direction read alone](helper/each-direction-read-alone.md)).
 A task whose own title or goal needs one computer, such as its files, settings or logs, or "on this MacBook", belongs on that computer whatever the directions say about its kind of work, and is kept there while it is busy or out of reach.
-The answer is kept per task for what it was asked about: the computers in reach, the task's priority, the directions that apply and the chosen decision model (`askKey`), so a later comparison asks again only when one of those changes, such as a waiting task raised to P0, a direction saved or another model chosen.
+The answer is kept per task for what it was asked about:
+the computers in reach,
+the task's priority,
+the directions that apply and the chosen decision model (`askKey`),
+so a later comparison asks again only when one of those changes,
+such as a waiting task raised to P0,
+a direction saved or another model chosen.
 An answer with a computer not now is asked again once the local quarter hour it was asked in ends,
 whatever the model said it depends on (`readDepends`),
 so a held task is always asked about again,
