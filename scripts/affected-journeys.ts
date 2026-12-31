@@ -137,6 +137,9 @@ const SIGN_IN_COMPUTER_PATHS = [
   "src/core/models/accountStore.ts",
   "src/core/models/servedStarters.ts",
   "src/core/pi/accountVault.ts",
+  "src/core/pi/accountVaultCutOffs.ts",
+  "src/core/pi/accountVaultModelPool.ts",
+  "src/core/pi/accountVaultSettings.ts",
   "src/core/pi/bedrock.ts",
   "src/core/pi/bedrockConnection.ts",
   "src/core/pi/googleAiPlanGuard.ts",
@@ -767,6 +770,26 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "run-work-update.spec.ts",
       "run-work.spec.ts",
       "silence-guard.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys reach accountVault.ts by import but not the owners only it imports: through
+    // src/core/helper/accounts.ts and tests/helpers/liveVoiceHome.ts. Every other journey of the
+    // vault's follows its owners by a stand-in's `@journey-area` or by SIGN_IN_COMPUTER_PATHS.
+    paths: [
+      "src/core/pi/accountVaultCutOffs.ts",
+      "src/core/pi/accountVaultModelPool.ts",
+      "src/core/pi/accountVaultSettings.ts",
+    ],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "browser-door-call.spec.ts",
+      "device-setup.spec.ts",
+      "live-voice-sample.spec.ts",
+      "live-voice-sections.spec.ts",
+      "live-voice-style.spec.ts",
+      "live-voice-view.spec.ts",
     ],
     request: true,
   },

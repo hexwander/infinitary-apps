@@ -1132,6 +1132,13 @@ Phases 0-8 were implemented: Pi, then Claude Max, then Cursor; Cursor was remove
   Infinitary owns the matrix and isolation; Pi's own `login()`/`getAuth` owns each store's contents.
   Infinitary code never reads a token from a store itself; request auth comes from Pi's `getAuth`, and the one other read is Copilot's meter, which asks Pi's own `readStoredCredential` for the GitHub sign-in (`src/core/pi/copilotMeter.ts`, `docs/quota.md`) and never writes the store.
   Removal deletes a directory and structurally cannot touch a sibling.
+  It keeps the registry and its owners behind its own methods, all beside it:
+  `accountVaultCutOffs.ts` what an account was refused and what its answers say since,
+  `accountVaultModelPool.ts` the models the accounts serve,
+  `accountVaultSettings.ts` what a person sets on an account,
+  `accountVaultCustom.ts` custom connections' saves and followed checks,
+  `modelHolds.ts` a spent allowance held on one model,
+  and `providerSpendingLimits.ts` limits set at the provider.
 - **Per-account quota + usage ledger**: the sensor fetches once per enabled account through that account's own runtime; snapshot rows carry `accountId`; `usage_events` records cost per account from session `turn_end` events, including a turn a close, escalation, purge or quit cut mid-work (`docs/claude-client.md`, the crewmate on Claude).
   A tool whose call runs a model request of its own puts that request's usage on its result, and the call's `tool_end` books it on the task's account and model as a turn is booked: a Codex crewmate's `web_search`, whose search-only one-shot session runs on the crewmate's own Codex runtime (`src/core/pi/codexSearch.ts`; `docs/task-browser.md`, "Finding pages without the browser").
   **No proxy anywhere** - direct injection is the only delivery mechanism.
