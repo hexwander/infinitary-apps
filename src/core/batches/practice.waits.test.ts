@@ -335,7 +335,7 @@ describe("a change whose kept mark names a version the default branch already ho
           practice: true,
         },
       ],
-      receipts: [{ taskId: title.taskId, head: title.head, at: AT }],
+      receipts: [{ taskId: title.taskId, head: title.head, number: 41, at: AT }],
     };
     return { at, start };
   }
