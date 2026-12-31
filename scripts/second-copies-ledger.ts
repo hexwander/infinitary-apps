@@ -204,6 +204,9 @@ export const LEDGER: Ledger = {
     "src/core/orchestrator/unaskedStopNotice.ts": [
       stands("owns", "a turn on another computer went on when this one's run stopped, so the notice names only the turns that ran here", 1),
     ],
+    "src/core/orchestrator/unsavedWrites.ts": [
+      stands("link", "a turn on a computer out of reach goes on there while the home holds no crewmate for it, so only a task the home runs is ended for having none", 1),
+    ],
     "src/core/orchestrator/useOnHold.ts": [
       stands("owns", "a plain account id on a task another computer runs is that computer's own, so its Use on is read where that computer binds it", 1),
     ],
@@ -583,7 +586,6 @@ export const LEDGER: Ledger = {
         "src/core/orchestrator/crewBrief.ts": [stands("one record", FOLDER_RECORD, 2)],
         "src/core/orchestrator/crewSessions.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/orchestrator/crewSupervisor.ts": [stands("one record", FOLDER_RECORD, 2)],
-        "src/core/orchestrator/crewTurns.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/orchestrator/crewWatch.ts": [merges("copy-shape", 2)],
         "src/core/orchestrator/crewmateCards.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/orchestrator/doneClose.ts": [merges("copy-shape", 1)],
@@ -602,6 +604,7 @@ export const LEDGER: Ledger = {
         "src/core/orchestrator/starts.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/orchestrator/taskClose.ts": [merges("copy-shape", 2)],
         "src/core/orchestrator/taskDrop.ts": [merges("copy-shape", 1)],
+        "src/core/orchestrator/turnTail.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/orchestrator/workflowEvidence.ts": [stands("one record", FOLDER_RECORD, 3)],
         "src/core/secrets/wiring.ts": [stands("one record", FOLDER_RECORD, 4)],
         "src/core/storage/taskRecordRows.ts": [stands("one record", FOLDER_RECORD, 1)],
