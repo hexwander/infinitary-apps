@@ -19,6 +19,7 @@ export function UndoPress({ short = false }: { short?: boolean }) {
     <UndoPill
       // Each press has a ring of its own.
       key={waiting.press}
+      press={waiting.press}
       choice={waiting.label}
       wait={UNDO_MS}
       elapsed={UNDO_MS - waitLeft(waiting, performance.now())}

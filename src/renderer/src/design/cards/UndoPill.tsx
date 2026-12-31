@@ -1,6 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRestLabelWith } from "../core/restLabel";
 
 /** The ring's box and its circle's radius, px. */
@@ -11,7 +11,16 @@ const ROUND = 2 * Math.PI * RADIUS;
 /** A long choice ends in an ellipsis here, px: the wider the pill, the further it moves the view switch and the New badge beside it. */
 const PILL_MAX = 320;
 
+/**
+ * What holds the time on one press's pill. A card that arrives or leaves can
+ * draw the pill again in another place, and a pointer left still or the
+ * keyboard's focus tells the new one nothing.
+ */
+let hold: { press: string; at: { x: number; y: number } | null; focused: boolean } | null = null;
+
 export type UndoPillProps = {
+  /** The press it takes back: a pill drawn again for the same press keeps its hold. */
+  press: string;
   /** The choice it takes back, in the words of the button that was pressed. */
   choice: string;
   /** The whole wait and how much of it has passed as the pill is drawn, ms. */
@@ -29,10 +38,11 @@ export type UndoPillProps = {
 };
 
 /**
- * Undo in the pager's place (design skill CardStack, "Undo"): it names the
- * choice just made, and its ring empties until the choice is sent.
+ * Undo in the page number's place (design skill CardStack, "Undo"): it names
+ * the choice just made, and its ring empties until the choice is sent.
  */
 export function UndoPill({
+  press,
   choice,
   wait,
   elapsed,
@@ -56,14 +66,45 @@ export function UndoPill({
     // Also as the pill goes: a pointer that was on it no longer is.
     return () => rest.current(false);
   }, [on]);
+  const pill = useRef<HTMLButtonElement>(null);
+  const holdPointer = (at: { x: number; y: number } | null) => {
+    if (hold) hold.at = at;
+    setPointer(at !== null);
+  };
+  const holdFocus = (is: boolean) => {
+    if (hold) hold.focused = is;
+    setFocused(is);
+  };
+  useLayoutEffect(() => {
+    const before = hold?.press === press ? hold : null;
+    hold = { press, at: null, focused: false };
+    const button = pill.current;
+    if (!before || !button) return;
+    // Focus that went elsewhere meanwhile stays there.
+    if (before.focused && document.activeElement === document.body)
+      button.focus({ preventScroll: true });
+    const { at } = before;
+    if (!at || !button.contains(document.elementFromPoint(at.x, at.y))) return;
+    hold.at = at;
+    setPointer(true);
+    // The browser tells of a leave only from an element it has seen the pointer on.
+    const moved = (event: PointerEvent) => {
+      if (event.target instanceof Node && button.contains(event.target)) return;
+      if (hold) hold.at = null;
+      setPointer(false);
+    };
+    document.addEventListener("pointermove", moved, { capture: true, once: true });
+    return () => document.removeEventListener("pointermove", moved, { capture: true });
+  }, [press]);
   const words = m.phoneCardsSwipeUndoChoice({ choice });
   const label = useRestLabelWith<HTMLButtonElement>(
     words,
     { keys },
     {
-      onPointerLeave: () => setPointer(false),
-      onFocus: () => setFocused(true),
-      onBlur: () => setFocused(false),
+      ref: pill,
+      onPointerLeave: () => holdPointer(null),
+      onFocus: () => holdFocus(true),
+      onBlur: () => holdFocus(false),
     },
   );
   const icon: React.SVGProps<SVGSVGElement> = {
@@ -82,7 +123,7 @@ export function UndoPill({
         data-card-undo=""
         // Never `onPointerEnter`: the pill can come up under the pointer that made the press, and a
         // hand left there would hold the choice back for good.
-        onPointerMove={() => setPointer(true)}
+        onPointerMove={(event) => holdPointer({ x: event.clientX, y: event.clientY })}
         aria-label={words}
         aria-keyshortcuts={shortcuts}
         onClick={onPress}

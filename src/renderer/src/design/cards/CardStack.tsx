@@ -341,9 +341,6 @@ export function CardStack({
               // hidden, so the switch and the badge stay put as the view changes.
               // Undo names the choice and is wider: it moves them outward while it stands.
               <div style={{ display: "grid", justifyItems: "center", alignItems: "center" }}>
-                {undoes && !undoInArrows && (
-                  <span style={{ gridArea: "1 / 1", display: "flex" }}>{undo}</span>
-                )}
                 <span
                   data-card-list-count={showCardCount ? "" : undefined}
                   aria-hidden={showCardCount && !undoes ? undefined : true}
@@ -365,7 +362,7 @@ export function CardStack({
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    visibility: showCardCount || (undoes && !undoInArrows) ? "hidden" : "visible",
+                    visibility: showCardCount && !undoes ? "hidden" : "visible",
                   }}
                 >
                   <PagerArrows
@@ -379,7 +376,8 @@ export function CardStack({
                     onNext={onNext}
                     prevKeys={prevKeys}
                     nextKeys={nextKeys}
-                    undo={undoInArrows ? undo : undefined}
+                    undo={undo}
+                    arrows={!undoes || undoInArrows}
                     pointerOn={pointerOn}
                   />
                 </div>
@@ -439,6 +437,7 @@ function PagerArrows({
   prevKeys,
   nextKeys,
   undo,
+  arrows,
   pointerOn,
 }: Pick<CardStackProps, "onPrev" | "onNext" | "prevKeys" | "nextKeys" | "turn" | "undo"> & {
   index: number;
@@ -446,6 +445,8 @@ function PagerArrows({
   count: number;
   unreadBefore: number;
   unreadAfter: number;
+  /** False while Undo stands without them, in the same place, so a card that arrives never draws it again. */
+  arrows: boolean;
   /** The pointer is on the pager. */
   pointerOn: boolean;
 }) {
@@ -455,19 +456,21 @@ function PagerArrows({
   const [held, setHeld] = useState<number | null>(null);
   const undoes = Boolean(undo);
   useLayoutEffect(() => {
-    if (undoes) setHeld(between.current?.offsetWidth ?? null);
+    if (undoes) setHeld(arrows ? (between.current?.offsetWidth ?? null) : null);
     else if (!pointerOn) setHeld(null);
   });
   return (
     <>
-      <span style={{ position: "relative", display: "inline-flex" }}>
-        <IconButton label={m.uiCardStackPrevious()} size={28} onClick={onPrev} {...prevKeys}>
-          <svg width="14" height="14" viewBox="0 0 24 24" {...csIcoS} aria-hidden="true">
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-        </IconButton>
-        {unreadBefore > 0 && <span data-unread-dot="before" style={unreadDot} />}
-      </span>
+      {arrows && (
+        <span style={{ position: "relative", display: "inline-flex" }}>
+          <IconButton label={m.uiCardStackPrevious()} size={28} onClick={onPrev} {...prevKeys}>
+            <svg width="14" height="14" viewBox="0 0 24 24" {...csIcoS} aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </IconButton>
+          {unreadBefore > 0 && <span data-unread-dot="before" style={unreadDot} />}
+        </span>
+      )}
       <span
         ref={between}
         style={{
@@ -489,14 +492,16 @@ function PagerArrows({
           </>
         )}
       </span>
-      <span style={{ position: "relative", display: "inline-flex" }}>
-        <IconButton label={m.uiCardStackNext()} size={28} onClick={onNext} {...nextKeys}>
-          <svg width="14" height="14" viewBox="0 0 24 24" {...csIcoS} aria-hidden="true">
-            <path d="m9 18 6-6-6-6" />
-          </svg>
-        </IconButton>
-        {unreadAfter > 0 && <span data-unread-dot="after" style={unreadDot} />}
-      </span>
+      {arrows && (
+        <span style={{ position: "relative", display: "inline-flex" }}>
+          <IconButton label={m.uiCardStackNext()} size={28} onClick={onNext} {...nextKeys}>
+            <svg width="14" height="14" viewBox="0 0 24 24" {...csIcoS} aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </IconButton>
+          {unreadAfter > 0 && <span data-unread-dot="after" style={unreadDot} />}
+        </span>
+      )}
     </>
   );
 }

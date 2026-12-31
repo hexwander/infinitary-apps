@@ -12,7 +12,8 @@ import { CHECK, CHEVRON } from "./icons";
  * The pager beside the message box (design skill PhoneView): two chevrons
  * around the count, which opens the current titles, and "N new". It drives
  * the card layer's own paging (`app/cardStage.ts`), as the window's keys do.
- * While a press can be taken back, Undo stands in the count's place, alone after the last card.
+ * While a press can be taken back, Undo stands in the count's place, and alone
+ * once fewer than two cards are left.
  */
 export function PhonePager() {
   const cards = useShellStore((s) => s.cards);
