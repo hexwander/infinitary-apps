@@ -75,8 +75,8 @@ export async function launchAutomaticCloud({
     modelsJson: world.modelsJson,
     env: { INFINITARY_CLOUD_SANDBOX_URL: provider, INFINITARY_QUOTA_FIXTURE_DIR: world.quotaDir },
   });
-  // The runner's own load is not this journey's: with no room here a task waits, and the
-  // person's yes then rightly sends it to the sandbox instead of the tasks after it.
+  // The runner's own load is not this journey's: with no room here the first task waits, the
+  // person's yes then rightly sends it to a sandbox too, and a later step counts its machine.
   await (await holdCpuBusy(launched))();
   await replayMemoryWithRoom(launched);
   await expect
