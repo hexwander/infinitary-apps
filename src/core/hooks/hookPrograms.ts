@@ -23,13 +23,13 @@ export const isCode = (role: RunsAs | undefined): role is InlineCode =>
 export type Reading = {
   role?: RunsAs | undefined;
   /** Code that a program the tables here do not hold may run, here or somewhere else. */
-  maybe?: InlineCode;
+  maybe?: InlineCode | undefined;
   /** The program is a full path that holds a space, which cmd.exe reads as code of this kind where no such file is. */
-  orLine?: InlineCode;
+  orLine?: InlineCode | undefined;
   /** False once a later argument went on with this code: that argument's reading holds all of it. */
-  ends?: () => boolean;
+  ends?: (() => boolean) | undefined;
   /** What the role is for, when that is only a part of the argument, as in `-mjson.tool`. */
-  text?: string;
+  text?: string | undefined;
   /** The folder an option has the program run in. */
   folder?: string;
   /** An argument of a program read from standard input, as after `python3 -`: no file it runs. */
@@ -690,9 +690,9 @@ function unreadReader(program: string, label: string): ArgumentReader {
           ? !each.data && !each.packaged
           : each.role === "program" && /[\\/]/.test(text);
       if (each.mayRun) return { ...mayRun, ...(each.mayRunIf ? { mayRunIf: each.mayRunIf } : {}) };
-      const code = isCode(each.role) ? each.role : (each.orLine ?? each.maybe);
-      if (code)
-        return { ...each, role: undefined, maybe: code, by: label, text: each.text ?? text };
+      const { orLine, text: line, ends } = each;
+      const code = isCode(each.role) ? each.role : (orLine ?? each.maybe);
+      if (code) return { maybe: code, by: label, orLine, text: line, ends };
       return runs && fromHere(text) ? mayRun : {};
     }
     if (text.startsWith("-")) return {};

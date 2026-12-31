@@ -311,6 +311,29 @@ describe.runIf(process.platform === "win32")("a hook's script behind a Windows p
     }
   });
 
+  // Where it is gone, cmd.exe starts the `Python` beside that folder.
+  it("runs where it is from a folder named as a program is, until it is gone", async () => {
+    const person = personHooks();
+    const top = join(person.home, "..");
+    const path = join(top, "Python Tools", "guard.cmd");
+    person.file(join(top, "Python.cmd"), "@call %*\r\n");
+    person.file(join(person.work, "Tools", "guard.cmd"), TEXTS["guard.cmd"]("task"));
+    for (const hook of [{ command: `cmd /c "${path}"` }, { command: "cmd", args: ["/c", path] }]) {
+      person.file(path, TEXTS["guard.cmd"]("home"));
+      const hooks = hooksWith(person, "user", hook);
+      const found = await only(hooks);
+      expect([found.notRun, found.mayRun, found.files]).toEqual([undefined, undefined, []]);
+      await turnOnAll(hooks);
+      expect((await call(person, hooks)).stop?.answer).toBe("deny");
+      expect(whose(person)).toBe("home");
+      rmSync(path);
+      expect(await alone(person, hook)).toBe("task");
+      expect((await only(hooks)).notRun).toBe("working-copy-file");
+      expect((await call(person, hooks)).stop?.answer).toBe("deny");
+      expect(whose(person)).toBe("");
+    }
+  });
+
   it("runs a script under the home folder's variable where it is", async () => {
     const person = personHooks();
     vi.stubEnv("USERPROFILE", person.home);

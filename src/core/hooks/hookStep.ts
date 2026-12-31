@@ -180,9 +180,9 @@ export async function afterCall(
  * One hook's end. A line that names a file of the crewmate's working copy to
  * cmd.exe never starts there (docs/hooks.md, "Paths on Windows"): only the
  * computer that runs it knows its shell, so the home that kept the line may
- * not have read the path. Neither does a person's hook with a program that
- * runs a file because the working copy holds it, which the crewmate may have
- * written since ("Programs that start another").
+ * not have read the path. Neither does a person's hook that runs a file
+ * because of what this computer holds (`fileRunThere`), which the crewmate may
+ * have written since ("Programs that start another").
  */
 async function endOf(
   hook: HookRun,

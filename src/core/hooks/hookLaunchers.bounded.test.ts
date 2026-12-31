@@ -309,6 +309,7 @@ describe("a script behind a program that starts another", () => {
     ['cmd /c "python -u" guard.py'],
     ['cmd /c ""C:\\Program Files\\nodejs\\node.exe" guard.js"'],
     ['cmd /c "C:\\Windows\\System32\\cmd /c hooks\\guard.cmd"'],
+    ['cmd /c "C:\\Python312\\python hooks\\guard.py"'],
     ['powershell -Command "python -u" guard.py'],
     ['powershell -Command python "-u guard.py"'],
     ["pwsh -c \"& 'C:\\Program Files\\nodejs\\node.exe'\" guard.js"],
@@ -374,6 +375,10 @@ describe("a script behind a program that starts another", () => {
     ["my hooks/guard.cmd", () => ({ command: 'cmd /c "$HOME/my hooks/guard.cmd"' })],
     [
       "my hooks/guard.cmd",
+      (home) => ({ command: `poetry run cmd /c "${home}/my hooks/guard.cmd"` }),
+    ],
+    [
+      "my hooks/guard.cmd",
       (home) => ({ command: "cmd", args: ["/c", `${home}/my hooks/guard.cmd`] }),
     ],
     [
@@ -403,24 +408,53 @@ describe("a script behind a program that starts another", () => {
     expect([found.files.map((each) => each.path), found.mayRun]).toEqual([[path], undefined]);
   });
 
-  it("runs from its kept copy once the file is gone, where its folder starts with a program's name", async () => {
+  it.each<[string, (path: string) => Hook]>([
+    ["a line", (path) => ({ command: `cmd /c "${path}"` })],
+    ["args", (path) => ({ command: "cmd", args: ["/c", path] })],
+  ])(
+    "runs where it is from a folder named as a program is, until it is gone: %s",
+    async (_form, hook) => {
+      const person = withScripts();
+      const path = person.file(join(person.home, "../Python Tools/guard.cmd"), "exit 0\n");
+      const hooks = hooksWith(person, "user", hook(path));
+      await turnOnAll(hooks);
+      const row = await only(hooks);
+      expect([row.state, row.stops, row.hook.files, row.hook.mayRun]).toEqual([
+        "on",
+        undefined,
+        [],
+        undefined,
+      ]);
+      rmSync(path);
+      expect(await only(hooks)).toMatchObject({ state: "changed", stops: true });
+      expect((await call(person, hooks)).stop?.words).toContain(
+        `${path} is a file from the project`,
+      );
+    },
+  );
+
+  it("runs from its kept copy once the file is gone, where its name starts with a program's", async () => {
     const person = withScripts();
-    const path = person.file(join(person.home, "node tools/guard.cmd"), "exit 0\n");
+    const path = person.file(join(person.home, "tools/node guard.cmd"), "exit 0\n");
     const hooks = hooksWith(person, "user", { command: `cmd /c "${path}"` });
     await turnOnAll(hooks);
     rmSync(path);
-    expect((await hooks.view()).rows).toEqual([expect.not.objectContaining({ stops: true })]);
+    expect(await only(hooks)).toEqual(expect.not.objectContaining({ stops: true }));
   });
 
   // The copy's own quotes would else make cmd.exe take off the first and the last of them.
   it("has cmd.exe's program in quotes read whole before a copy", async () => {
-    const command = 'cmd /c "python" -u guard.py && cmd /c "python" -V';
-    const hooks = hooksWith(withScripts(), "project", { command });
-    expect((await only(hooks)).hook.parts).toEqual([
+    const parts = async (source: Source, command: string) =>
+      (await only(hooksWith(withScripts(), source, { command }))).hook.parts;
+    const line = 'cmd /c "python" -u guard.py && cmd /c "python" -V';
+    expect(await parts("project", line)).toEqual([
       'cmd /c @ "python" -u ',
       { file: 0 },
       ' && cmd /c "python" -V',
     ]);
+    // A program Infinitary does not know may put quotes of its own around the `@`.
+    const node = 'poetry run cmd /c "C:\\Program Files\\nodejs\\node.exe" ';
+    expect(await parts("user", `${node}~/hooks/guard.js`)).toEqual([node, { file: 0 }]);
   });
 });
 
@@ -516,6 +550,8 @@ describe("a program whose files Infinitary cannot tell", () => {
     // A full path with a space is a line where no such file is.
     ['cmd /c "C:\\nvm4w\\nodejs\\npx tsx hooks\\guard.ts"', "cmd"],
     ['cmd /c "%APPDATA%\\npm\\npx tsx hooks\\guard.ts"', "cmd"],
+    // In code it is not looked up.
+    ["powershell -Command \"cmd /c 'C:\\Python Tools\\guard.cmd'\"", "powershell"],
     ["bash -c 'cd hooks && python3 guard.py'", "bash"],
     ["make lint; bash -c 'make && ./guard.sh'", "bash"],
     ['eval "make &&" python3 guard.py', "eval"],
@@ -579,8 +615,8 @@ describe("a program whose files Infinitary cannot tell", () => {
     expect([hook.notRun, hook.mayRun]).toEqual([undefined, "cmd"]);
   });
 
-  it("is looked for once in code that goes on over thousands of arguments", async () => {
-    const command = `eval "make lint" ${"x ".repeat(4000)}`;
+  it("is looked for once in code that goes on over hundreds of arguments", async () => {
+    const command = `cmd /c "cmd /c "cmd /c "make lint" ${"x ".repeat(400)}`;
     const { hook } = await only(hooksWith(withScripts(), "user", { command }));
     expect([hook.notRun, hook.mayRun]).toEqual([undefined, undefined]);
   });

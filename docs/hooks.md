@@ -392,9 +392,12 @@ On Windows `cmd.exe` runs a hook's line, so Infinitary reads a path in it as `cm
   and it looks for that script in the folder the line is in, whatever `-WorkingDirectory` says.
 - After `cmd /c`, quotes around one path, as in `cmd /c "my hooks\guard.cmd"` and `cmd /c "python" guard.py`, are read as that path, spaces included.
   The line that runs has `@` before them, since `cmd.exe` takes the first and the last quote off a line that starts with one and holds more than two.
-  `cmd.exe` reads a full path with a space as a line where no such file is, as in `cmd /c "C:\tools\npx tsx hooks\guard.ts"`,
-  so where that line may run a project file the row names `cmd`, unless the file is there, on this computer and not a network share (`pathThere`, `src/core/hooks/windowsProgram.ts`).
-  One that starts such a file with a program Infinitary reads, as in `cmd /c "C:\Windows\System32\cmd /c hooks\guard.cmd"`, is Not run, unless the path has a kept copy.
+  `cmd.exe` reads a full path with a space as a line where no such file is,
+  so Infinitary looks the file up on the computer that lists or runs the hook (`pathThere`,
+  `src/core/hooks/windowsProgram.ts`);
+  one on a network share counts as not there.
+  Where that line starts a project file, as in `cmd /c "C:\Windows\System32\cmd /c hooks\guard.cmd"`, the hook is Not run, and one already on stops the call (`fileRunThere`).
+  Where it may run one, as in `cmd /c "C:\tools\npx tsx hooks\guard.ts"`, the row names `cmd`.
 - A hook with `args` has no place for that `@`, so a file from the project's folder is Not run right after its `/c`, or after a program there whose path holds a space.
 - A line after `cmd /c` whose first quotes hold more than a path, as in `cmd /c "python -u" guard.py`,
   what PowerShell takes as a command (`-Command`),
