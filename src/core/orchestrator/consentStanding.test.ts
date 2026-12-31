@@ -50,9 +50,7 @@ async function askedConsent(crewmates: FakeCrewmate[] = [], reader = false) {
       ...intentOf("check the tablet screens"),
       ...(reader ? { constraints: [{ kind: "read-only" as const }] } : {}),
     },
-    ...(reader
-      ? { shape: { kind: "research", deliverable: "answer", unsafe_data_reader: true } }
-      : {}),
+    ...(reader ? { shape: { kind: "research", unsafe_data_reader: true } } : {}),
   });
   await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
   const spec = h.specs[0];
