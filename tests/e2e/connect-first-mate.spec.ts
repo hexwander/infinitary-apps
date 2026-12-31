@@ -240,7 +240,8 @@ test("Join by its address says what it found there", async () => {
       join(worker, "work", "home.json"),
       JSON.stringify({ homeKey: parsePairingLink(link).key }),
     );
-    const organization = m.devicesJoinAtOrganization({ name: sshd.address });
+    // The address typed also names the account; the organization is the computer's.
+    const organization = m.devicesJoinAtOrganization({ name: "127.0.0.1" });
     const worksFor = m.devicesJoinAtWorksFor({
       address: `ssh://${sshd.address}:${sshd.port}`,
       name: "MacBook Pro",
