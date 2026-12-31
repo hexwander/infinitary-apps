@@ -316,7 +316,13 @@ export async function removeFromHome(context: FromHomeContext): Promise<WorkOutc
         [],
       );
     // A home's strict outcome schema refuses a key it does not know, so what was left stays out of it.
-    const { unremoved, claude, left: _left, ...result } = await cleanUp({ dataDir, background });
+    const {
+      unremoved,
+      claude,
+      left: _left,
+      needed: _needed,
+      ...result
+    } = await cleanUp({ dataDir, background });
     claudeLater = claude === "later";
     outcome = {
       firstmate: "removed",

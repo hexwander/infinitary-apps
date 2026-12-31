@@ -934,8 +934,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       .then(async () => {
         if (how !== "removed" || !options.cleanUp) return;
         try {
-          const { kept, unreadable, unremoved, claude, left } = await options.cleanUp();
-          say(helperWords.cleanedUp(kept, unreadable, unremoved, { claude, left }));
+          const { kept, unreadable, unremoved, claude, left, needed } = await options.cleanUp();
+          say(helperWords.cleanedUp(kept, unreadable, unremoved, { claude, left, needed }));
         } catch (error) {
           log(`could not remove what was set up here: ${String(error)}`);
         }
@@ -1465,6 +1465,7 @@ export async function finishRemoval(options: {
       helperWords.cleanedUp(result.kept, result.unreadable, result.unremoved, {
         claude: result.claude,
         left: result.left,
+        needed: result.needed,
       }),
     );
     return result;

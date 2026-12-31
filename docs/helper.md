@@ -2600,7 +2600,9 @@ Terminal says which: "Infinitary signed this user out of the Claude login it mad
 A removal that leaves it to the run says "Infinitary signs this user out of the Claude login it made the next time it runs as this user.", and so does `status` while it waits.
 A home brings a computer's unmerged work home before it removes one in reach, so nothing is left to lose; one removed while out of reach could not, so a working copy that still holds edits or commits that never merged stays, with its clone, and Terminal says where: "Unmerged work it could not bring home stays here, in …".
 Otherwise it says "Infinitary removed what it set up here, with its sign-ins."
-An existing working-copy folder whose history cannot be read stays with its clone, even when Infinitary cannot tell whether it holds unmerged work.
+A task's working copy whose history cannot be read stays with its clone,
+even when Infinitary cannot tell whether it holds unmerged work;
+a folder that is not the task's stays by its own rule (`docs/helper/what-a-removal-leaves.md`).
 A working-copies folder that cannot be listed stays whole, with every clone, and the rest is removed all the same.
 Status, keep, bundle and retire refuse unreadable existing work rather than answer that it is absent or empty.
 Removal reports the unreadable folders separately: Terminal says why each stays, and `remove --from-home` includes an optional `unreadable` list alongside `kept` in its outcome.

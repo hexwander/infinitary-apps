@@ -1124,7 +1124,15 @@ There a failed save and a copy in use are told: any other removal that fails is 
 
 A person can move or remove a task's copy and put a folder of their own at its path, so the path alone never says whose a folder is.
 Every cleanup asks one rule, `folderAtCopy` (`src/core/workspace/ownCopy.ts`), before it saves from, moves or deletes the folder at a task's place:
-a close, a discard, a purge, the start's retries, the removal after a move between computers, the start's pass over folders no record explains, and a joined computer's keep, retire and discard.
+a close,
+a discard,
+a purge,
+the start's retries,
+the removal after a move between computers,
+the start's pass over folders no record explains,
+a joined computer's keep,
+retire and discard,
+and the removal of that computer.
 
 - **The mark.**
   Each copy is marked as its task's when it is made or taken back (`markCopy`): a private ref, `refs/worktree/infinitary/copy-of/<task>`, in the copy's own git data.
@@ -1135,6 +1143,7 @@ a close, a discard, a purge, the start's retries, the removal after a move betwe
 - **A copy with neither mark nor note** was made before copies had them.
   A copy that a computer's own service handed over has a mark and no note.
   It is the task's while it has the task's own branch checked out in the task's repository; on any other branch, or detached, it is left.
+  Only a joined computer's own removal also takes it then, while the task is recorded as open there (`docs/helper/what-a-removal-leaves.md`).
   In the place of either copy, a person's worktree on the task's own branch still counts as the task's.
 - **A folder that is not the task's** stays exactly as it was.
   The task closes as with its copy missing: what its branch holds is saved, and the branch goes unless a working copy still has it checked out, as one the person moved does.

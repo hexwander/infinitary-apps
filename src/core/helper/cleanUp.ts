@@ -46,14 +46,15 @@ import { WorkingCopies } from "./workingCopies";
  * was out of reach could not: a working copy that still holds edits or
  * commits that never merged stays, with the clone it belongs to, and the
  * answer names where. So does one whose history cannot be read, and the
- * whole working-copies folder when it cannot be listed.
+ * whole working-copies folder when it cannot be listed. A task's commits
+ * that never merged keep their clone with no copy of the task's there too.
  *
  * The folder of working copies and the folder of tasks are looked through
  * entry by entry, since a person can keep something of their own in either.
  * What Firstmate cannot tell it made stays, unless it is a folder with no
  * files in it, and the answer names it (`left`). It does not hold back the
- * end of the removal, but the clones stay while a folder left there is a
- * worktree of one.
+ * end of the removal, but the clones stay, and are named (`needed`), while a
+ * folder left there is a worktree of one.
  *
  * Nothing it cannot delete stops the rest: each piece goes on its own, and a
  * folder a build left read-only is made writable to its owner first. What
@@ -158,16 +159,18 @@ export type CleanUpOptions = {
 };
 
 /**
- * What a removal left: `kept` the working copies kept for their unmerged work
- * or unreadable history, `unreadable` the latter, and `unremoved` what it
- * meant to remove and could not yet, which its next try removes. `left` is
- * what it cannot tell it made, which no try removes. `claude`
+ * What a removal left: `kept` the working copies and clones kept for their
+ * unmerged work or unreadable history, `unreadable` the latter, and
+ * `unremoved` what it meant to remove and could not yet, which its next try
+ * removes. `left` is what it cannot tell it made, which no try removes, and
+ * `needed` the clones' folders that stay for a worktree among it. `claude`
  * is what became of the Claude logins Firstmate made here, `later` when the
  * work's run signs them out.
  */
 export type CleanUpResult = {
   kept: string[];
   left?: string[];
+  needed?: string[];
   unreadable?: string[];
   unremoved?: string[];
   claude?: MachineLoginOutcome | "later";
@@ -205,10 +208,12 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
   const beside: string[] = [];
   let clonesNeeded = false;
   let inCopies: Dirent[] = [];
+  let unlisted = false;
   try {
     inCopies = await entriesOf(copies.worktreesDir);
   } catch {
     // Nobody can tell what any copy in it holds: the folder stays whole, with every clone.
+    unlisted = true;
     kept.push(copies.worktreesDir);
     unreadable.push(copies.worktreesDir);
   }
@@ -230,6 +235,17 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
     else left.push(path);
   }
   for (const path of left) clonesNeeded ||= await copies.needsClones(path);
+  // A task whose folder is gone, or another's, can still have commits in a clone.
+  if (!unlisted) {
+    try {
+      const work = await copies.repositoriesWithWork(new Set(kept.map((p) => basename(p))), begun);
+      kept.push(...work.held, ...work.unread);
+      unreadable.push(...work.unread);
+    } catch {
+      kept.push(join(dataDir, "repos"));
+      unreadable.push(join(dataDir, "repos"));
+    }
+  }
   // Before its account's folder goes with the rest.
   const claude = await claudeLogin(dataDir, options.signOutClaude);
   const environments = join(dataDir, ENVIRONMENTS_DIR);
@@ -260,10 +276,12 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
     else left.push(path);
   }
   await removeEmptied(tasksDir, remove);
-  // The note stays beside a copy kept and a folder left: the next removal tells by it whose each is.
+  // The note stays for a copy kept and a folder left, and each note while nobody can list them:
+  // the next removal tells by it whose each is.
   const notes = join(dataDir, COPY_NOTES_DIR);
   const keptNotes = new Set([...kept, ...left].map((path) => copyNoteName(basename(path))));
-  for (const name of namesIn(notes)) if (!keptNotes.has(name)) await remove(join(notes, name));
+  for (const name of unlisted ? [] : namesIn(notes))
+    if (!keptNotes.has(name)) await remove(join(notes, name));
   await removeEmptied(notes, remove);
   // The route, the logs and Electron's files are Firstmate's too. A failure
   // to take one joins the unfinished list, so the next run tries again. The
@@ -324,6 +342,9 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
   const result = {
     kept,
     ...(left.length > 0 ? { left } : {}),
+    ...(clonesNeeded
+      ? { needed: CLONES.map((folder) => join(dataDir, folder)).filter((dir) => existsSync(dir)) }
+      : {}),
     ...(unreadable.length > 0 ? { unreadable } : {}),
     ...(unremoved.length > 0 ? { unremoved } : {}),
     ...(claude.outcome ? { claude: claude.outcome } : {}),

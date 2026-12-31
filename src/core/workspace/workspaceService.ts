@@ -1178,6 +1178,23 @@ export class WorkspaceService {
   }
 
   /**
+   * The commits of a task that never merged, by `taskWorkStatus`'s rule, of
+   * one whose folder is not there to read. Throws when they cannot be
+   * counted, where `taskWorkStatus` without `strict` answers none.
+   */
+  async unlandedWithNoFolder(
+    repoDir: string,
+    taskId: string,
+    work: { branch: string; tips: string[] },
+  ): Promise<number> {
+    const mainLine = await trackedIntegrationRefs(
+      { taskId, repoDir, branch: work.branch, cwd: "" },
+      this.options.workingBranch?.(repoDir, taskId || undefined),
+    );
+    return countCommits(repoDir, work.tips, ["HEAD", ...mainLine]);
+  }
+
+  /**
    * A closed task's worktree ALWAYS goes (captain, 2026-09-22: "when a task
    * closes, its worktree gets cleaned up period. no exceptions"). Whatever
    * it holds that never landed - uncommitted edits, tracked and untracked

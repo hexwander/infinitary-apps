@@ -15,7 +15,9 @@ import { dirname, join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { service } from "../../../tests/helpers/workspaceServices";
+import { JoinedHome } from "../devices/joinedHome";
 import { git } from "../workspace/git";
+import { makeTaskClone, syncTaskClone } from "../workspace/taskClone";
 import { copyMarkFor } from "../workspace/workspaceRefs";
 import { cleanUp } from "./cleanUp";
 import { PlacedTasks } from "./placedTasks";
@@ -302,16 +304,94 @@ describe("a computer's removal, over every folder among its working copies", () 
 
     // The second removal has no task's record to ask any more.
     for (const time of ["first", "second"]) {
-      const { kept, left } = await cleanUp({ dataDir, background: null });
+      const { kept, left, needed } = await cleanUp({ dataDir, background: null });
       for (const [what, dir, follows] of put)
         if (follows === "goes") expect(existsSync(dir), `${time}: ${what}`).toBe(false);
         else expect(contents(dir), `${time}: ${what}`).toEqual(before.get(dir));
       expect(left?.toSorted(), time).toEqual(staying.toSorted());
       expect(kept, time).toEqual(busy ? [busy] : []);
+      expect(needed, time).toEqual([join(dataDir, "repos")]);
     }
     // A worktree left there still reads, so its clone stayed with it.
     for (const [what, dir] of put)
       if (what.startsWith("a person's worktree"))
         expect(await git(dir, ["status", "--porcelain"]), what).toBe("");
+  });
+});
+
+/** What can stand at the place of a task's copy that is there no more, and whether it needs the app's clone. */
+const PLACES: Record<string, (dir: string, clone: string, origin: string) => unknown> = {
+  "no folder": () => {},
+  "an empty folder": (dir) => mkdirSync(dir),
+  "a person's notes": (dir) => write(join(dir, "plan.txt"), "typed by hand\n"),
+  "a person's clone": (dir, _clone, origin) =>
+    git(dirname(origin), ["clone", "--quiet", origin, dir]),
+  "a person's worktree of the app's clone": async (dir, clone) => {
+    await git(clone, ["worktree", "prune"]);
+    await git(clone, ["worktree", "add", "--quiet", "--detach", dir, "main"]);
+  },
+  "the task's files, their .git gone": (dir) => write(join(dir, "README.md"), "# website\n"),
+};
+
+/** Where a task's commit that never merged is, once its copy is gone. */
+const WORK = ["none", "on its branch", "brought home from its own clone, off its branch"] as const;
+
+describe("a computer's removal, over a task's commits with no copy of the task's there", () => {
+  // The review of the change that began to leave a person's folder: their clone went from under it.
+  it("keeps the clone that holds commits that never merged, and no other", async () => {
+    const root = scratchDir("infinitary-foreign-commits-");
+    const origin = join(root, "origin.git");
+    const seed = join(root, "seed");
+    const me = ["-c", "user.name=Pat", "-c", "user.email=pat@example.test"];
+    await git(root, ["init", "--quiet", "--initial-branch=main", seed]);
+    await git(seed, [...me, "commit", "--quiet", "--allow-empty", "-m", "chore: start"]);
+    await git(root, ["clone", "--quiet", "--bare", seed, origin]);
+    let checked = 0;
+    for (const [place, put] of Object.entries(PLACES))
+      for (const work of WORK) {
+        const said = `${place}, commits: ${work}`;
+        const dataDir = join(root, `work-${checked}`);
+        mkdirSync(dataDir);
+        const copies = new WorkingCopies(dataDir, { pool: false });
+        const { dir } = await copies.prepare("a1b2c3d4", { origin });
+        const clone = join(dataDir, "repos", readdirSync(join(dataDir, "repos"))[0] ?? "");
+        if (work === WORK[2]) {
+          const branch = await git(dir, ["branch", "--show-current"]);
+          rmSync(dir, { recursive: true });
+          await makeTaskClone({ cwd: dir, taskId: "a1b2c3d4", repoDir: clone, branch });
+          await git(dir, ["switch", "--quiet", "--detach"]);
+        }
+        if (work !== "none")
+          await git(dir, [...me, "commit", "--quiet", "--allow-empty", "-m", "feat: only here"]);
+        const commit = await git(dir, ["rev-parse", "HEAD"]);
+        await syncTaskClone(dir);
+        rmSync(dir, { recursive: true });
+        await put(dir, clone, origin);
+        for (const time of ["first", "second"]) {
+          const { kept } = await cleanUp({ dataDir, background: null });
+          expect(kept, `${time}: ${said}`).toEqual(work === "none" ? [] : [clone]);
+        }
+        if (work !== "none")
+          expect(await git(clone, ["log", "-1", "--format=%s", commit]), said).toBe(
+            "feat: only here",
+          );
+        else expect(existsSync(clone), said).toBe(place.includes("worktree"));
+        checked += 1;
+      }
+    // Six places, each with no commits, some on the branch, and some off it.
+    expect(checked).toBe(18);
+  });
+
+  it("keeps a clone whose history it cannot read, but not one an earlier removal began to delete", async () => {
+    for (const begun of [false, true]) {
+      const dataDir = scratchDir("infinitary-foreign-unread-");
+      const clone = join(dataDir, "repos", "website");
+      write(join(clone, "objects", "pack", "work.pack"), "PACK\n");
+      if (begun) new JoinedHome(dataDir, () => {}).setUnfinished([join(dataDir, "repos")]);
+      expect(await cleanUp({ dataDir, background: null })).toEqual(
+        begun ? { kept: [] } : { kept: [clone], unreadable: [clone] },
+      );
+      expect(existsSync(clone)).toBe(!begun);
+    }
   });
 });

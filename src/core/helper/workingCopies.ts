@@ -29,6 +29,7 @@ import { z } from "zod";
 import { SaidError } from "../../shared/i18n/saidError";
 import { checkKeptFile, refuseUnkeptWork } from "../computers/copies";
 import { runtimeRefusal } from "../environments/runtimeFacts";
+import { holdsNoFiles } from "../files/holdsNoFiles";
 import { writePiece } from "../files/pieces";
 import { FolderHoldsMount, mountRefusal } from "../folderMounts";
 import type { GitEndpoint } from "../forge/gitEndpoint/gitEndpoint";
@@ -69,7 +70,12 @@ import {
 } from "../workspace/ownCopy";
 import { sameProject } from "../workspace/repoFolders";
 import type { ApprovedVersion } from "../workspace/stackedBase";
-import { branchOfTask, defaultTaskBranch, taskBranches } from "../workspace/taskBranches";
+import {
+  branchOfTask,
+  defaultTaskBranch,
+  taskBranches,
+  taskWorkIn,
+} from "../workspace/taskBranches";
 import {
   bindCloneRemote,
   bringTaskBranch,
@@ -94,6 +100,9 @@ import {
 } from "../workspace/workspaceService";
 import { pathExists, repositoryOf, worktreeAdmin } from "../workspace/worktreeLink";
 import { ProjectAccounts } from "./projectAccounts";
+
+/** A clone still being made; it takes its own name only once whole. */
+const CLONING_PREFIX = ".cloning-";
 
 /** A clone's folder name here, by the origin it was cloned from. */
 function cloneKey(origin: string): string {
@@ -890,7 +899,7 @@ export class WorkingCopies {
       return { dir, cloned: false };
     }
     await mkdir(this.reposDir, { recursive: true, mode: 0o700 });
-    const making = join(this.reposDir, `.cloning-${randomUUID().slice(0, 8)}`);
+    const making = join(this.reposDir, `${CLONING_PREFIX}${randomUUID().slice(0, 8)}`);
     try {
       const cloned = await cloneProject(origin, making, {
         bare: true,
@@ -1021,10 +1030,9 @@ export class WorkingCopies {
   }
 
   /**
-   * `status` of the folder read as the task's copy, for the removal of this
-   * computer (`cleanUp`), which keeps what this refuses: a folder with no
-   * history, or any other in the place of a task's own clone. A person's
-   * worktree in the place of an ordinary working copy is read as the copy.
+   * `status` of the folder read as the task's copy, whoever's it is: a
+   * caller first asks whose (`leftAt`), as the removal of this computer does
+   * (`cleanUp`), or answers for what this refuses, as `status` does.
    */
   async copyStatus(
     task: string,
@@ -1588,6 +1596,37 @@ export class WorkingCopies {
       if (at && holds(at, repository)) return true;
     }
     return false;
+  }
+
+  /**
+   * The repositories here with commits of a task that never merged: on its
+   * branch, or brought home off it from its own clone. Whatever stands at the
+   * task's place, this computer's removal (`cleanUp`) keeps these; those in
+   * `unread` too, as nobody can tell what they hold. `keptTasks` have their
+   * copy kept already, and `begun` is what an earlier removal was deleting.
+   */
+  async repositoriesWithWork(
+    keptTasks: ReadonlySet<string>,
+    begun: ReadonlySet<string>,
+  ): Promise<{ held: string[]; unread: string[] }> {
+    const held: string[] = [];
+    const unread: string[] = [];
+    for (const repoDir of this.repoDirs()) {
+      // A clone cut short held no task's work yet.
+      if (basename(repoDir).startsWith(CLONING_PREFIX) || holdsNoFiles(repoDir)) continue;
+      if (begun.has(repoDir) || begun.has(dirname(repoDir))) continue;
+      try {
+        for (const [taskId, work] of await taskWorkIn(repoDir)) {
+          if (keptTasks.has(taskId)) continue;
+          if ((await this.workspace.unlandedWithNoFolder(repoDir, taskId, work)) === 0) continue;
+          held.push(repoDir);
+          break;
+        }
+      } catch {
+        unread.push(repoDir);
+      }
+    }
+    return { held, unread };
   }
 
   /** Every repository a task branch here can be in: each clone, and the home's seeded workspace. */

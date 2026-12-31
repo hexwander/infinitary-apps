@@ -360,6 +360,7 @@ async function findWithLink(
             triesAgain: false,
             claude: cleaned.claude,
             left: cleaned.left,
+            needed: cleaned.needed,
           })
         : []),
     ]);
@@ -471,6 +472,7 @@ async function leaveFor(
               triesAgain: false,
               claude: cleaned.claude,
               left: cleaned.left,
+              needed: cleaned.needed,
             })
           : []),
       ]);

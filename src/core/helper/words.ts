@@ -368,7 +368,7 @@ export const helperWords = {
    * it could not remove yet, which it tries again unless a join that clears
    * the note follows (`triesAgain: false`); with `claude`, what became of
    * this user's Claude login; and what stays because Firstmate cannot tell
-   * that it made it (`left`).
+   * that it made it (`left`), with the clones that needs (`needed`).
    */
   cleanedUp: (
     kept: readonly string[],
@@ -378,6 +378,7 @@ export const helperWords = {
       triesAgain?: boolean | undefined;
       claude?: MachineLoginOutcome | "later" | undefined;
       left?: readonly string[] | undefined;
+      needed?: readonly string[] | undefined;
     } = {},
   ) => [
     ...(unremoved.length === 0
@@ -397,6 +398,9 @@ export const helperWords = {
     ),
     ...(options.left?.length
       ? [m.devicesTerminalLeftInPlace({ places: options.left.join(", ") })]
+      : []),
+    ...(options.needed?.length
+      ? [m.devicesTerminalLeftNeeded({ places: options.needed.join(", ") })]
       : []),
   ],
 

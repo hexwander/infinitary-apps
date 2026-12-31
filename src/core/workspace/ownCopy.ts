@@ -83,8 +83,9 @@ export async function markCheckout(cwd: string, taskId: string): Promise<void> {
  * folder. A copy is the task's by its mark; `HANDOVER_REF` marks one the pool
  * was still handing over when a start was cut short. With no mark there, or
  * none git can read, the app's note of the copy decides. With no note either,
- * the copy was made before copies had them, and is the task's only on the
- * task's own branch in its own repository. A folder with no `.git` is no
+ * the copy was made before copies had them, and is the task's only in the
+ * task's own repository, on the task's own branch or while its task is
+ * recorded as open there (`recorded`). A folder with no `.git` is no
  * copy, unless a disk mounted on the copy hides it, which refuses. A task
  * that works in its project's folder has no copy to tell apart, so that
  * folder is its own.

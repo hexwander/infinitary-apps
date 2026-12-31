@@ -323,6 +323,23 @@ describe("removing what Firstmate set up on a computer that runs work", () => {
     expect(existsSync(service?.file ?? "")).toBe(false);
   });
 
+  // docs/saved-data/own-copy-note.md: a removal keeps the note of each copy it keeps.
+  it("keeps the notes of the copies in an area it cannot list", async () => {
+    const at = await computer();
+    const { dir } = await at.copies.prepare("t-protect", { origin: await project() });
+    const note = join(at.dataDir, "copy-notes", "t-protect.json");
+    const noted = readFileSync(note, "utf8");
+    chmodSync(at.copies.worktreesDir, 0o000);
+    readOnly.push(at.copies.worktreesDir);
+    expect(await cleanUp({ dataDir: at.dataDir, background: at.background })).toEqual({
+      kept: [at.copies.worktreesDir],
+      unreadable: [at.copies.worktreesDir],
+    });
+    chmodSync(at.copies.worktreesDir, 0o755);
+    expect(existsSync(dir)).toBe(true);
+    expect(readFileSync(note, "utf8")).toBe(noted);
+  });
+
   it("removes a clean working copy holding a folder a build left read-only", async () => {
     const origin = await project();
     const at = await computer();

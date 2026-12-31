@@ -19,6 +19,7 @@ import { JoinedHome } from "../devices/joinedHome";
 import { createLocalYes } from "../policy/localYes";
 import { LocalYesDoorServer } from "../policy/localYesDoor";
 import * as policyRuntime from "../policy/managedPolicy";
+import { git } from "../workspace/git";
 import {
   type BackgroundContext,
   launchctlAt,
@@ -661,6 +662,12 @@ describe("the work mode started by its home over Remote Login", () => {
     const notes = join(at.dataDir, "worktrees", "my.notes");
     mkdirSync(notes, { recursive: true });
     writeFileSync(join(notes, "plan.txt"), "typed by hand\n");
+    const clone = join(at.dataDir, "repos", "website");
+    await git(at.dataDir, ["init", "--quiet", clone]);
+    const me = ["-c", "user.name=Pat", "-c", "user.email=pat@example.test"];
+    await git(clone, [...me, "commit", "--quiet", "--allow-empty", "-m", "chore: start"]);
+    const theirs = join(at.dataDir, "worktrees", "my.worktree");
+    await git(clone, ["worktree", "add", "--quiet", "--detach", theirs]);
     const outcome = await removeFromHome({
       dataDir: at.dataDir,
       background: at.background,
