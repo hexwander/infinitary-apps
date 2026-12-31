@@ -334,6 +334,7 @@ export function CardStack({
             {(count > 1 || undoes) && (
               // Undo, the count and the arrows share one cell, those not in use
               // hidden, so the switch and the badge stay put as the view changes.
+              // Undo names the choice and is wider: it moves both outward while it stands.
               <div style={{ display: "grid", justifyItems: "center", alignItems: "center" }}>
                 {undoes && <span style={{ gridArea: "1 / 1", display: "flex" }}>{undo}</span>}
                 <span

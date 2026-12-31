@@ -8,7 +8,7 @@ const RING = 16;
 const RADIUS = 6;
 const ROUND = 2 * Math.PI * RADIUS;
 
-/** A long choice ends in an ellipsis here, so the pill never reaches the New badge or the view switch's room. */
+/** A long choice ends in an ellipsis here, px: the wider the pill, the further it moves the view switch and the New badge beside it. */
 const PILL_MAX = 320;
 
 export type UndoPillProps = {

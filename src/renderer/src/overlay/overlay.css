@@ -86,6 +86,12 @@ html[data-card-overlay] [data-card-pager-lane] > div {
   background: var(--bg-1);
   box-shadow: var(--shadow-2);
 }
+/* Undo brings its own ground and hairline, so the pager's would be a second
+   outline around it. */
+html[data-card-overlay] [data-card-pager-lane] > div:has([data-card-undo]) {
+  border-color: transparent;
+  background: transparent;
+}
 html[data-card-overlay] [data-card-pager-lane] [data-unread-dot] {
   /* biome-ignore lint/complexity/noImportantStyles: the dot's ring is inline (CardStack), drawn in the window's ground */
   box-shadow: 0 0 0 2px var(--bg-1) !important;
