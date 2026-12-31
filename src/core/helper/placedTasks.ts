@@ -344,7 +344,7 @@ export class PlacedTasks {
     return (folderEntries(this.tasksDir) ?? [])
       .filter((entry) => entry.isDirectory() && placedTaskIdSchema.safeParse(entry.name).success)
       .map((entry) => entry.name)
-      .filter((task) => isTaskFolder(join(this.tasksDir, task)))
+      .filter((task) => this.has(task))
       .sort();
   }
 
@@ -355,12 +355,14 @@ export class PlacedTasks {
 
   /** Whether the task's own folder is here; a person's folder under its name is not. */
   has(task: string): boolean {
-    return isTaskFolder(this.folders(task).root);
+    const { root } = this.folders(task);
+    // Until its first save is on disk, nothing in the folder may tell it is this run's.
+    return isTaskFolder(root) || (this.unsaved.has(task) && folderEntries(root) !== null);
   }
 
   private foreign(task: string): boolean {
     const { root } = this.folders(task);
-    return existsSync(root) && !isTaskFolder(root);
+    return existsSync(root) && !this.has(task);
   }
 
   /**
@@ -524,8 +526,9 @@ export class PlacedTasks {
    * now, as `SessionHost`'s, is saved so.
    */
   saveState(task: string, state: PlacedTaskState): void {
-    this.unsaved.set(task, state);
+    // Refuses a person's folder, before the save makes the folder count as this run's (`has`).
     const file = this.outboxFile(task);
+    this.unsaved.set(task, state);
     this.outboxes.state(file, join(dirname(file), "state.json"), stateText(task, state));
     this.know(task, state);
   }

@@ -9,6 +9,7 @@ What tells a folder as the app's, the first that applies:
   `state.json`, or `state.json.next` from a save a quit cut, in the shape every build has written.
   The state names its task, so a copy a person made of the folder under another name is not a task's.
   A state from an older build names none and counts.
+- **A save this run has under way**, before its state is on disk (`PlacedTasks.has`).
 - **The marker of its temporary folder**, under either of its names, in a folder made for a task that never opened.
 - **The folders made with it**: `sessions/`, `card-bodies/` and `source-cards/` together, as after a power loss emptied its state.
 - **An order or an event** kept before the first state.
