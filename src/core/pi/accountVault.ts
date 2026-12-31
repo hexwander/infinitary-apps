@@ -26,11 +26,10 @@ import type { CustomFileConnection, CustomHomeDefinition } from "@shared/customA
 import type { ReasoningCapabilities } from "@shared/modelSlots";
 import type { BackendId } from "@shared/providers";
 import {
+  askedEnterpriseHost,
   BEDROCK_PROVIDER_ID,
   backendForProvider,
   CLAUDE_PROVIDER_ID,
-  CODE_STEP_WORDS,
-  githubEnterpriseHost,
   isComingSoonProvider,
   isOfferedProvider,
   isProviderOff,
@@ -333,12 +332,7 @@ export class AccountVault {
     if (!isOfferedProvider(providerId)) {
       throw new Error("This provider is not available to connect.");
     }
-    const enterpriseHost =
-      options.enterpriseHost === undefined
-        ? undefined
-        : githubEnterpriseHost(options.enterpriseHost);
-    if (options.enterpriseHost !== undefined && !enterpriseHost)
-      throw new Error(CODE_STEP_WORDS.badEnterprise);
+    const enterpriseHost = askedEnterpriseHost(options.enterpriseHost);
     this.machineLogins.refuseSecond(providerId, this.list(providerId).length);
     // Set before any await, so a second click cannot start another login
     // while this one still holds the client. The button's own busy flag
