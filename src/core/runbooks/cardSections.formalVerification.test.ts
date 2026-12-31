@@ -585,9 +585,12 @@ Ran the meter's unit tests three times\\.`);
       return [counts[0], counts.at(-1)];
     };
     const list = (field: string) => taken((count) => ({ [field]: Array(count).fill("x") }));
-    expect(stated(/bound \(at most (\d+) characters\)/)).toEqual([
-      taken((count) => ({ bound: "x".repeat(count) }))[1],
-    ]);
+    const [bound] = stated(/bounded or spec with bound \(at most (\d+) characters\)/);
+    for (const method of ["bounded", "spec"])
+      expect(
+        taken((count) => ({ method, bound: "x".repeat(count) })),
+        method,
+      ).toEqual([1, bound]);
     expect(stated(/; breaks, [^;]*, (\d+) to (\d+);/)).toEqual(list("breaks"));
     expect(stated(/; unknown, (\d+) to (\d+) lines/)).toEqual(list("unknown"));
     expect(stated(/conditions \((\d+) to (\d+)\)/)).toEqual(list("conditions"));
