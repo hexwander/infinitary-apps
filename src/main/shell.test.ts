@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { userInfo } from "node:os";
 import { join } from "node:path";
@@ -422,6 +422,85 @@ describe("the app as a view of another Mac", () => {
     expect(
       existsSync(join(userData, "moved-away", "took-over-1", "crewmates", "t1", "stops.json")),
     ).toBe(false);
+  });
+
+  // INF-24173, from outside issue 2774: the old computer's record "is closed before it is set
+  // aside, the step is tried again, and the person is told if it still fails".
+  describe("a moved first mate's record that will not go aside", () => {
+    /** A computer whose first mate moves away as it starts, over a record this test holds in place. */
+    async function movesAway(more: Parameters<typeof shell>[2] = {}) {
+      const pro = await otherMac();
+      const grant = await claimLink(await pro.link(), { kind: "view", name: "MacBook Air" });
+      const userData = scratchDir("infinitary-shell-home-");
+      const db = join(userData, "firstmate.db");
+      writeFileSync(db, "the record");
+      const stops = `${JSON.stringify({ next: 2, stops: [{ id: "s1", label: "the dev server", command: "kill 4242", at: 1 }] })}\n`;
+      mkdirSync(join(userData, "crewmates", "t1"), { recursive: true });
+      writeFileSync(join(userData, "crewmates", "t1", "stops.json"), stops);
+      const dataDir = join(userData, "work");
+      // A file where the set-aside puts its folder: no system makes a folder there.
+      const block = join(userData, "moved-away");
+      writeFileSync(block, "in the way");
+      const work = { dataDir, background: async () => "none" as const };
+      const joinedDir = join(userData, "joined");
+      const options = { dataDir: userData, recordTries: { everyMs: 5, limitMs: 20 }, ...more };
+      const air = shell(joinedDir, work, options);
+      (air.own.core.paths as { userData?: string }).userData = userData;
+      air.startCore.mockImplementation((async (hooks?: {
+        onHomeMoved?: (handOver: HomeHandOver | null) => void;
+      }) => {
+        hooks?.onHomeMoved?.({ move: "moved-1", grant, homeNumber: 2, name: "Mac Studio" });
+        return air.own.core;
+      }) as unknown as () => Promise<typeof air.own.core>);
+      const letGo = () => rmSync(block);
+      return { air, db, stops, dataDir, joinedDir, work, options, letGo, userData };
+    }
+
+    it("closes the record before each try, once the first mate stopped, and goes on when a try works", async () => {
+      const at = await movesAway({ recordTries: { everyMs: 5, limitMs: 60_000 } });
+      at.air.own.closeRecord.mockImplementation(() => {
+        expect(at.air.own.dispose).toHaveBeenCalledTimes(1);
+        if (at.air.own.closeRecord.mock.calls.length === 3) at.letGo();
+      });
+      await at.air.shell.start();
+      await at.air.until(() => at.air.relaunch.mock.calls.length === 1);
+      expect(at.air.own.closeRecord).toHaveBeenCalledTimes(3);
+      expect(existsSync(at.db)).toBe(false);
+      expect(readFileSync(join(at.userData, "moved-away", "moved-1", "firstmate.db"), "utf8")).toBe(
+        "the record",
+      );
+    });
+
+    it("still follows the new home and keeps the task's stops, then says what is held until Try again works", async () => {
+      const at = await movesAway();
+      await at.air.shell.start();
+      await at.air.until(() => at.air.relaunch.mock.calls.length === 1);
+      expect(readFileSync(at.db, "utf8")).toBe("the record");
+      expect(at.air.joined.homeNumber()).toBe(2);
+      expect(readFileSync(join(at.dataDir, "tasks", "t1", "stops.json"), "utf8")).toBe(at.stops);
+
+      const window = shell(at.joinedDir, at.work, at.options);
+      await window.shell.start();
+      await window.until(() => window.view().recordLeft !== undefined);
+      expect(window.view().recordLeft?.path.startsWith(at.userData)).toBe(true);
+      expect(window.startCore).not.toHaveBeenCalled();
+      await window.shell.setRecordAside();
+      expect(window.view().recordLeft).toBeDefined();
+
+      at.letGo();
+      await window.shell.setRecordAside();
+      expect(window.view().recordLeft).toBeUndefined();
+      expect(window.pushes.at(-1)).toMatchObject({ channel: "inf:devices:this-mac" });
+      expect(existsSync(at.db)).toBe(false);
+    });
+
+    it("ends a run with no window naming what is held", async () => {
+      const endRun = vi.fn();
+      const at = await movesAway({ headless: true, endRun });
+      await at.air.shell.start();
+      await at.air.until(() => endRun.mock.calls.length === 1);
+      expect(endRun).toHaveBeenCalledWith("moved", expect.stringContaining(at.userData));
+    });
   });
 
   it("refuses a change at once while the other Mac is out of reach, and says as of when", async () => {

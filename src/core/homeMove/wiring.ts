@@ -41,6 +41,7 @@ import type { HostCapabilities } from "../host";
 import { hostEnv } from "../hostEnv";
 import { forgeHostIntegrationIds } from "../integrations/providers/forgeHosts";
 import { type McpRuns, parseRuns } from "../integrations/providers/mcp/runs";
+import { waitsToHear } from "../placed/moveReasons";
 import { hostPlatform } from "../platform";
 import { MOVE_FROM_A_VIEW } from "../secrets/fromAWindow";
 import { sealedFor } from "../standby/sealedSecrets";
@@ -300,6 +301,7 @@ export function outgoingHomeMove(
           ? {
               to: move.to,
               ...(move.problem ? { problem: `${handle} cannot move: ${move.problem}` } : {}),
+              ...(waitsToHear(move.problemSaid) ? { unanswered: true as const } : {}),
             }
           : undefined;
         signal?.throwIfAborted();

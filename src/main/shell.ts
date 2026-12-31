@@ -37,6 +37,7 @@ import type { PictureSource } from "./frames/frameProtocol";
 import { InstalledKeymap, type SizeCommandHandlers } from "./keyboard";
 import { OwnLookOver } from "./ownLookOver";
 import { PresenceWatch } from "./presenceWatch";
+import { RecordLeft } from "./recordLeft";
 import type { OwnedRun } from "./runCommand";
 import { closeHome, ShellHome } from "./shellHome";
 import { runsWorkHere, ShellJoins } from "./shellJoin";
@@ -139,6 +140,8 @@ export class Shell {
   private readonly joins: ShellJoins;
   /** This computer's own first mate's start, stop and move. */
   private readonly home: ShellHome;
+  /** What a first mate that moved off this computer left in place. */
+  private readonly recordLeft: RecordLeft;
 
   constructor(private readonly options: ShellOptions) {
     this.tailscale = new ShellTailscale(() => this.mode, options);
@@ -172,6 +175,11 @@ export class Shell {
       showsAnother: () => this.showsAnother(),
       switchToView: (owned) => this.switchToView(owned),
       showNow: (id) => this.showNow(id),
+    });
+    this.recordLeft = new RecordLeft({
+      dataDir: options.dataDir,
+      workDir: options.work?.dataDir,
+      changed: () => options.broadcast("inf:devices:this-mac", this.thisMac()),
     });
     this.home = new ShellHome(options, {
       get mode() {
@@ -379,7 +387,11 @@ export class Shell {
 
   thisMac(): ThisMac {
     const shown = this.shownView();
-    if (shown) return this.keptMac(shown.id, shown.view.thisMac());
+    if (shown) {
+      const mac = this.keptMac(shown.id, shown.view.thisMac());
+      const held = this.recordLeft.held();
+      return held && mac.role === "view" ? { ...mac, recordLeft: { path: held } } : mac;
+    }
     const beside = this.mode?.kind === "beside";
     const command = this.mode?.kind === "beside" ? this.mode.beside.notice() : null;
     const workFor = this.ownShown() ? this.workGrant.controlSaid() : null;
@@ -971,6 +983,7 @@ export class Shell {
       const here = view.thisMac();
       if (inFront && here.role === "view" && here.workSetup?.state === "blocked")
         void this.checkWork();
+      if (inFront && this.recordLeft.held()) void this.recordLeft.tryAgain();
     }
   }
 
@@ -1304,7 +1317,13 @@ export class Shell {
     };
     // A link kept in the background may have had its home's answer already.
     void this.checkWork();
+    void this.recordLeft.tryAgain();
     this.preferences.use(view.look);
+  }
+
+  /** Try again on the notice of a record a first mate that moved away left here. */
+  setRecordAside(): Promise<void> {
+    return this.recordLeft.tryAgain();
   }
 
   /**

@@ -6,6 +6,8 @@ import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { describe, expect, it, vi } from "vitest";
 import { computerMoveHome, MINI, REAL_GIT_WAIT } from "../../../tests/helpers/computerMoveHome";
 import { fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
+import type { MoveRefusal } from "../placed/automaticPlacement";
+import { platformUnread, waitsToHear } from "../placed/moveReasons";
 import { keptLoadRunOf } from "../tasks/keptLoadRuns";
 import { git } from "../workspace/git";
 import type { LandingCheck } from "../workspace/landingRehearsal";
@@ -133,7 +135,7 @@ describe("a move whose rehearsal refuses at the safe pause (real git)", { timeou
 
     const asked = await h.supervisor.moves.requestComputerMove(h.taskId, MINI, "firstmate");
 
-    expect(asked).toMatchObject({ ok: false });
+    expect(asked).toMatchObject({ ok: false, unanswered: true });
     expect(asked.text).toContain(
       "Kun's Mac mini did not answer whether it can take the task (Kun's Mac mini did not answer within 30 seconds). Ask again once it answers.",
     );
@@ -215,6 +217,45 @@ describe("a move whose rehearsal refuses at the safe pause (real git)", { timeou
     expect(h.opWakes.filter(({ wake }) => wake.facts.kind === "computer-move-unfinished")).toEqual(
       [],
     );
+    await h.supervisor.disposeAll();
+  });
+
+  // INF-24173, from outside issue 2774: "no answer is told as no answer in both passes". What a
+  // computer runs, unread since it did not answer, was told as a refusal and ended the move.
+  it("tells no answer to what that computer runs from a refusal when asked, and waits it out at the pause", async () => {
+    const runsThere: { refusal?: MoveRefusal } = {
+      refusal: platformUnread("Kun's Mac mini", true),
+    };
+    const h = await startedHere({ rehearsal: { current: {} }, runsThere });
+    const ask = () => h.supervisor.moves.requestComputerMove(h.taskId, MINI, "firstmate");
+    expect(await ask()).toMatchObject({ ok: false, unanswered: true });
+    // Read on a version that never answers this: a reason of its own, which asking again would not change.
+    runsThere.refusal = platformUnread("Kun's Mac mini");
+    const refused = await ask();
+    expect(refused.ok).toBe(false);
+    expect(refused).not.toHaveProperty("unanswered");
+
+    runsThere.refusal = undefined;
+    expect((await ask()).ok).toBe(true);
+    runsThere.refusal = platformUnread("Kun's Mac mini", true);
+    h.crewmate.finishPrompt();
+    await vi.waitFor(
+      () =>
+        expect(h.tasks.get(h.taskId)?.shape?.computer_move).toMatchObject({
+          phase: "waiting",
+          problemSaid: { m: "crewmateMoveNoAnswerWaiting" },
+        }),
+      REAL_GIT_WAIT,
+    );
+    expect(waitsToHear(h.tasks.get(h.taskId)?.shape?.computer_move?.problemSaid)).toBe(true);
+    expect(h.moveIn).not.toHaveBeenCalled();
+    expect(h.opWakes.filter(({ wake }) => wake.facts.kind === "computer-move-unfinished")).toEqual(
+      [],
+    );
+
+    runsThere.refusal = undefined;
+    await h.supervisor.moves.runComputerMove(h.taskId);
+    await vi.waitFor(() => expect(h.tasks.get(h.taskId)?.deviceId).toBe(MINI), REAL_GIT_WAIT);
     await h.supervisor.disposeAll();
   });
 

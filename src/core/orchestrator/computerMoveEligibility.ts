@@ -92,6 +92,9 @@ type EligibilityHost = {
 /** `destinationRefusal`'s answer: a move refusal and its rehearsal kind. */
 export type DestinationRefusal = MoveRefusal & { kind: LandingRefusalKind };
 
+/** `landingRefusal`'s answer: `unanswered` when the destination did not answer what it runs. */
+export type ReadRefusal = LandingRefusal & { unanswered?: true };
+
 export class ComputerMoveEligibility {
   constructor(
     private readonly options: CrewSupervisorOptions,
@@ -399,9 +402,9 @@ export class ComputerMoveEligibility {
     from: string,
     away?: { head: string },
     fresh = true,
-  ): Promise<LandingRefusal | undefined> {
+  ): Promise<ReadRefusal | undefined> {
     const known = await this.destinationRefusal(record, to, fresh);
-    if (known) return { kind: known.kind, text: known.text, said: known.said };
+    if (known) return known;
     // Its working copy, branch, account and conversation are here already.
     if (from === CLOUD) return undefined;
     const branch = record.branch || defaultTaskBranch(record.id);
