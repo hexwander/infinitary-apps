@@ -1754,7 +1754,7 @@ Any other read that quotes a card gives its words as they were saved,
 such as the task read's `timeline` field, the words a text search matched and the first mate's digest of its open cards (`openCardDigest`).
 A card saved before the owner existed can still say there that its yes "is kept", so only the reads named above say whether it was given.
 The captain's own card keeps the strip, since it says what their click would do.
-A crewmate that closes its own unanswered consent card wakes the first mate at once (`docs/inbox.md`, "Routine reports ride along").
+A crewmate that closes its own unanswered consent card wakes the first mate as that turn ends, whatever still runs (`docs/report-sort.md`, "A consent card closed unanswered").
 
 ### Who reads a kept yes
 

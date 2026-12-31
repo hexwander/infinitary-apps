@@ -5,7 +5,7 @@
       "kind": "fix",
       "area": "cards",
       "title": "A crewmate no longer reads an unanswered ask as your yes",
-      "body": "A card that asks for your yes used to say the yes was kept before you had clicked, so a crewmate that read its own card back could take it as given. The card now says what your click would allow and that nothing is allowed before it. A crewmate reads whether you said yes, said no, took your yes back or have not answered yet, on cards already waiting too.",
+      "body": "A card that asks for your yes used to say the yes was kept before you had clicked, so a crewmate that read its own card back could take it as given. The card now says what your click would allow and that nothing is allowed before it. A crewmate reads whether you said yes, said no, took your yes back or have not answered yet, on cards already waiting too. If it closes such a card before you answer, your first mate hears of it at once.",
       "picture": {
         "dark": "consent-card-waits-dark.webp",
         "light": "consent-card-waits-light.webp",

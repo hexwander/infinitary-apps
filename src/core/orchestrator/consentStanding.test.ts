@@ -248,6 +248,86 @@ describe("#2906: a crewmate reads where its own consent card stands", () => {
     },
   );
 
+  // The captain, asked whether they hear of it while the work goes on: "Tell the first mate at once,
+  // whatever still runs." A job runs through each of these turns, so a report alone would wake nobody.
+  type Asker = ReturnType<typeof setup> & { crewmate: FakeCrewmate; taskId: string };
+  const says = (h: Asker, words?: string) => endTurn(h.crewmate, h.taskId, words);
+  const TURN_ENDS: Record<string, (h: Asker) => Promise<unknown>> = {
+    "closing words": (h) => says(h, "I closed the card and go on with the phone screens."),
+    "a report that names a check-back": (h) => {
+      h.specs[0]?.onReport?.("I closed the card and go on.", undefined, {
+        checkBack: { minutes: 30, waitingFor: "the phone screens" },
+      });
+      return says(h);
+    },
+    "no report": (h) => says(h),
+    "a report while another question of its own is up": async (h) => {
+      await h.specs[0]?.onCard?.({
+        ...CONSENT,
+        id: "size",
+        title: "Which size?",
+        allows: undefined,
+      });
+      return says(h, "I closed the card and ask about the size.");
+    },
+    "a failure of its provider": (h) => {
+      h.crewmate.emit({ type: "turn_failed", taskId: h.taskId, error: "503 overloaded" });
+      return says(h);
+    },
+    "an interrupt": async (h) => {
+      await h.supervisor.sessions.interruptCrewmate(h.taskId, "interrupt");
+      return says(h);
+    },
+  };
+  async function closesWhileAJobRuns(card: object, end: (h: Asker) => Promise<unknown>) {
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate, { hasRunningJobs: () => true });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Check the tablet screens",
+      intent: intentOf("check the tablet screens"),
+    });
+    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+    await h.specs[0]?.onCard?.({ ...CONSENT, ...card });
+    const shown = h.supervisor.cards.snapshot().find((entry) => entry.taskId === taskId);
+    if (!shown) throw new Error("the card did not go up");
+    await h.specs[0]?.onCloseCard?.({ cardId: shown.id, reason: "The phone checks are enough." });
+    await end({ ...h, crewmate, taskId });
+    await tick();
+    return { cardId: shown.id, naming: h.opWakes.filter(({ line }) => line.includes(shown.id)) };
+  }
+
+  it.each(Object.entries(TURN_ENDS))(
+    "wakes the first mate at once when the turn that closed its open card ends with %s",
+    async (_, end) => {
+      const { cardId, naming } = await closesWhileAJobRuns({}, end);
+      expect(naming).toHaveLength(1);
+      expect(naming[0]?.line).toContain(
+        `It withdrew its own decision ${cardId} "${TITLE}" this turn; the captain chose none of its actions.`,
+      );
+      expect(mayWait(naming[0]?.wake.facts)).toBe(false);
+    },
+  );
+
+  it.each(Object.entries(TURN_ENDS))(
+    "wakes nobody for an ordinary choice closed in a turn that ends with %s",
+    async (_, end) => {
+      const { naming } = await closesWhileAJobRuns({ allows: undefined }, end);
+      expect(naming).toEqual([]);
+    },
+  );
+
+  it("sends no second wake when a relay already named the closed card and the turn then fails", async () => {
+    const { naming } = await closesWhileAJobRuns({}, async (h) => {
+      await h.specs[0]?.onReport?.("I closed the card.", undefined, {
+        needsFirstmate: "start the screen checks elsewhere",
+      });
+      h.crewmate.emit({ type: "turn_failed", taskId: h.taskId, error: "503 overloaded" });
+      await says(h);
+    });
+    expect(naming).toHaveLength(1);
+    expect(naming[0]?.line).toContain("start the screen checks elsewhere");
+  });
+
   it("tells a new conversation that the card still waits", async () => {
     const OPUS = { provider: "anthropic-claude", id: "claude-opus-5" };
     const CODEX = { provider: "openai-codex", id: "gpt-5.6-sol" };
