@@ -2653,7 +2653,11 @@ GitHub links a run only to its open pull requests, so the reading asks for the p
 The kept approval then waits on `queue`, and each later run reads the change's place from the app's own record: in line, in a batch, left out, the only change of a failed batch, or merged.
 The merge card's Batch check state and the check reading say that place in words (`BatchStatus`, `BATCH_STATUS_WORDS`); no status where the project lives carries it.
 The reading carries the place as one more check, named `infinitary/queue` (`BATCH_CHECK`), which the app adds itself and writes nowhere (`ChangeChecks`, `src/core/orchestrator/changeChecks.ts`).
-A merge card shows it apart from the change's own checks (INF-3208): its Checks state counts only the change's own checks, and its Batch check state says the place in one word, linked to the batch's pull request (`batchCheck`, `src/core/orchestrator/settleCardFacts.ts`).
+A merge card shows it apart from the change's own checks (INF-3208):
+its Checks state counts only the change's own checks,
+and its Batch check state says the place in one word,
+linked to the batch's pull request (`batchCheck`,
+`src/core/orchestrator/settleBatchCheck.ts`).
 Every other summary of the reading - the task's row and record, the feed's checks line, the reading the first mate is told and the phone's task facts - counts that check apart while the change waits for its batch: it reads `waiting for its batch` ahead of the change's own counts, never as a check running, its dot is idle once nothing of the change's own still runs, and the checks' time stops at the change's own checks (`checkSnapshotSummary`, `src/shared/checkSnapshot.ts`; `checksSpanOf`, `src/shared/checksSpan.ts`).
 A batch that failed or is held says its own words in the open under the status line.
 A task’s own pushed branch can enter the batch with failed branch checks when the captain chooses **Merge anyway** on its completion card.
@@ -4227,7 +4231,11 @@ The app judges nothing from them and counts nothing: it carries them to the agen
 The crewmate's `batch-sent-back` wake names the reason, every earlier send-back or that this is the first, the failed checks and the checks that never ran, and asks for the checks its project's rules name for a change sent back from its batch, finished at the repaired version before the repair is declared with `conflictRepair` or shown on a new merge card.
 Only a repair whose approval can carry to its version rejoins without a fresh offer (`deliveryWakes.ts`).
 The `batch-held` wake lists each member's earlier send-backs, so the repair's brief carries them.
-The change's merge card says in its Batch check state how many times it was sent back, with each batch, reason and never-run checks in a list under the status line, also on a repaired version that is not in line yet (`BatchCheckFact.sentBack`, `settleCardFacts.ts`).
+The change's merge card says in its Batch check state how many times it was sent back,
+with each batch,
+reason and never-run checks in a list under the status line,
+also on a repaired version that is not in line yet (`BatchCheckFact.sentBack`,
+`settleBatchCheck.ts`).
 
 ### The batch gap
 

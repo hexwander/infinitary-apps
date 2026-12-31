@@ -698,6 +698,8 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/orchestrator/scheduler.ts": 28,
   "src/core/orchestrator/seat.ts": 15,
   "src/core/orchestrator/settleCardFacts.ts": 16,
+  // Split out of settleCardFacts.ts with the words each held.
+  "src/core/orchestrator/settleFollowups.ts": 7,
   "src/core/orchestrator/settleRefusals.ts": 19,
   "src/core/orchestrator/settleService.ts": 53,
   "src/core/orchestrator/settleWords.ts": 19,
