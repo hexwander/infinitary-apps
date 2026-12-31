@@ -303,18 +303,90 @@ const STAGES = 'inf.stage("shown", { style: { title: title.value } });';
 const HIDES =
   'document.querySelector("[name=look]").value = JSON.stringify({ title: title.value });';
 
+/** A preview that shows its setting again, as a version the author reworded draws it. */
+const RESTORES = `<label>Title <input id="title"></label><script>
+  var title = document.getElementById("title");
+  var stage = function () { inf.stage("shown", { title: title.value }, function (held) { title.value = held.title; stage(); }); };
+  title.addEventListener("input", stage);
+  stage();
+</script>`;
+
 test.each([
-  ["stages as they are typed", "input", STAGES],
-  ["puts in a hidden field", "input", HIDES],
-])("a preview's text that it %s is a setting, never words not sent", async (_, event, set) => {
-  await show(previewed(event, set));
-  await enter("#title", "Harbour");
+  ["stages and takes back", RESTORES],
+  ["puts in a hidden field", previewed("input", HIDES)],
+])(
+  "a preview's text that it %s is a setting while the version has it, and kept words once it is gone",
+  async (_, preview) => {
+    await show(preview);
+    await enter("#title", "Harbour");
+    await enter("#title", "Harbour news");
+    await expect
+      .poll(() => draft?.some((a) => a.values.some((value) => value.includes("Harbour news"))))
+      .toBe(true);
+    await show(preview);
+    expect((await seen()).kept).toEqual([]);
+    // The preview went two versions on, with the setting that held the words.
+    await show("<p>Settled.</p>");
+    expect((await seen()).kept).toEqual(["Harbour news"]);
+  },
+);
+
+test("a preview's words changed in a later version are the only ones shown once it is gone", async () => {
+  await show(RESTORES);
   await enter("#title", "Harbour news");
-  await expect
-    .poll(() => draft?.some((a) => a.values.some((value) => value.includes("Harbour news"))))
-    .toBe(true);
-  expect(draft?.filter((a) => a.changed && a.name.startsWith(TYPED_WORDS_ANSWER))).toEqual([]);
-  await show(previewed(event, set));
+  await show(`<p>Reworded.</p><input>${RESTORES}`);
+  expect(await seen()).toEqual({ kept: [], fields: ["", "Harbour news"] });
+  await enter("#title", "Harbour news in June");
+  await show("<p>Settled.</p>");
+  expect((await seen()).kept).toEqual(["Harbour news in June"]);
+  // The preview came back: its own field holds the words, and they are kept again when it goes.
+  draft = [
+    ...(draft ?? []),
+    { name: "shown", values: ['{"title":"Harbour news in June"}'], changed: true, json: true },
+  ];
+  await show(RESTORES);
+  expect(await seen()).toEqual({ kept: [], fields: ["Harbour news in June"] });
+  await show("<p>Settled.</p>");
+  expect((await seen()).kept).toEqual(["Harbour news in June"]);
+});
+
+test.each([
+  ["a version whose preview has no such setting", '<input id="title">'],
+  ["a preview that starts its setting over", previewed("input", STAGES)],
+])("a preview's words show on %s", async (_, next) => {
+  await show(previewed("input", STAGES));
+  await enter("#title", "Harbour news");
+  await show(next);
+  expect((await seen()).kept).toEqual(["Harbour news"]);
+});
+
+test("words in a preview's field staged under its own name are kept once it is gone", async () => {
+  await show(
+    `<input name="title"><script>var field = document.querySelector("input"); field.addEventListener("input", function () { inf.stage("title", field.value); });</script>`,
+  );
+  await enter("input", "Harbour news");
+  await show("<p>Settled.</p>");
+  expect((await seen()).kept).toEqual(["Harbour news"]);
+});
+
+test("a preview's words a reply took in its setting are not kept, nor left for the author to be told of", async () => {
+  await show(RESTORES);
+  await enter("#title", "Harbour news");
+  const waiting = () => draft?.filter((a) => a.changed && a.name.startsWith(TYPED_WORDS_ANSWER));
+  expect(waiting()).toHaveLength(1);
+  tell({
+    type: "fill",
+    answers: [
+      {
+        name: `${SENT_WORDS_ANSWER}shown`,
+        values: [],
+        labels: ['{"title":"Harbour news"}'],
+        changed: true,
+      },
+    ],
+  });
+  await expect.poll(waiting).toEqual([]);
+  await show("<p>Settled.</p>");
   expect((await seen()).kept).toEqual([]);
 });
 

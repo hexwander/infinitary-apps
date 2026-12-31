@@ -639,7 +639,9 @@ ${FRAME_QUESTION_SCRIPT}
     }
     if (!live && !form.locked) keepUnheld(answers);
     drawKept();
-    if ((applied.length > 0 || unshown) && form.on) readForm();
+    // Words a reply took leave the draft, so an author is not told of them.
+    var sent = answers.some(function (answer) { return answer && starts(answer.name, SENT); });
+    if ((applied.length > 0 || unshown || sent) && form.on) readForm();
   }
 ${FRAME_KEPT_SCRIPT}
 ${FRAME_TAG_SCRIPT}

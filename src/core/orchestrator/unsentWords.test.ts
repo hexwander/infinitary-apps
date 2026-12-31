@@ -28,6 +28,11 @@ const tone = (name: string) =>
   `<fieldset><legend>Tone</legend><label><input type="radio" name="${name}" value="plain"> Plain</label><label><input type="radio" name="${name}" value="other" data-inf-write-in> Something else</label></fieldset>`;
 const notes = (name: string) => `<label>Notes <textarea name="${name}"></textarea></label>`;
 
+/** A preview, whose own field stays unnamed beside the setting that carries it (docs/card-authoring.md). */
+const PREVIEW = '<label>Title <input></label><input type="hidden" name="look" value="{}">';
+/** One its script draws, so the body itself holds no field. */
+const DRAWN = '<div></div><script>inf.stage("look", {});</script>';
+
 /** A shown crewmate's card, and the readings its frame sends as the person types. */
 async function shownCard(body: string) {
   const h = crewSetup(fakeCrewmate());
@@ -77,13 +82,11 @@ const held = (key: string, words: string): CardAnswer => ({
 
 describe("words a revision has no field for", () => {
   it("names each dropped field to its crewmate once, and never the words", async () => {
-    const card = await shownCard(notes("notes") + tone("tone"));
+    const card = await shownCard(notes("notes") + tone("tone") + PREVIEW);
     card.type([...typedIn("notes", NOTES), wroteIn("tone", TONE), held("#0", LOOSE)]);
     const told = String(await card.emit(notes("lead") + tone("voice")));
     expect(told).toContain('in "notes", "tone", a text field with no name, and this version');
     for (const words of [NOTES, TONE, LOOSE]) expect(told).not.toContain(words);
-    // The frame drew them as kept, and says the unnamed field's are no longer waiting.
-    card.type([{ name: `${TYPED_WORDS_ANSWER}#0`, values: [], changed: false }]);
     expect(String(await card.emit(notes("opening")))).not.toContain("typed words");
   });
 
@@ -91,6 +94,18 @@ describe("words a revision has no field for", () => {
     const card = await shownCard(tone("tone"));
     card.type([held("?tone", TONE)]);
     expect(String(await card.emit("<p>Settled.</p>"))).toContain('in "tone", and this version');
+  });
+
+  it.each([
+    ["a preview", PREVIEW],
+    ["a preview its script draws", DRAWN],
+  ])("tells of the words in %s only once a version drops it", async (_, preview) => {
+    const card = await shownCard(notes("notes") + preview);
+    card.type([held("#0", LOOSE)]);
+    expect(String(await card.emit(notes("lead") + preview))).not.toContain("typed words");
+    const told = String(await card.emit(notes("lead")));
+    expect(told).toContain("in a text field with no name, and this version");
+    expect(told).not.toContain(LOOSE);
   });
 
   it.each([
@@ -124,7 +139,9 @@ describe("words a revision has no field for", () => {
 
   it("marks the words a reply took, so they are neither kept nor told of as unsent", async () => {
     const card = await shownCard(notes("notes") + tone("tone"));
-    card.type([...typedIn("notes", NOTES), wroteIn("tone", TONE)]);
+    const setting = JSON.stringify({ title: LOOSE });
+    const look: CardAnswer = { name: "look", values: [setting], changed: true, json: true };
+    card.type([...typedIn("notes", NOTES), wroteIn("tone", TONE), look]);
     const reply = (answers: CardAnswer[]) =>
       card.h.supervisor.cardActions.replyFromView(
         card.id,
@@ -132,9 +149,10 @@ describe("words a revision has no field for", () => {
         undefined,
         null,
       );
-    reply([{ name: "notes", values: [NOTES], changed: true }, wroteIn("tone", TONE)]);
+    reply([{ name: "notes", values: [NOTES], changed: true }, wroteIn("tone", TONE), look]);
     const sent = () => card.draft().filter((answer) => answer.name.startsWith(SENT_WORDS_ANSWER));
     expect(sent()).toEqual([
+      { name: `${SENT_WORDS_ANSWER}look`, values: [], labels: [setting], changed: true },
       { name: `${SENT_WORDS_ANSWER}notes`, values: [], labels: [NOTES], changed: true },
       { name: `${SENT_WORDS_ANSWER}tone`, values: [], labels: [TONE], changed: true },
     ]);

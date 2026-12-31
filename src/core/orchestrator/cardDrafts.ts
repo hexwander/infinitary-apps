@@ -312,14 +312,15 @@ export class CardDrafts {
    * Pushed like a window's change, at a new revision, so a
    * change a window made before it heard this passes over the emptied parts.
    * The person's own words among the sent answers are marked as sent, so a
-   * revision with no field for them does not show them as never sent.
+   * revision with no field for them does not show them as never sent; a
+   * preview's setting is marked whole, since its words are somewhere in it.
    */
   replied(cardId: string): void {
     this.emptied(cardId);
     const card = this.card(cardId);
     if (!card || card.ended) return;
     const marks = [...this.sent(cardId, card.lifecycle_id).values()].flatMap((answer) => {
-      const words = ownWords(answer);
+      const words = answer.json ? answer.values : ownWords(answer);
       const name = SENT_WORDS_ANSWER + answer.name;
       return words.length > 0 && name.length <= CARD_ANSWER_NAME_MAX
         ? [{ name, values: [], labels: words, changed: true }]

@@ -1,4 +1,4 @@
-import { wordFields } from "@shared/cardQuestions";
+import { type WordFields, wordFields } from "@shared/cardQuestions";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 
 /**
@@ -28,6 +28,16 @@ export function ownWords(answer: FrameAnswer): string[] {
 }
 
 /**
+ * Whether a revision dropped a field with no name: one still beside settings
+ * is the preview's own, kept. A preview its script builds shows no field in
+ * the body, so its settings alone stand for it.
+ */
+function dropsUnnamed(was: WordFields, now: WordFields): boolean {
+  if (was.unnamed.length === 0) return was.settings && !now.settings;
+  return !(now.settings && now.unnamed.length > 0);
+}
+
+/**
  * What an author is told when its revision of an open card has no field for
  * words the captain typed and has not sent (docs/card-authoring.md, "Words a
  * revision has no field for"): which fields went, never what they held.
@@ -48,7 +58,10 @@ export function droppedWordsNotice(
   ];
   const named = [...new Set(gone)].map((name) => JSON.stringify(name));
   // i18n-exempt: a receipt served only to the card's author
-  const fields = [...named, ...(unsent.unnamed ? ["a text field with no name"] : [])];
+  const fields = [
+    ...named,
+    ...(unsent.unnamed && dropsUnnamed(was, now) ? ["a text field with no name"] : []),
+  ];
   if (fields.length === 0) return "";
   // i18n-exempt: a receipt served only to the card's author
   return ` The captain had typed words they have not sent in ${fields.join(", ")}, and this version has no field for them. The card now shows them their words to copy, and you do not get them. While a question still stands, keep its field's name.`;

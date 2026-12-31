@@ -19,7 +19,7 @@ import { showCard, shownCard } from "./stack";
  * the revised card, to read and copy, and stay across the next revision and a restart; the author is
  * told which field dropped them, never the words; a press sends none of them and no log holds them;
  * and a card with a text field that has no name is refused, since its words would reach nobody. A
- * question that stays gets its Something else words back whole, and a preview's setting is no words.
+ * question that stays gets its Something else words back whole, and a preview's words show only once it is gone.
  *
  * The first mate revises on a message typed in the main message box, so the words on the card are
  * unsent as the new version arrives. The card already up holds a field with no name, as one written
@@ -213,7 +213,7 @@ test("words typed on a card stay on it when its next version has no field for th
   expect(filesHolding(join(userDataDir, "logs"), WORDS)).toEqual([]);
 });
 
-test("a revision that keeps a question and a preview gives their words back and calls none unsent", async () => {
+test("a preview's words are its setting while a revision keeps it, and show as kept once one drops it", async () => {
   const userDataDir = scratchDir("infinitary-kept-row-");
   const long = `${"Keep it short and warm. ".repeat(30)}End.`;
   const setting = "Harbour news in June";
@@ -271,6 +271,27 @@ test("a revision that keeps a question and a preview gives their words back and 
       .toContain(`Card shown: ${REVISED}`);
     expect(provider.requestBodies().join("\n")).not.toContain("typed words they have not sent in");
     await regionShot(shownCard(app.page, REVISED), test.info().outputPath("row-kept.png"));
+
+    const drop = "Leave the title out";
+    const kept = [
+      row("opening"),
+      row("ending"),
+      '<p><label>What should it lead with? <textarea name="notes"></textarea></label></p>',
+    ].join("");
+    provider.scriptFirstmateTurn(captainWords(drop), [
+      {
+        name: "emit_card",
+        args: { id: "newsletter", title: AGAIN, body: kept, actions: ACTIONS },
+      },
+    ]);
+    await say(app.page, drop);
+    await showCard(app.page, AGAIN);
+    await expect.poll(() => keptOn(app.page, AGAIN)).toEqual([setting]);
+    await expect
+      .poll(() => provider.requestBodies().join("\n"))
+      .toContain("typed words they have not sent in a text field with no name");
+    expect(provider.requestBodies().join("\n")).not.toContain(setting);
+    await regionShot(shownCard(app.page, AGAIN), test.info().outputPath("preview-dropped.png"));
   } finally {
     await app.close();
     await provider.close();

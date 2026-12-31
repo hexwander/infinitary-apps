@@ -27,13 +27,29 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
   function starts(name, prefix) {
     return typeof name === "string" && name.indexOf(prefix) === 0;
   }
-  // Whether a reply already took these words, from any field: kept ones may
-  // have been copied into another, and a one-line field drops line breaks.
+  function bare(text) {
+    return String(text).replace(/\\s+/g, "");
+  }
+  // Whether a setting, or a value anywhere inside one, is just these words. A
+  // number may have gained its unit there, and a one-line field drops line breaks.
+  function isIn(setting, text) {
+    if (setting && typeof setting === "object") return Object.keys(setting).some(function (key) { return isIn(setting[key], text); });
+    return bare(setting) === bare(text) || (!isNaN(text) && parseFloat(setting) === Number(text));
+  }
+  function holdsText(value, text) {
+    if (isIn(value, text)) return true;
+    try {
+      return isIn(JSON.parse(value), text);
+    } catch (error) {
+      return false;
+    }
+  }
+  // Whether a reply already took these words, from any field or inside a
+  // setting: kept ones may have been copied into another field.
   function wasSent(text) {
-    var bare = text.replace(/\\s+/g, "");
     return Object.keys(form.carried).some(function (name) {
       var sent = form.carried[name];
-      return starts(name, SENT) && Array.isArray(sent.labels) && sent.labels.some(function (words) { return words.replace(/\\s+/g, "") === bare; });
+      return starts(name, SENT) && Array.isArray(sent.labels) && sent.labels.some(function (words) { return holdsText(words, text); });
     });
   }
   function keepWords(text) {
@@ -51,9 +67,11 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
   function carry(entry) {
     if (entry.name.length <= NAME_MAX) form.carried[entry.name] = entry;
   }
+  // A field whose setting is staged under its own name has no answer of its
+  // words either.
   function unnamedFields() {
     return Array.prototype.filter.call(document.querySelectorAll("input, textarea"), function (field) {
-      return !field.name && !field.hasAttribute("data-inf-write-in-field") && holdsWords(field);
+      return (!field.name || Object.prototype.hasOwnProperty.call(form.staged, field.name)) && !field.hasAttribute("data-inf-write-in-field") && holdsWords(field);
     });
   }
   function noteTyped(field) {
@@ -63,38 +81,32 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
       if (writeInRows(group).some(function (row) { return form.fields.get(row) === field; })) form.wrote[TYPED + "?" + group.name] = true;
     });
   }
-  // Whether a setting, or a value anywhere inside one, is just these words; a
-  // number may have gained its unit there.
-  function isIn(setting, text) {
-    if (setting && typeof setting === "object") return Object.keys(setting).some(function (key) { return isIn(setting[key], text); });
-    var value = String(setting).trim();
-    return value === text || (!isNaN(text) && parseFloat(value) === Number(text));
-  }
-  // A preview's own text control has no name: once a hidden field or
-  // \`inf.stage\` holds its words they are that setting, which a button sends.
+  // Whether a hidden field or \`inf.stage\` of the version on screen holds
+  // these words: they are that preview's setting then, which a button sends.
   function inSetting(groups, text) {
     return groups.some(function (group) {
       if (!group.staged && !group.controls.every(function (control) { return kindOf(control) === "hidden"; })) return false;
-      return (group.staged ? [form.staged[group.name]] : group.controls.map(function (control) { return control.value; })).some(function (value) {
-        if (isIn(value, text)) return true;
-        try {
-          return isIn(JSON.parse(value), text);
-        } catch (error) {
-          return false;
-        }
-      });
+      return (group.staged ? [form.staged[group.name]] : group.controls.map(function (control) { return control.value; })).some(function (value) { return holdsText(value, text); });
+    });
+  }
+  // A preview's own field that shows its setting again is the person's typed
+  // one from here on, so a later change to it replaces the words.
+  function takesBack(groups, text) {
+    return inSetting(groups, text) && unnamedFields().some(function (field) {
+      return bare(field.value) === bare(text) && form.typed.add(field);
     });
   }
   // What the questions' own answers leave out of the draft, brought up to date
-  // with the page: words in a field with no name that no setting holds, words
-  // under a Something else row the answer does not hold whole, and which
-  // answers were typed. The home names dropped fields to an author from these
-  // same entries (\`CardDrafts.unsentWords\`), so a setting is judged here alone.
+  // with the page: words in a field with no name, words under a Something else
+  // row the answer does not hold whole, and which answers were typed. A
+  // preview's words go along even while its setting holds them, since only
+  // the next version shows whether that setting is still there.
   function carryWords(groups, answers) {
     unnamedFields().forEach(function (field, place) {
-      if (!form.typed.has(field)) return;
-      var text = field.value.trim();
-      carry(wordsEntry(TYPED + "#" + place, text && inSetting(groups, text) ? "" : field.value));
+      if (form.typed.has(field)) carry(wordsEntry(TYPED + "#" + place, field.value));
+    });
+    Object.keys(form.carried).forEach(function (name) {
+      if (starts(name, TYPED + "#") && wasSent(entryWords(form.carried[name]))) carry(wordsEntry(name, ""));
     });
     groups.forEach(function (group, index) {
       if (group.staged) return;
@@ -152,7 +164,8 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
   // The words of a new document's draft that no field of it took.
   function keepUnheld(answers) {
     var byName = {};
-    questions().forEach(function (group) { byName[group.name] = group; });
+    var groups = questions();
+    groups.forEach(function (group) { byName[group.name] = group; });
     answers.forEach(function (answer) {
       if (!answer || answer.changed !== true || answer.json || answer.skipped || !Array.isArray(answer.values)) return;
       if (typeof answer.name !== "string" || starts(answer.name, OPENED) || answer.name === LAST_QUESTION) return;
@@ -174,13 +187,16 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
         giveBack(row, text);
         return;
       }
-      keepWords(text);
+      if (starts(name, TYPED + "#") && !wasSent(text) && inSetting(groups, text)) {
+        if (!takesBack(groups, text)) return;
+      } else keepWords(text);
       carry({ name: name, values: [], changed: false });
     });
     // Another window's draft can fill a field with words this one kept, and a
     // reply can take ones copied out of the block.
     Object.keys(form.kept).forEach(function (name) {
-      if (!wasSent(form.kept[name]) && !questions().some(function (group) { return heldIn(group, form.kept[name]); })) return;
+      var text = form.kept[name];
+      if (!wasSent(text) && !groups.some(function (group) { return heldIn(group, text); }) && !takesBack(groups, text)) return;
       delete form.kept[name];
       carry({ name: name, values: [], changed: false });
     });

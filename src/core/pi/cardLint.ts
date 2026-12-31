@@ -799,18 +799,15 @@ function anythingElseRefusal(body: string): string | undefined {
 // i18n-exempt: served to the authoring model alone
 export const UNNAMED_FIELD_WORDS = "is a text field with no name";
 
-/** With a named hidden field, how a preview carries its settings, whose own controls stay unnamed (INF-8777). */
-const STAGES_SETTINGS = /\binf\.stage\s*\(/;
-
 /**
  * A product fact (outside request #3711): the app sends and follows a
  * field's words by its name alone, so what the person types in a field with
  * none reaches no one.
  */
 function unnamedFieldRefusal(body: string): string | undefined {
-  const { unnamed, hidden } = wordFields(body);
+  const { unnamed, settings } = wordFields(body);
   const field = unnamed[0];
-  if (!field || hidden || STAGES_SETTINGS.test(body)) return undefined;
+  if (!field || settings) return undefined;
   // i18n-exempt: a refusal served to the authoring model alone, which stays English
   return `${cutText(field, 120)} ${UNNAMED_FIELD_WORDS}, so what the captain types there never reaches you; give it a name of its own, keep that name when you revise the card, or mark it readonly when nothing is to be typed there. A preview's own control stays unnamed when its setting rides a named hidden field or inf.stage.`;
 }

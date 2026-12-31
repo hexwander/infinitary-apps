@@ -415,18 +415,27 @@ const WORDLESS_INPUTS = new Set([
  * Where a body takes the person's own words: each named text field, each
  * question with a Something else row (`data-inf-write-in`), and the opening
  * tag of each text field with no name. A disabled field takes none.
- * `hidden` says a named hidden field carries a setting of the body's own.
+ * `settings` says the body carries settings of its own, in a named hidden
+ * field or by `inf.stage`: how a preview does, whose own controls stay
+ * unnamed (INF-8777).
  */
 export type WordFields = {
   fields: Set<string>;
   rows: Set<string>;
   unnamed: string[];
-  hidden: boolean;
+  settings: boolean;
 };
+
+const STAGES_SETTINGS = /\binf\.stage\s*\(/;
 
 export function wordFields(body: string): WordFields {
   const document = parseDocument(body, { decodeEntities: true, withStartIndices: true });
-  const found: WordFields = { fields: new Set(), rows: new Set(), unnamed: [], hidden: false };
+  const found: WordFields = {
+    fields: new Set(),
+    rows: new Set(),
+    unnamed: [],
+    settings: STAGES_SETTINGS.test(body),
+  };
   const walk = (nodes: DomNode[], select?: string): void => {
     for (const node of nodes as ControlNode[]) {
       if (!ELEMENT_TYPES.has(node.type)) continue;
@@ -446,7 +455,7 @@ export function wordFields(body: string): WordFields {
           found.unnamed.push(body.slice(at, body.indexOf(">", at) + 1));
         }
       }
-      if (tag === "input" && type === "hidden" && name) found.hidden = true;
+      if (tag === "input" && type === "hidden" && name) found.settings = true;
       walk(node.children ?? [], tag === "select" ? name : select);
     }
   };

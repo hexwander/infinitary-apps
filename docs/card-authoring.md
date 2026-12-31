@@ -1538,14 +1538,16 @@ The host draws the block on the desktop and both phones alike, since all three r
   a color or a password is not,
   and neither are words a reply's answers already took from any field,
   kept ones copied into it included (`CardDrafts.replied`).
-  A preview's own text is a setting once its hidden field or `inf.stage` holds it, and goes with the preview; until then it is kept like any words.
+  A preview's own text is not drawn beside a new version whose hidden field or `inf.stage` still holds it as a setting;
+  a version that dropped the preview or that setting shows it like any words.
   A field typed in counts only once the captain changed what the author wrote.
 - **The author is told which field, never what it held.**
   A write whose body drops or renames a field with unsent words answers with that field's name,
   or "a text field with no name",
   and asks it to keep a standing question's name (`droppedWordsNotice`,
   `src/core/orchestrator/unsentWords.ts`).
-  A field the version before had already dropped is not named again.
+  A field the version before had already dropped is not named again,
+  and neither is a preview's own field while the version still has the preview.
 
 A draft holds 64 KiB, so words past that are kept only in the window they were typed in.
 
