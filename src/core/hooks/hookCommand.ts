@@ -200,6 +200,10 @@ function* lineWords(command: string): Generator<LineWord> {
   /** The folder an option gives this one command. */
   let own: { folder: Folder } | undefined;
   let moves = false;
+  /** Each program of this command so far runs what follows it within the line's own shell, as `command` does. */
+  let within = false;
+  /** Where the text starts of a quote over several lines that opens a word, and does not go on with one as in `MSG="`. */
+  let opened: number | undefined;
   /** cmd.exe's `for`, whose command follows its `do`. */
   let loop = false;
   /** Where the condition of a cmd.exe `if` ends. */
@@ -212,6 +216,7 @@ function* lineWords(command: string): Generator<LineWord> {
     starts: boolean;
     args: ArgumentReader;
     own: { folder: Folder } | undefined;
+    within: boolean;
     loop: boolean;
   }[] = [];
   /** The last substitution, as written, which names the program it gives. */
@@ -243,11 +248,13 @@ function* lineWords(command: string): Generator<LineWord> {
       if (ch === aside) {
         aside = "";
         // The text those quotes held is one argument, such as code after `-c`.
-        args.read("");
+        if (opened !== undefined) args.read(command.slice(opened, at));
       }
       // A quote WORD left alone has its pair on a later line.
-      else if (/['"]/.test(ch) && !aside && command.includes("\n", at)) aside = ch;
-      else if (!aside) {
+      else if (/['"]/.test(ch) && !aside && command.includes("\n", at)) {
+        aside = ch;
+        opened = /[^\s;&|(]/.test(command[at - 1] ?? "") ? undefined : at + 1;
+      } else if (!aside) {
         shell += ch;
         if (moves && /[;&|\n()`]/.test(ch)) {
           folder = /[(`]/.test(ch) ? undefined : OUTSIDE;
@@ -258,11 +265,12 @@ function* lineWords(command: string): Generator<LineWord> {
         if (closes) {
           const back = outer.pop();
           // A `)` that closes nothing ends a `case` pattern, and a command follows it.
-          ({ folder, starts, args, own, loop } = back ?? {
+          ({ folder, starts, args, own, within, loop } = back ?? {
             folder,
             starts: true,
             args: NOTHING,
             own: undefined,
+            within: false,
             loop: false,
           });
           if (back) given = command.slice(back.by === "`" ? back.at : back.at - 1, at + 1);
@@ -273,7 +281,7 @@ function* lineWords(command: string): Generator<LineWord> {
             else args.read("$");
             starts = false;
           }
-          outer.push({ by: ch, at, folder, starts, args, own, loop });
+          outer.push({ by: ch, at, folder, starts, args, own, within, loop });
           starts = true;
           args = NOTHING;
           own = undefined;
@@ -320,7 +328,12 @@ function* lineWords(command: string): Generator<LineWord> {
         if (reading.folder !== undefined)
           own = { folder: folderAfter(own ? own.folder : folder, reading.folder) };
       }
-      if (reading.role === "program") begin(text);
+      if (reading.role === "program") {
+        // The `cd` of a process that another program starts, as in `sudo cd /opt`, moves that process alone.
+        const inside = begins || within;
+        if (inside) begin(text);
+        within = inside && /^@?(?:call|command|eval)$/i.test(text);
+      }
     }
     const here = own ? own.folder : folder;
     const { role, mayRun } = reading;
@@ -340,6 +353,10 @@ function* lineWords(command: string): Generator<LineWord> {
     };
   }
 }
+
+/** Every word, each `mayRun` left out that the words after it settle. */
+const settled = <Word extends Reading>(words: Iterable<Word>): Word[] =>
+  [...words].map((each) => (each.mayRunIf?.() === false ? { ...each, mayRun: undefined } : each));
 
 /**
  * Whether the line runs a word from the working copy, unless a kept copy
@@ -393,7 +410,7 @@ function codeRuns(
   if (code === undefined || code === "other") return undefined;
   let commands = 0;
   let later = false;
-  for (const each of lineWords(joinedLines(line))) {
+  for (const each of settled(lineWords(joinedLines(line)))) {
     if (each.starts) commands += 1;
     const inner = isCode(each.role) ? codeRuns(each.text, each.role, platform) : undefined;
     const runs = inner === "first" || codeRunsFile(each, code, platform);
@@ -527,13 +544,14 @@ export async function hookCommandFiles(
   let unkept = false;
   let mayRun: string | undefined;
   let at = 0;
-  for (const each of lineWords(joinedLines(command))) {
+  for (const each of settled(lineWords(joinedLines(command)))) {
     const { word, index: start, role } = each;
-    mayRun ??= mayRunOf(each, hostPlatform());
     if ((await presentFile(each, places.project)) !== undefined) unkept = true;
     const fromHere = runsWorkingCopy(each);
     const named = each.whole && !isCode(role) && !(each.reread && fromHere);
     const index = named ? await fileAt(wordPath(each, places), files, places) : undefined;
+    // A file with a kept copy is not one the program finds in the working copy.
+    if (role || typeof index !== "number") mayRun ??= mayRunOf(each, hostPlatform());
     if (index === "large") large = true;
     if (index === undefined || index === "large") {
       if (fromHere) unkept = true;
@@ -576,8 +594,16 @@ function* execWords(command: string, args: readonly string[]): Generator<ExecWor
   let folder: Folder = TOP;
   for (const whole of args) {
     const reading = reader.read(whole);
-    if (reading.folder !== undefined) folder = folderAfter(folder, reading.folder);
-    yield { ...reading, whole, text: reading.text ?? whole, folder };
+    const to = reading.folder;
+    if (to !== undefined) {
+      // A full path leads outside after a program that starts another. An interpreter, which
+      // still waits for its script when its own option names one, is not followed there.
+      const leaves = absoluteOn(to, hostPlatform()) && !reader.waits();
+      const after = folderAfter(folder, to);
+      folder = after === OUTSIDE && folder !== OUTSIDE && !leaves ? undefined : after;
+    }
+    const mayRun = folder === OUTSIDE ? undefined : reading.mayRun;
+    yield { ...reading, whole, text: reading.text ?? whole, mayRun, folder };
   }
 }
 
@@ -601,11 +627,15 @@ const byPath = (text: string, platform: NodeJS.Platform) =>
  * names, unless a kept copy takes its place. The program, by a path, and the
  * script a shell or interpreter runs, by any name, are what runs.
  */
-function execFromProject({ text, role, data }: ExecWord, platform: NodeJS.Platform): boolean {
+function execFromProject(
+  { text, role, data, folder }: ExecWord,
+  platform: NodeJS.Platform,
+): boolean {
   if (isCode(role)) return codeRuns(text, role, platform) === "first";
   if (role === "module") return false;
   const runs = (role === "script" && !data) || (role === "program" && byPath(text, platform));
-  return (runs && !absoluteOn(text, platform)) || namesProject(text, platform);
+  const here = folder !== OUTSIDE && !absoluteOn(text, platform);
+  return (runs && here) || namesProject(text, platform);
 }
 
 /**
@@ -623,9 +653,8 @@ export async function hookArgsFiles(
   let large = false;
   let unkept = false;
   let mayRun: string | undefined;
-  for (const each of execWords(command, args)) {
+  for (const each of settled(execWords(command, args))) {
     const { whole, text, role, folder } = each;
-    mayRun ??= mayRunOf(each, platform);
     if ((await presentFile(each, places.project)) !== undefined) unkept = true;
     const placed = withProject(text, places.project ?? "\u0000");
     const fromHere = execFromProject(each, platform);
@@ -642,6 +671,7 @@ export async function hookArgsFiles(
             ? resolve(places.project, placed)
             : undefined;
     const file = await fileAt(path, files, places);
+    if (role || typeof file !== "number") mayRun ??= mayRunOf(each, platform);
     if (file === "large") large = true;
     if (typeof file !== "number" && fromHere) unkept = true;
     kept.push({ text: whole, ...(typeof file === "number" ? { file } : {}) });

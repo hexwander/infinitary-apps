@@ -87,6 +87,7 @@ Infinitary starts it the same way (`execForm`, `src/core/hooks/hookRunner.ts`), 
   by any name (`hookArgsFiles`,
   `src/core/hooks/hookCommand.ts`).
   A project hook's relative path is read from the project's folder, unless an option before it, such as `ruby -C`, has the program run in another.
+  After a program that starts another, as in `uv` with `--directory` and a full path, it is no project file.
   A native program there runs where it is installed, as "Kept copies" says.
 - It is Not run when the crewmate's working copy would decide what runs:
   a program at a relative path,
@@ -229,6 +230,7 @@ or for one program with `env -C`,
 `uv --directory`,
 `ruby -C` or `bun --cwd`.
 Infinitary reads the change as made, and undoes it after `popd` or the closing parenthesis it was made in.
+A `cd` that another program starts, as in `sudo cd /opt/guards` or `cmd /c cd C:\tools`, moves that program alone, so the line stays where it was.
 There a relative path or a name alone is never looked up in the project's top folder,
 where another file may have that name:
 
@@ -260,7 +262,8 @@ to the script at the end (`argumentReader`,
   one behind another too,
   as in `nice timeout 5 python3 guard.py`.
 - `eval` and `env -S`,
-  whose arguments are a line of their own.
+  whose text is a line of its own.
+  All of `eval`'s arguments are that line, as in `eval "python3 -u" guard.py`.
   A script from the project's folder there is Not run,
   since its kept copy's path cannot stand inside such a text.
 - `cmd /c`, `call`, `start` and PowerShell, as "Paths on Windows" says.
@@ -290,12 +293,14 @@ that Infinitary cannot tell which and that it keeps no copy of them (`mayRun`,
 - every `uv run`, whose Python and packages come from the working copy's `.venv` when it has one;
 - PowerShell's `-EncodedCommand`;
 - code given a shell inline that runs such a file after its first command, as in `bash -c 'make && ./guard.sh'`;
+- `xargs` whose input names what runs, as in `ls hooks/*.sh | xargs -n1 bash`;
+- the program `awk`, `sed` or `jq` reads from a file with no full path and no kept copy, as in `awk -f hooks/guard.awk`;
 - a program Infinitary does not know, or one named by a variable or a substitution,
   that is given a script's name with no full path,
   or a shell or interpreter with one,
   as in `npx tsx guard.ts`, `poetry run python guard.py` and `$PYTHON guard.py`.
 
-A program that only reads files or prints them, such as `cat`, `grep` or `echo`, is not named (`ONLY_READS`).
+Any other program that only reads files or prints them, such as `cat`, `grep` or `echo`, is not named (`ONLY_READS`).
 The row says nothing about a tool that runs the project's own code with no script named, such as `make lint` or `npm test`.
 
 #### Words left as they are
@@ -378,7 +383,9 @@ On Windows `cmd.exe` runs a hook's line, so Infinitary reads a path in it as `cm
   `cmd /c` (or `/k`),
   `powershell -File` and `pwsh -File` start is read as the line's own program or script is,
   so `call scripts\guard.cmd` and `powershell -File guard.ps1` run the kept copy.
-- A line in quotes after `cmd /c` that holds more than a path,
+- PowerShell's options count after a slash or two dashes too, as in `pwsh /File guard.ps1`,
+  and it looks for that script in the folder the line is in, whatever `-WorkingDirectory` says.
+- A line after `cmd /c` whose first quotes hold more than a path with no space, as in `cmd /c "python -u" guard.py`,
   what PowerShell takes as a command (`-Command`),
   and what `start` starts cannot hold a kept copy's path,
   so one that names a file from the project's folder is Not run.

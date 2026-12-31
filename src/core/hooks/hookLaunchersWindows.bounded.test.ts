@@ -2,7 +2,7 @@ import { exec } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { ApprovedHook } from "@shared/hooks";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { crewOf, personHooks, turnOnAll } from "../../../tests/helpers/personHooks";
 import type { HomeHooks } from "./homeHooks";
 import { beforeCall } from "./hookStep";
@@ -43,6 +43,8 @@ type Form = {
 };
 
 const POWERSHELL = "powershell -NoProfile -ExecutionPolicy Bypass";
+/** A program whose path holds a space, where Node's own installer puts it. */
+const NODE = "C:\\Program Files\\nodejs\\node.exe";
 const FORMS: Form[] = [
   { script: "guard.cmd", line: (path) => `call ${path}` },
   { script: "guard.cmd", line: (path) => `@CALL "${path}" --check "a b"` },
@@ -64,6 +66,38 @@ const FORMS: Form[] = [
   { script: "guard.ps1", line: (path) => `${POWERSHELL} ${path}`, neverKept: true },
   { script: "guard.ps1", line: (path) => `${POWERSHELL} -Command "& '${path}'"`, neverKept: true },
   { script: "guard.py", line: (path) => `cmd /c "python ${path}"`, bare: true, neverKept: true },
+  // PowerShell takes an option after a slash, one dash or two.
+  { script: "guard.ps1", line: (path) => `pwsh /NoProfile /File ${path}`, bare: true },
+  { script: "guard.ps1", line: (path) => `pwsh --NoProfile --File ${path}`, bare: true },
+  {
+    script: "guard.ps1",
+    line: (path) => `powershell --NoProfile --ExecutionPolicy Bypass --File ${path}`,
+    bare: true,
+  },
+  // It finds the script before it moves to that folder.
+  {
+    script: "guard.ps1",
+    line: (path) => `pwsh -NoProfile -WorkingDirectory C:\\Windows -File ${path}`,
+    bare: true,
+  },
+  // That `cd` moves the cmd.exe it runs in, not the line.
+  { script: "guard.py", line: (path) => `cmd /c cd /d C:\\Windows && python ${path}`, bare: true },
+  // The line goes on after quotes that hold only its start.
+  { script: "guard.py", line: (path) => `cmd /c "python -u" ${path}`, bare: true, neverKept: true },
+  { script: "guard.js", line: (path) => `cmd /c "${NODE}" ${path}`, bare: true, neverKept: true },
+  { script: "guard.js", line: (path) => `cmd /c ""${NODE}" ${path}"`, bare: true, neverKept: true },
+  {
+    script: "guard.py",
+    line: (path) => `${POWERSHELL} -Command "python -u" ${path}`,
+    bare: true,
+    neverKept: true,
+  },
+  {
+    script: "guard.js",
+    line: (path) => `${POWERSHELL} -Command "& '${NODE}'" ${path}`,
+    bare: true,
+    neverKept: true,
+  },
 ];
 const FOLDERS = ["scripts\\", "scripts/", "%CLAUDE_PROJECT_DIR%\\scripts\\"];
 
@@ -110,6 +144,10 @@ async function alone(person: Person, command: string): Promise<string> {
  * the kept copy runs, or the hook is Not run, or it stops the call.
  */
 describe.runIf(process.platform === "win32")("a hook's script behind a Windows program", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("never runs the working copy's file, in every form of the line", {
     timeout: 240_000,
   }, async () => {
@@ -121,7 +159,7 @@ describe.runIf(process.platform === "win32")("a hook's script behind a Windows p
         command: form.line(`${written}${form.script}`),
       })),
     );
-    expect(cases).toHaveLength(19 * 3 + 7);
+    expect(cases).toHaveLength(29 * 3 + 17);
 
     const one = async (person: Person, each: (typeof cases)[0]) => {
       const { script, written, file, command, neverKept } = each;
@@ -203,7 +241,13 @@ describe.runIf(process.platform === "win32")("a hook's script behind a Windows p
 
   it("runs a script under the home folder's variable where it is", async () => {
     const person = personHooks();
+    vi.stubEnv("USERPROFILE", person.home);
+    person.file(join(person.home, "guard.py"), TEXTS["guard.py"]("home"));
+    person.file(join(person.work, "guard.py"), TEXTS["guard.py"]("task"));
     const hooks = hooksWith(person, "user", "python %USERPROFILE%\\guard.py");
     expect((await only(hooks)).notRun).toBeUndefined();
+    await turnOnAll(hooks);
+    expect((await call(person, hooks)).stop?.answer).toBe("deny");
+    expect(whose(person)).toBe("home");
   });
 });

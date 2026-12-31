@@ -44,6 +44,8 @@ export type Reading = {
    * the line says which: its name, as the hook's row shows it.
    */
   mayRun?: string;
+  /** `mayRun` holds only where this does once the program's arguments are all read. */
+  mayRunIf?: () => boolean;
   /** Files that run when that folder holds one of them, by their paths from it. */
   runsIfThere?: string[];
 };
@@ -148,6 +150,13 @@ const ONLY_READS = oneOf(`
   case done esac fi for function select \\}
 `);
 
+/** The options that have an `ONLY_READS` program run a file, which follows in the same word or the next. */
+const RUNS_FILE = new Map<string, RegExp>([
+  ["awk", /^(?:-[Efi]|--(?:exec|file|include)(?:=|$))(.*)$/s],
+  ["jq", /^(?:-[A-Za-z]*f|--from-file)()$/],
+  ["sed", /^(?:-[Enrsuz]*f|--file(?:=|$))(.*)$/s],
+]);
+
 /** A name that ends as a script's does. */
 const SCRIPT_NAME =
   /^[^\s*?|<>"'{}]+\.(?:bash|bat|cjs|cmd|cts|exs|fish|go|jar|jsx?|ksh|lua|mjs|mts|nu|php|pl|ps1|pyw?|r|rb|scpt|sh|swift|tsx?|vbs|wsf|zsh)$/i;
@@ -168,10 +177,11 @@ const programName = (program: string) =>
     .replace(/\.exe$/i, "")
     .toLowerCase();
 
-/** The entry of a program under its other names: a version's (`python3.12`), Debian's `nodejs`, Windows' `py` and Homebrew's `gtimeout`. */
+/** The entry of a program under its other names: a version's (`python3.12`), Debian's `nodejs`, Windows' `py`, Homebrew's `gtimeout` and each awk's own. */
 function otherName(name: string): string {
   if (name === "nodejs") return "node";
-  if (name === "gtimeout") return "timeout";
+  if (/^(?:gtimeout|gsed)$/.test(name)) return name.slice(1);
+  if (/^[gmn]awk$/.test(name)) return "awk";
   if (name === "%comspec%") return "cmd";
   return name === "py" ? "python" : name.replace(/[\d.]+$/, "");
 }
@@ -179,6 +189,12 @@ function otherName(name: string): string {
 function knownName(program: string): string {
   const called = programName(program);
   return RUNS_SCRIPT.has(called) ? called : otherName(called);
+}
+
+/** Whether a program's argument names another one that the tables here hold; `.` and `source` are a shell's own words, and no program's. */
+function isKnown(program: string): boolean {
+  const name = knownName(program);
+  return name !== "." && name !== "source" && (RUNS_SCRIPT.has(name) || LAUNCHERS.has(name));
 }
 
 const PYTHON_VALUE = new RegExp(`^(?:${FLAGS.python}[WX]|--check-hash-based-pycs)$`);
@@ -394,21 +410,44 @@ function chained(first: (text: string, word: string) => Reading | ArgumentReader
 }
 
 /**
- * Reads arguments that together are one more command line: code when one
- * argument holds it whole, else a program with its own. `every` is what holds
- * for each argument, `lead` for the program alone.
+ * What cmd.exe makes of the line after `/c`: it takes off the first and last
+ * quote of one that starts with a quote, but for a program's path that holds
+ * a space and is all that stands in quotes.
+ */
+function cmdLine(line: string): string {
+  const path = /^"([^"]*\s[^"]*)"[^"]*$/.exec(line)?.[1] ?? "";
+  if (!line.startsWith('"') || isKnown(path) || /^(?:powershell|pwsh)$/.test(knownName(path)))
+    return line;
+  return line.slice(1).replace(/"([^"]*)$/, "$1");
+}
+
+/** Reads code, whose line goes on with every argument after it: cmd.exe's with their quotes. */
+function codeReader(code: "shell" | "windows", by: string, cmd: boolean): ArgumentReader {
+  let line = "";
+  const read = (text: string, word = text): Reading => {
+    // An argument of a hook with args stands in quotes on the line when it holds a space.
+    const quoted = /\s/.test(word) && !word.includes('"') ? `"${word}"` : word;
+    const next = cmd ? quoted : text;
+    line = line ? `${line} ${next}` : next;
+    return { role: code, by, text: cmd ? cmdLine(line) : line };
+  };
+  return { ...NOTHING, read };
+}
+
+/**
+ * Reads arguments that together are one more command line: code when the
+ * first holds more than a program, else a program with its own. `lead` holds
+ * for the program alone, `reread` for each argument.
  */
 function lineReader(
   code: "shell" | "windows",
   by: string,
   { lead, reread }: Pick<Reading, "lead" | "reread">,
 ): ArgumentReader {
-  const { reader, then } = chained((text) => {
+  const { reader, then } = chained((text, word) => {
+    if (/\s/.test(text) || (lead && /^""./.test(word)))
+      return codeReader(code, by, lead !== undefined);
     if (SHELL_WORD.test(text)) return {};
-    if (/\s/.test(text)) {
-      then(NOTHING);
-      return { role: code, by };
-    }
     const own = argumentReader(text);
     then(reread ? { ...own, read: (...each) => ({ ...own.read(...each), reread }) } : own);
     return { role: "program", ...(lead ? { lead } : {}), ...(reread ? { reread } : {}) };
@@ -421,7 +460,7 @@ function cmdReader(label: string): ArgumentReader {
   const { reader, then } = chained((text) => {
     const line = /^(?:\/[a-z](?::\w+)?)*?\/[ckr](.*)$/is.exec(text)?.[1];
     if (line === undefined) return {};
-    // cmd.exe takes the first and last quote off a line that starts with one, whatever is between them.
+    // Without the lead, a quote that starts the line goes, and the last one with it (`cmdLine`).
     const own = lineReader("windows", label, { lead: "@ " });
     then(own);
     return line ? { ...own.read(line), text: line } : {};
@@ -442,6 +481,8 @@ const POWERSHELL_VALUE: readonly (readonly string[])[] = [
   ["custompipename"],
   ["settingsfile"],
   ["encodedarguments", "ea"],
+  // It moves what runs once PowerShell has found the script of `-File` from where it was started.
+  ["workingdirectory", "wd", "wo"],
 ];
 
 /**
@@ -451,14 +492,14 @@ const POWERSHELL_VALUE: readonly (readonly string[])[] = [
  */
 function powershellReader(name: string, label: string): ArgumentReader {
   let next: "script" | "code" = name === "pwsh" ? "script" : "code";
-  let value: "" | "value" | "folder" = "";
+  let value = false;
   const { reader, then } = chained((text) => {
     if (value) {
-      const folder = value === "folder" ? { folder: text } : {};
-      value = "";
-      return folder;
+      value = false;
+      return {};
     }
-    const option = (name === "pwsh" ? /^-([a-z]+)$/i : /^[-/]([a-z]+)$/i).exec(text)?.[1];
+    // Both take one dash or two, in any of the four kinds a keyboard or a document gives, or a slash.
+    const option = /^(?:[-\u2013-\u2015]{1,2}|\/[-\u2013-\u2015]?)([a-z]+)$/i.exec(text)?.[1];
     if (option === undefined) {
       if (next === "code" && text !== "-") return lineReader("windows", label, { reread: true });
       then(NOTHING);
@@ -472,8 +513,7 @@ function powershellReader(name: string, label: string): ArgumentReader {
     else if (is("encodedcommand", "e", "ec")) {
       then(NOTHING);
       return { mayRun: label };
-    } else if (is("workingdirectory", "wd", "wo")) value = "folder";
-    else if (POWERSHELL_VALUE.some(([full = "", ...short]) => is(full, ...short))) value = "value";
+    } else value = POWERSHELL_VALUE.some(([full = "", ...short]) => is(full, ...short));
     return {};
   });
   return { ...reader, starts: () => false };
@@ -535,7 +575,13 @@ function launcherReader(name: string, label: string): ArgumentReader {
       return { role: "script" };
     }
     if (name !== "start") {
-      then(argumentReader(text));
+      const own = argumentReader(text);
+      then(own);
+      if (name === "xargs") {
+        // What it reads from its input goes last, or where a sign such as `{}` stands.
+        const mayRunIf = () => own.waits() || own.starts() || /^\W+$/.test(text);
+        return { role: "program", mayRun: label, mayRunIf };
+      }
       // A folder by that name is a package it runs before any program.
       return { role: "program", ...(uv ? { runsIfThere: [`${text}/__main__.py`] } : {}) };
     }
@@ -557,8 +603,17 @@ function launcherReader(name: string, label: string): ArgumentReader {
  * names a script, itself or after an interpreter's name, may be what it runs.
  */
 function unreadReader(program: string, label: string): ArgumentReader {
-  if (ONLY_READS.test(programName(program))) return NOTHING;
+  const name = knownName(program);
   const mayRun = { mayRun: label };
+  if (ONLY_READS.test(name)) {
+    let next = false;
+    const readsOnly = (text: string): Reading => {
+      const file = next ? text : RUNS_FILE.get(name)?.exec(text)?.[1];
+      next = file === "";
+      return file && file !== "-" && fromHere(file) ? mayRun : {};
+    };
+    return { ...NOTHING, read: readsOnly };
+  }
   let inner: ArgumentReader | undefined;
   const read = (text: string): Reading => {
     if (inner) {
@@ -567,10 +622,11 @@ function unreadReader(program: string, label: string): ArgumentReader {
         each.role === "script"
           ? !each.data && !each.packaged
           : each.role === "program" && /[\\/]/.test(text);
-      return each.mayRun || (runs && fromHere(text)) ? mayRun : {};
+      if (each.mayRun) return { ...mayRun, ...(each.mayRunIf ? { mayRunIf: each.mayRunIf } : {}) };
+      return runs && fromHere(text) ? mayRun : {};
     }
     if (text.startsWith("-")) return {};
-    if (RUNS_SCRIPT.has(knownName(text)) || LAUNCHERS.has(knownName(text))) {
+    if (isKnown(text)) {
       inner = argumentReader(text);
       return {};
     }
