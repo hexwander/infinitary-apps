@@ -234,6 +234,8 @@ const COPIES: Record<string, Follows> = {
   "a person's worktree of the app's clone": "stays",
   "a person's worktree of the app's clone, its name an open task's, after the copy was moved":
     "stays",
+  "a person's worktree of the app's clone, on the task's own branch, after the copy was moved":
+    "stays",
   "a person's worktree of a project of their own": "stays",
   "a person's worktree of a project of their own, its name an open task's": "stays",
   "a person's clone": "stays",
@@ -257,7 +259,7 @@ describe("a computer's removal, over every folder among its working copies", () 
     const put: [what: string, dir: string, follows: Follows][] = [];
 
     for (const [n, [what, follows]] of Object.entries(COPIES).entries()) {
-      const task = `c0b1a${n}00`;
+      const task = `c0b1a${n.padStart(2, "0")}0`;
       const cwd = copies.dir(task);
       if (what.startsWith("the app's copy") || what.endsWith("was moved")) {
         await copies.prepare(task, { origin });
@@ -271,9 +273,15 @@ describe("a computer's removal, over every folder among its working copies", () 
       if (what.includes("closed")) tasks.writeState(task, { ...OPEN, closed: true });
       if (what.startsWith("a person's worktree of the app's clone")) {
         const clone = join(dataDir, "repos", readdirSync(join(dataDir, "repos"))[0] ?? "");
-        if (what.endsWith("was moved"))
-          await git(clone, ["worktree", "move", cwd, join(root, `moved-${n}`)]);
-        await git(clone, ["worktree", "add", "--quiet", "--detach", cwd, "main"]);
+        const on = what.includes("on the task's own branch")
+          ? [await git(cwd, ["branch", "--show-current"])]
+          : ["--detach", "main"];
+        if (what.endsWith("was moved")) {
+          const moved = join(root, `moved-${n}`);
+          await git(clone, ["worktree", "move", cwd, moved]);
+          await git(moved, ["switch", "--quiet", "--detach"]);
+        }
+        await git(clone, ["worktree", "add", "--quiet", ...on.slice(0, -1), cwd, ...on.slice(-1)]);
       } else if (what.startsWith("a person's worktree"))
         await git(theirs, ["worktree", "add", "--quiet", "-b", `my/${n}`, cwd]);
       else if (what === "a person's clone") await git(root, ["clone", "--quiet", origin, cwd]);

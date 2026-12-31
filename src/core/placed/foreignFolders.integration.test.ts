@@ -48,15 +48,17 @@ it("leaves a person's folders on a joined computer when its home's link returns,
 
   await home.listen();
   await at.inReach();
-  // The home closes and reads each name the computer lists, and removes two of them:
-  // the old task, and the worktree it can read, whose folder the computer leaves.
+  // The home closes, reads and removes each name the computer lists: the old task, and
+  // the three among the working copies. It lists neither name that is under tasks/ alone.
   const asked = (order: string) => at.ordered.filter((channel) => channel === order).length;
   await expect
     .poll(() => [asked("inf:working-copy:status"), asked("inf:session:remove")], {
       timeout: 20_000,
     })
-    .toEqual([4, 2]);
-  await expect.poll(() => existsSync(old), { timeout: 20_000 }).toBe(false);
+    .toEqual([4, 4]);
+  // Its stop waits for every order it still answers, so nothing can go after the reads below.
+  await at.stopComputer();
+  expect(existsSync(old)).toBe(false);
 
   for (const dir of folders) {
     expect(readdirSync(dir), dir).toEqual(["plan.txt"]);
