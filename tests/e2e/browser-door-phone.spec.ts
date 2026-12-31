@@ -110,12 +110,13 @@ test("a paired phone shows the iPhone app's screens, and a finger on a card's bo
       exact: true,
     });
     await east.tap();
-    await expect(shownCard(tab, SECOND)).toBeVisible();
+    // The first card not read yet comes up (design skill CardStack), and the second one was.
+    await expect(shownCard(tab, THIRD)).toBeVisible();
     const undo = tab.locator("[data-phone-undo] [data-card-undo]");
     await expect(undo).toBeVisible();
     // The arrows stay beside Undo (card-undo.spec.ts, the maintainer's ruling).
     await tab.locator("[data-phone-undo] [data-phone-page=next]").tap();
-    await expect(shownCard(tab, THIRD)).toBeVisible();
+    await expect(shownCard(tab, SECOND)).toBeVisible();
     await undo.tap();
     await expect(shownCard(tab, FIRST)).toBeVisible();
     await expect(tab.locator("[data-phone-undo]")).toHaveCount(0);
