@@ -3571,6 +3571,10 @@ What a check did not run for decides what the crewmate does:
 That run, and one over a fix it wrote itself, is always `node scripts/intake/review/checks.ts --tree <folder> --head <commit> --out <file>` from `main`,
 never a check's own command,
 because that script lays the version over `main` as data and refuses to load any of it.
+The script is started from a second checkout of `main`, as GitHub does,
+never from `<folder>` or a working copy that holds the change:
+it takes its load guard from the checkout it is started in,
+and in `<folder>` that file could be the change's own.
 `<folder>` is a clone of its own in the temporary folder, never a worktree, since the script moves that clone's `origin/main`:
 it is checked out at `main` with the packages installed by `pnpm install --frozen-lockfile --ignore-scripts` before the version's commit is fetched into it,
 and deleted after.
