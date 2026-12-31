@@ -10,6 +10,9 @@ Automatic lists a cloud sandbox as one more place while the `computer` decision 
 its Use on serves the project, it is not paused, its key works and its month has room.
 A project it lacks only the person's yes for is asked about, as below.
 Whether an account has room is read once more, by the start itself, just before a machine is made.
+A project Automatic may not send there is never told of one.
+A chat model asked with a sandbox listed answers `cc22`, which adds whether a fresh Linux machine can do the whole task,
+and two answers on what the directions say, last, and after one computer, each also open to a computer.
 
 - **Only a standing direction sends work there.**
   The sandbox is chosen when a direction says so for this kind of work, and the decision model answered that the whole task can be done on a fresh Linux machine.

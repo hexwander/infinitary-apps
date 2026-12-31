@@ -803,14 +803,15 @@ export type QuestionVersion =
   | typeof SANDBOX_SIGNALS_VERSION
   | typeof RULES_VERSION;
 
-// i18n-exempt: served only to the decision model, never shown to a person
 function appWords(apps: readonly ProjectApp[]): string {
+  // i18n-exempt: served only to the decision model, never shown to a person
   const words = [
     ...(apps.includes("ios") || apps.includes("mac")
       ? ["an iPhone, iPad or Mac app, built with Xcode"]
       : []),
     ...(apps.includes("android") ? ["an Android app"] : []),
   ];
+  // i18n-exempt: served only to the decision model, never shown to a person
   return words.length ? words.join("; ") : "no phone or Mac app";
 }
 

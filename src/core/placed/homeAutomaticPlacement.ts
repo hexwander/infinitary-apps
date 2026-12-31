@@ -37,8 +37,7 @@ export function startHomeAutomaticPlacement({
   homeName,
   decisions,
   knowledge,
-  environments,
-  cloud,
+  places: { environments, cloud },
 }: {
   homeDevices: Pick<
     HomeDevices,
@@ -65,8 +64,11 @@ export function startHomeAutomaticPlacement({
   homeName: () => string;
   decisions: Parameters<typeof computerChooser>[0];
   knowledge: Pick<ReturnType<typeof startHomeKnowledge>, "directions">;
-  environments: Pick<TaskEnvironments, "fact">;
-  cloud: Pick<CloudSandboxes, "offered" | "clouds" | "asks">;
+  /** Where a task may run besides a computer's own folders. */
+  places: {
+    environments: Pick<TaskEnvironments, "fact">;
+    cloud: Pick<CloudSandboxes, "offered" | "clouds" | "asks">;
+  };
 }): { placement: AutomaticPlacement; directed: () => ComputerDirected[] } {
   const chooser = computerChooser(decisions, knowledge.directions, Date.now, (repo) =>
     projectApps(repo.path),

@@ -13,8 +13,9 @@ import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { launchSecrets } from "./secretsHarness";
 
 export const AUTOMATIC_PROJECT = "meterlab";
+// e2e-typed-words: the person's own direction, in their words
 export const TO_CLOUD = "Run docs work in a cloud sandbox.";
-/** A quote drops the direction's closing full stop. */
+// e2e-typed-words: the same direction as a quote gives it, without its closing full stop
 export const TO_CLOUD_QUOTED = "Run docs work in a cloud sandbox";
 
 /**

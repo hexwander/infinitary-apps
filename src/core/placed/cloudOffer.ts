@@ -38,9 +38,11 @@ export type CloudPlaces = {
   wants(taskId: string, direction: string | undefined): void;
 };
 
+// i18n-exempt: told to the decision model and kept in the record; a person reads `placeCloudSandbox`
 export const CLOUD_PLACE_NAME = "Cloud sandbox";
 
 /** A snapshot names the machine it chose by a digest; a sandbox is none, so its digest matches no computer's. */
+// i18n-exempt: bytes for a digest, never shown
 const NO_COMPUTER = createHash("sha256").update("infinitary cloud sandbox").digest("hex");
 
 /**

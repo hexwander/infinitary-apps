@@ -54,6 +54,7 @@ export type PlaceSignals = { can?: string; says?: PlaceSays };
 type Questions = Record<string, DecisionQuestion>;
 type Answers = Record<string, DecisionAnswer | undefined>;
 
+// i18n-exempt: served only to the decision model, never shown to a person
 const ask = (instructions: string, criteria: Record<string, string>): DecisionQuestion => ({
   type: "choice",
   version: RULES_VERSION,
@@ -74,9 +75,9 @@ export function directionState(direction: string): DecisionState {
 }
 
 /** One standing direction, read alone: which place it sets a rule for, and the rule. */
-// i18n-exempt: served only to the decision model, never shown to a person
 export function directionQuestions(places: readonly RulePlace[]): Questions {
   const computers = places.filter((place) => !place.cloud);
+  // i18n-exempt: served only to the decision model, never shown to a person
   return {
     about: yesNo(
       "This is a standing instruction a person gave an app that runs AI tasks on their computers. Is it about WHERE tasks run: which computer or cloud sandbox gets them, or when a computer may get them?",
@@ -313,6 +314,7 @@ const DELIVERS: Record<Deliverable, string> = {
     "an operation: something done outside the project, such as a release, a post or a cleanup",
 };
 
+// i18n-exempt: served only to the decision model, never shown to a person
 const PRIORITIES = ["urgent (P0)", "high (P1)", "normal (P2)", "low (P3)"] as const;
 
 // i18n-exempt: served only to the decision model, never shown to a person
@@ -323,17 +325,17 @@ const APP_WORDS: Record<ProjectApp, string> = {
   android: "an Android app",
 };
 
-// i18n-exempt: served only to the decision model, never shown to a person
 function appWords(apps: readonly ProjectApp[]): string {
   const words = Object.entries(APP_WORDS).flatMap(([app, said]) =>
     apps.some((each) => each === app) ? [said] : [],
   );
   const last = words.pop();
+  // i18n-exempt: served only to the decision model, never shown to a person
   if (!last) return "No app with screens is known.";
+  // i18n-exempt: served only to the decision model, never shown to a person
   return `The project makes ${words.length ? `${words.join(", ")} and ${last}` : last}.`;
 }
 
-// i18n-exempt: served only to the decision model, never shown to a person
 export function taskState(task: RuleTask, places: readonly RulePlace[]): DecisionState {
   return {
     facts: {
@@ -362,9 +364,9 @@ const NEEDS = ["files", "records", "kept", "fits", "screen", "photo"] as const;
 const TOO_MUCH = 3;
 
 /** The task's own facts: a computer its words name, and, where a sandbox is listed, what the work needs. */
-// i18n-exempt: served only to the decision model, never shown to a person
 export function taskQuestions(places: readonly RulePlace[]): Questions {
   const computers = places.filter((place) => !place.cloud);
+  // i18n-exempt: served only to the decision model, never shown to a person
   const named = ask(
     "Do the task's own words say which of the person's computers it must run on? A computer mentioned only as the place where a problem was seen does not count.",
     {
@@ -378,16 +380,19 @@ export function taskQuestions(places: readonly RulePlace[]): Questions {
       [NONE]: "They do not say which computer to run it on.",
     },
   );
+  // i18n-exempt: served only to the decision model, never shown to a person
   const docs = yesNo(
     "Does this task change only documentation or other written text for readers, and no code or tests?",
     "Yes, only documentation changes.",
     "No, it changes code or tests, or it changes nothing.",
   );
+  // i18n-exempt: served only to the decision model, never shown to a person
   const windows = yesNo(
     "Is this task about Windows: a problem, a change or a check of how something works on a Windows PC?",
     "Yes, it is about how something works on Windows.",
     "No, it is not about Windows, or names it only in passing.",
   );
+  // i18n-exempt: served only to the decision model, never shown to a person
   const on = ask(
     "Is what this task works on, such as a program, a file, a setting, a noise or a window, on one certain computer of the person's?",
     {
@@ -402,6 +407,7 @@ export function taskQuestions(places: readonly RulePlace[]): Questions {
     },
   );
   if (!places.some((place) => place.cloud)) return { named, on, docs, windows };
+  // i18n-exempt: served only to the decision model, never shown to a person
   return {
     named,
     on,
@@ -496,8 +502,8 @@ export function coversState(direction: string, task: RuleTask): DecisionState {
 }
 
 /** Which project a direction names, asked with its words alone and beside each project's own name. */
-// i18n-exempt: served only to the decision model, never shown to a person
 export function projectQuestions(project: string): Questions {
+  // i18n-exempt: served only to the decision model, never shown to a person
   return {
     names: ask("Which project's name does this standing instruction contain?", {
       this: `The name "${project}".`,
