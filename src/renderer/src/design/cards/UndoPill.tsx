@@ -89,10 +89,11 @@ export function UndoPill({
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: "var(--space-2)",
+          // A phone's row gives the message box every pixel it can, so its words stay whole.
+          gap: short ? "var(--space-1)" : "var(--space-2)",
           height: short ? 44 : 28,
           maxWidth: PILL_MAX,
-          padding: "0 var(--space-3)",
+          padding: short ? "0 var(--space-2)" : "0 var(--space-3)",
           border: "1px solid",
           borderColor: on ? "var(--line-2)" : "var(--line-1)",
           borderRadius: "var(--radius-pill)",
