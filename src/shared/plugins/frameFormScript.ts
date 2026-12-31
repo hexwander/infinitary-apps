@@ -1,8 +1,9 @@
 /**
  * Trusted bridge code for a card body's form, spliced into
  * `FRAME_BRIDGE_SCRIPT` (./frameScript.ts), whose message listener starts,
- * fills and reads it. `FRAME_QUESTION_SCRIPT` and `FRAME_TAG_SCRIPT` are
- * spliced in here, where they read the form's own helpers.
+ * fills and reads it. `FRAME_QUESTION_SCRIPT`, `FRAME_TAG_SCRIPT` and
+ * `FRAME_KEPT_SCRIPT` are spliced in here, where they read the form's own
+ * helpers.
  *
  * A card body's FORM is the bridge's to watch (inline decisions, contract
  * 4.22; docs/card-authoring.md "Questions in the body"). Once the host says
@@ -20,7 +21,9 @@
  * bounds what it sends. The `form` message carries the shell's draft back
  * to every new document of the card, which the bridge reapplies by name
  * where the captain changed a pick, so a pick survives a revision that
- * keeps its question and a renamed question starts fresh. A document whose
+ * keeps its question and a renamed question starts fresh; words typed in one
+ * that is renamed or gone show at the body's end instead
+ * (`FRAME_KEPT_SCRIPT`). A document whose
  * form has not started, such as a page held off screen, keeps each change
  * another window makes and applies them in turn as it starts. The reading
  * names the preview settings the page set itself (`pageSet`), which are
@@ -44,6 +47,7 @@
  * body script, runs it, so the host's gap checklist (docs/delivery-rigor.md)
  * carries no script of its own.
  */
+import { FRAME_KEPT_SCRIPT } from "./frameKeptScript";
 import { FRAME_QUESTION_SCRIPT } from "./frameQuestionScript";
 import { FRAME_TAG_SCRIPT } from "./frameTagScript";
 
@@ -362,14 +366,15 @@ ${FRAME_QUESTION_SCRIPT}
     });
     return entries;
   }
-  // Where the captain is in the body, as entries of the draft beside its
-  // questions: the question last used, then the opened texts. The question
+  // What the draft keeps beside the questions: words with no field, then where
+  // the captain is in the body - the question last used, then the opened
+  // texts. The question
   // reads as unchanged, so a window keeps it to fill its own next version and
   // never sends it: another window's place is not this one's.
   function placeEntries() {
     var entries = openedTexts();
     if (form.current) entries.unshift({ name: LAST_QUESTION, values: [], labels: [form.current], changed: false });
-    return entries;
+    return keptEntries().concat(entries);
   }
   function fillPlace(answers) {
     var open = {};
@@ -436,6 +441,7 @@ ${FRAME_QUESTION_SCRIPT}
     var message = { type: "answers", answered: answered, of: answers.length, steps: form.steps, changed: changed, picked: picked, defaults: defaults, answers: answers };
     var pageSet = pageSettings(groups);
     if (pageSet.length > 0) message.pageSet = pageSet;
+    carryWords(groups, answers);
     var place = placeEntries().slice(0, ANSWERS_MAX - answers.length);
     if (seq === undefined) message.answers = answers.concat(place);
     var key = JSON.stringify(message);
@@ -506,6 +512,7 @@ ${FRAME_QUESTION_SCRIPT}
   // question being typed in and takes back a field emptied to its proposal.
   function fillForm(answers, live) {
     fillPlace(answers);
+    takeKept(answers);
     var byName = {};
     questions().forEach(function (group) { byName[group.name] = group; });
     var touched = [];
@@ -534,7 +541,7 @@ ${FRAME_QUESTION_SCRIPT}
         } catch (error) {}
         return;
       }
-      if (!group || group.staged) return;
+      if (!group || group.staged || hidesWords(group)) return;
       if (live) delete form.waiting[answer.name];
       // A clear is the captain's own press on this screen, so it takes even the question they were typing in.
       if (live && !answer.cleared && typingIn(group)) {
@@ -629,8 +636,11 @@ ${FRAME_QUESTION_SCRIPT}
     } finally {
       form.applying = false;
     }
+    if (!live && !form.locked) keepUnheld(answers);
+    drawKept();
     if ((applied.length > 0 || unshown) && form.on) readForm();
   }
+${FRAME_KEPT_SCRIPT}
 ${FRAME_TAG_SCRIPT}
   // The field under a Something else row: the app's own, with no name, so
   // its words ride the row's question as "written" and never a question of
@@ -791,6 +801,7 @@ ${FRAME_TAG_SCRIPT}
       };
       document.addEventListener("input", checkAll, true);
       document.addEventListener("input", touch, true);
+      document.addEventListener("input", function (event) { noteTyped(event.target); }, true);
       // The captain's words in a preview's field outrank a setting waiting on them.
       document.addEventListener("input", function (event) {
         if (form.filling || form.applying || !event.target || !takesWords(event.target)) return;
