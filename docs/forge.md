@@ -2202,6 +2202,7 @@ whatever the host requires").
 | Bitbucket Data Center | a vetoed merge's reviewers by their typed status (`NEEDS_WORK`, `UNAPPROVED`); no reviewer to name is unknown, since the veto's words are never parsed |
 
 Every reading of the task's own pull request keeps the fact on its delivery (`delivery.pullReview`, `observePullReview`, `src/core/orchestrator/pullReviews.ts`), keyed by number and version: the check watch's read, `check_change`, the quiet comments read and every merge read.
+A pull request the task opened as a draft remains its own for later review reads after its task branch is renamed; selecting another request does not transfer ownership.
 A clean reading drops it; a reading with no fact keeps the last one.
 At green, the merge card's button reads "Merge once approved" while the kept fact for the offered version is required or a changes request; pending or failed checks keep their own words first.
 The fact strip adds an Approval state beside the crew's Review: who it waits on (code owners marked), who asked for changes, or that no one is asked yet.
@@ -2211,6 +2212,7 @@ While it waits, the task rests under Waiting on others, its word naming the revi
 A changes request while no runbook reads the pull request's comments tells the captain once, in Activity, that turning on the Pull request comments runbook lets the crew answer them; until then the crew waits for the captain's word.
 The crew is told to show the merge card at green with a review still pending, and to push nothing just to update the branch while it waits unless the host reads it behind.
 Evidence: each provider's forge test (`githubForge.test.ts`, `gitlabForge.test.ts`, `bitbucketForge.test.ts`, `dataCenterForge.test.ts`) maps real-shaped answers; `pullReviews.test.ts` holds what is kept and the one runbook line; `settleCardFacts.test.ts` holds the Approval line; `settleService.keptMerge.test.ts` holds the wait's words and its reads; `changeMerge.test.ts` holds the skipped review's Activity line; `settleOwners.keptMergeReview.test.ts` holds the button's words, an administrator's merge at once, the wait, the task's rest, the merge once approved, and the bounded check that, for a sign-in that cannot skip the review, a merge goes only after the click and the host's approval, at the approved version; `tests/e2e/request-merge.spec.ts` ("a review the host requires ...") runs it against the GitHub stand-in.
+Renamed-branch reviewer facts and the host's ready-state update are covered by `pullReviews.test.ts`.
 
 ### A project whose merges need a review
 
@@ -2226,6 +2228,7 @@ An off the person set is kept: no reading turns it on again, and a switch set wh
 A read that fails opens the pull request ready, as before.
 
 While the record is on, `open_change` opens the crew's own new pull request as a draft (GitHub's draft, GitLab's `Draft:` title, Bitbucket's draft) and keeps `delivery.reviewDraft`: its number and whether its host last read it a draft (`observePullReview`).
+A branch renamed from the task's own with `git branch -m` counts as the task's own here; any other branch opens as it does without the record.
 It keeps the record as soon as the host answers the opening, before the story is read back, so a read-back that fails leaves the draft recorded.
 An opening whose answer never came has no number to keep: the next `open_change` finds the draft carrying the story, reconciles it and keeps the record then.
 Only the app's own opening counts, so a draft that already existed when the story was first written stays one for "Sending an existing draft without approving its merge" below.
@@ -2324,6 +2327,7 @@ a GitHub administrator's card drawn before the review could be read among them;
 a reviewer the captain names in a reply,
 and the reviewer's approval to one merge of the approved version;
 `tests/e2e/request-merge.spec.ts` learns the record from the first pull request held for a review and merges an administrator's draft at once.
+The renamed-branch journey in `tests/e2e/review-draft.spec.ts` covers retained reviewers, sign-in bypass and the matching card action.
 
 ### Sending an existing draft without approving its merge
 
