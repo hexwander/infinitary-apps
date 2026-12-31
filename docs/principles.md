@@ -209,6 +209,17 @@ No validator's raw output reaches an agent: one translator words every schema re
 
 The iOS app and the Android app may adapt how things work and where they appear, but anything new needs a deliberate design decision the captain approves first (`docs/ios.md`, `docs/android.md`).
 The captain's approval of INF-10335's Android plan extended the rule from the iOS app to both phone apps.
+
+A setting or prompt that reaches a computer’s window must not leave people who use only a phone behind unnoticed.
+For every view request the phone contract does not give the phones,
+[the phone gap ledger](phone-request-gaps.json) names why:
+the request is deliberately refused,
+the first mate can do it when asked,
+a command does it,
+a named task takes it on,
+or it is not needed with only a phone.
+`pnpm check:quick` rejects missing reasons and reasons for requests that the phones now have or that leave the view contract.
+
 An approved exception is recorded here with its decision, and each holds on both phone apps.
 
 - **Home Screen widget (INF-7404's approved plan, piece 1).**
