@@ -268,6 +268,21 @@ describe("a task set at its start to merge by itself under a direction", () => {
     expect(h.forge.merges).toEqual([]);
   });
 
+  // INF-24646: leave to merge only into a branch beside the main line leaves the merge to the captain.
+  it("keeps the card for the captain when the direction set at start lets changes merge only beside the main line", async () => {
+    const { h, card } = await offered(
+      "none",
+      { value: "none", outcome: "answered" },
+      { [FIXES.id]: "permits-elsewhere" },
+    );
+    await vi.waitFor(() => expect(card()?.actions.length).toBeGreaterThan(0));
+    expect(card()?.body).toContain(
+      "Your direction d:d-meter-fixes lets changes merge without you only into a branch other than the main branch. The app leaves every merge under it to you.",
+    );
+    expect(marked(card()?.body)).toEqual([{ id: "d:d-meter-fixes", revision: 2 }]);
+    expect(h.forge.merges).toEqual([]);
+  });
+
   it.each([
     [
       "forbids every merge",
@@ -550,6 +565,12 @@ describe("an approval standing at an update's first start, before any direction'
       "set at start",
       "says nothing about merging",
       "nothing",
+      ended("direction d:d-meter-fixes leaves this merge to you"),
+    ],
+    [
+      "set at start",
+      "permits merges only beside the main line",
+      "permits-elsewhere",
       ended("direction d:d-meter-fixes leaves this merge to you"),
     ],
     [

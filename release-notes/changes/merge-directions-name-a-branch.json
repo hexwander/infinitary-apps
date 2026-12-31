@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "merge-directions-name-a-branch",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Merge directions read the branch they name",
+      "body": "The app reads which branch your merge directions name. When a direction lets changes merge only into a branch other than your project's main branch, such as staging, every merge under it waits for your click, one into that branch included.",
+      "noPicture": "Only the merge card's usual line on why a change set to merge on its own waits reads differently.",
+      "docsSite": [
+        "projects"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

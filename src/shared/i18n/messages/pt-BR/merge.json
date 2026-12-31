@@ -82,6 +82,7 @@
   "mergeSetByFirstMate": "Definido pelo seu imediato para esta tarefa.",
   "mergeSetInProject": "Definido nos ajustes deste projeto.",
   "mergeStartHoldChanged": "Sua diretriz {id} mudou ou foi retirada depois que esta tarefa começou, então esta mesclagem pergunta a você.",
+  "mergeStartHoldElsewhere": "Sua diretriz {id} permite mesclar mudanças sem você apenas em um branch que não seja o principal. O app deixa com você cada mesclagem feita com base nela.",
   "mergeStartHoldRisk": "As classificações de risco desta mudança não atendem à regra de risco da sua diretriz {id}, então esta mesclagem pergunta a você.",
   "mergeStartHoldUnpermitted": "Sua diretriz {id} não diz que mudanças podem ser mescladas sem você, então esta mesclagem pergunta a você.",
   "mergeStartHoldUnread": "O modelo de decisão não tem uma leitura clara do que sua diretriz {id} diz sobre mesclagens, então esta mesclagem pergunta a você.",
@@ -93,5 +94,6 @@
   "mergeWordsBansSome": "Uma diretriz proíbe ao app algumas mesclagens.",
   "mergeWordsNothing": "Uma diretriz não diz quem mescla.",
   "mergeWordsPermits": "Uma diretriz permite mesclar algumas mudanças sem perguntar a você.",
-  "mergeWordsPermitsBansSome": "Uma diretriz permite mesclar algumas mudanças sem perguntar a você e proíbe outras."
+  "mergeWordsPermitsBansSome": "Uma diretriz permite mesclar algumas mudanças sem perguntar a você e proíbe outras.",
+  "mergeWordsPermitsElsewhere": "Uma diretriz permite mesclar mudanças sem perguntar a você apenas em um branch que não seja o principal."
 }

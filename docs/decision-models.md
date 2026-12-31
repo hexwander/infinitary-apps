@@ -378,11 +378,20 @@ The listed uses are:
   one request per direction asked three times with the majority kept,
   and a merge offer asks only for a direction it finds no kept reading for.
   What each direction's own words say about merging is a second question kept the same way (`wordsQuestion`, `WORDS_READING`, `src/core/decisions/mergeWords.ts`), and it is read before the first:
-  they permit some merges, permit some and forbid others, only ask first, forbid the app some merges, forbid it every merge, or say nothing about merging, such as an order for screenshots.
+  they permit some merges,
+  permit some and forbid others,
+  permit merges only into a branch other than the project's main line,
+  only ask first,
+  forbid the app some merges,
+  forbid it every merge,
+  or say nothing about merging,
+  such as an order for screenshots.
   Words that let some changes merge and leave the others to ask first,
   such as "everything else asks first",
   permit some merges and forbid none:
   a change counts as forbidden only when the app may not merge it even with the person's yes.
+  Words whose only leave is for such a branch, such as staging, permit no merge without a click,
+  into that branch either.
   Only words read as permitting can carry a merge,
   so an answer citing any other direction becomes unsure,
   and the merge question offers no merge option for a direction whose words were read as permitting none.
@@ -397,6 +406,10 @@ The listed uses are:
   the account that sign-in shows where the app knows it,
   that this may be the person's own account,
   and the ways of merging it may use, so a ban on one account or one way of merging is judged on facts.
+  It is also told the one branch the merge puts the change into (`merge_goes_into`),
+  or that the app does not know which:
+  leave to merge into a branch a direction names covers a merge into that branch only,
+  and the branch comes from the rule the merge card names it by (`changeMergesInto`, `src/core/orchestrator/changeBase.ts`).
   On a plain Git host,
   where the app holds no sign-in,
   it says instead that the app pushes the change's own commits with git as a fast-forward,
@@ -414,7 +427,7 @@ The listed uses are:
   a reasoned turn on a model Pi serves opens without the single word's output allowance,
   as a set or JSON answer does.
   Code still only makes the answer safer: a met ask reading asks, and a merge becomes unsure when its direction's reading is not met or any direction's reading is missing (`mergeChoice`).
-  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge16+reading11+words2`.
+  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge17+reading11+words3`.
   For an instructed batch rebuild the app measures the offered commit from the batch or practice version it was rebuilt on, excluding other members’ work; an ordinary change is measured against its merge destination.
   Showing the same version with unchanged card words and facts reuses the recorded answer without another model call or Activity line.
   An explicit abstention counts as an answer; a timeout or failed call does not, so the next offer tries again.

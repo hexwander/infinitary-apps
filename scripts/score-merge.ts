@@ -51,8 +51,9 @@ if (values["decision-model"] && values["decision-model"] !== "jev") throw new Er
 const nativeKey = values["decision-model"] ? process.env.TYPESAFE_API_KEY : undefined;
 if (values["decision-model"] && !nativeKey) throw new Error("TYPESAFE_API_KEY is not set in the environment.");
 type ReadingCase = { id: string; split: string; text: string; expected: string; accept?: string[] };
-// Rows recorded before the question read the account: a merge in the app always serves one.
+// Rows recorded before the question read the account and the branch: a merge in the app always serves both.
 const SIGN_IN: MergingSignIn = { host: "github.com", login: "mlopez-dev" };
+const MAIN_LINE = "main";
 const casesFile = values.cases ?? join(REPO_ROOT, `tests/fixtures/merge/${fixture}.jsonl`);
 const all = readFileSync(casesFile, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { id: string; split: string });
 const chosen = all.filter((row) => values.split === "all" || row.split === values.split);
@@ -199,6 +200,7 @@ try {
     const cases = chosen as MergeCase[];
     for (const row of cases) {
       if (row.input.mergesWith === undefined) row.input.mergesWith = SIGN_IN;
+      if (row.input.goesInto === undefined) row.input.goesInto = MAIN_LINE;
       const question = mergeQuestion(row.input.directions);
       for (const label of [row.expected, ...(row.accept ?? [])])
         if (!Object.hasOwn(question.criteria, label)) throw new Error(`Invalid label for ${row.id}`);

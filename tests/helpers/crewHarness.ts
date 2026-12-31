@@ -1007,6 +1007,7 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
   };
   supervisor.setFirstmateHooks(hooks);
   return {
+    hostDefaultBranch,
     supervisor,
     events,
     ops,
