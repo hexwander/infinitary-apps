@@ -1393,8 +1393,10 @@ it moved the words' end while they ran at it.
 Words that rest part way through the ride go on to their end as everything comes back (`PhoneWordsHold.carry`),
 so no scroll rests with the foot cut by the card's edge.
 As the chrome returns there,
-that room stays until the return's own move ends (`PhoneMessageContext.chromeEndRoom`),
-so a reader at the end keeps the last line in place and the choices in view.
+that room, with 8 points and the top bar's height more (`PhoneMessageContext.returnRoom`),
+stays until the scroller is back at its height at rest (`PhoneMessageContext.chromeEndRoom`),
+so a reader at the end keeps the last line in place and the choices in view,
+however slow the return's first frames are.
 Hiding takes `--dur-med` on `--ease-out` and showing `--dur-quick` (`PhoneTheme.surfaceSeconds`, `PhoneTheme.quickSeconds`); with Reduce Motion each move is a fade.
 Nothing hides for a card overflowing its room by less than 120 points,
 or while VoiceOver or Switch Control is on,
@@ -1418,6 +1420,13 @@ so a finger keeps the line it touched,
 except that a returning bar pushes a camera and microphone row in sight down with it, so the row stays whole,
 a rebase making that move no travel (`PhoneChrome.rebase`);
 only a finger's drag and its coast count as travel (`PhoneMessageContext.readerScrolls`);
+at rest each of those moves goes on from the one place the words belong,
+kept until the reader's next touch,
+or until 0.3 seconds after the last of those moves ended, when the card's own scrolls count again,
+never from where UIKit pulled them meanwhile;
+only the card the chrome stepped aside for moves (`PhoneMessageContext.edgesMoveWords`),
+so the next card a swipe reveals stands at its top;
+a scroller that runs on under the bar, as on a phone on its side, stands still as the bar moves, and so do its words, which the bar only covers (`onScrollerTopChange`);
 a thread resting at its foot keeps the foot,
 and a turn of the phone or a new window size moves no words.
 Near the top, hiding waits until that move still leaves the words past the top's 8 points (`PhoneChrome.Reading.lift`).
@@ -2771,7 +2780,10 @@ and showing its author's words as a past card,
 INF-5531),
 `cards-end` (a long note scrolled to its end slowly and by a fast swipe,
 with and without a focused project's row under the top bar,
-its button whole wherever the bars are back),
+its button whole wherever the bars are back;
+the words staying at their end as the line about reaching the computer leaves;
+and a second long note, which comes while the first is read with the bars aside, showing from its very top,
+both paged to and, after a relaunch with Swipe to decide on, revealed by the swipe that decides the first),
 `cards-new-version` (a tap on Share new version of a crewmate's note, then the line that takes the button's place),
 `cards-copy` (a tap on a card's Copy putting its whole block of text to take out on the clipboard,
 pasted into the card's reply field to read it,
