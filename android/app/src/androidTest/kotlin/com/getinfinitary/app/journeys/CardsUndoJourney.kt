@@ -52,7 +52,7 @@ class CardsUndoJourney : CardBodyJourney() {
         requireVisible(By.res("card-title").text(slip), "the next card, up at once", 1_000)
         picture("tap-undo-waiting")
         tap(UNDO)
-        requireVisible(By.res("card-title").text(berth), "the card Undo brought back")
+        inFront(berth, "card-action-book-berth", "the card Undo brought back")
         assertTrue("Undo leaves once pressed\n${dump()}", waitForGone(UNDO))
         CardNodes.staysTrue(HOLD_PAST_MS, "The choice Undo took back reached the computer") {
             val state = tapState()
@@ -87,7 +87,7 @@ class CardsUndoJourney : CardBodyJourney() {
         requireVisible(UNDO, "Undo after the slipway's choice")
         home("tap-wait-change")
         assertEquals("Not sent: the card changed", requireVisible(By.res("swipe-not-sent"), "the line saying the changed card was not sent").text)
-        requireVisible(By.res("card-title").text(slip), "the changed card, back")
+        inFront(slip, "card-action-open-slip", "the changed card, back")
         requireAbsent(UNDO, "A dropped choice takes its Undo away")
         picture("tap-undo-changed")
         CardNodes.staysTrue(HOLD_PAST_MS, "The choice of the changed card reached the computer") {
@@ -116,12 +116,17 @@ class CardsUndoJourney : CardBodyJourney() {
         requireAbsent(By.res("card-pager-count"), "With no card left there is no count")
         picture("tap-undo-alone")
         tap(UNDO)
-        requireVisible(By.res("card-title").text(note), "the last card, brought back")
+        inFront(note, "note-done", "the last card, brought back")
         CardNodes.staysTrue(HOLD_PAST_MS, "The Got it Undo took back reached the computer") { "tap-note" in tapState().open }
         waitForShownBodyRevealed()
         press("note-done")
         waitForState("Got it closing the note once it goes") { "tap-note" !in it.open && "tap-note" !in it.aside }
         assertTrue("Undo leaves once the choice goes\n${dump()}", waitForGone(UNDO))
+    }
+
+    /** A card comes back scrolled where it was left, so on a short screen its title or its button is out of sight. */
+    private fun inFront(title: String, button: String, what: String) = eventually("Never came to the front: $what") {
+        device.hasObject(By.res("card-title").text(title)) || device.hasObject(By.res(button))
     }
 
     private fun press(tag: String) {
