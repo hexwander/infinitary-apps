@@ -259,7 +259,7 @@ describe("a computer's removal, over every folder among its working copies", () 
     const put: [what: string, dir: string, follows: Follows][] = [];
 
     for (const [n, [what, follows]] of Object.entries(COPIES).entries()) {
-      const task = `c0b1a${n.padStart(2, "0")}0`;
+      const task = `c0b1a${String(n).padStart(2, "0")}0`;
       const cwd = copies.dir(task);
       if (what.startsWith("the app's copy") || what.endsWith("was moved")) {
         await copies.prepare(task, { origin });
