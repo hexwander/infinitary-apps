@@ -221,6 +221,31 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
+    // These journeys import keyboard.ts or voiceMoves.ts, one import short of the parts of the
+    // command table that only keyboardCommands.ts imports.
+    paths: ["src/shared/keyboardCardCommands.ts", "src/shared/keyboardMessageCommands.ts"],
+    specs: [
+      "batch-panel-controls.spec.ts",
+      "batch-panel-left-out.spec.ts",
+      "batch-panel.spec.ts",
+      "card-find.spec.ts",
+      "card-keyboard.spec.ts",
+      "key-reminder.spec.ts",
+      "keyboard-moves.spec.ts",
+      "keyboard-presets.spec.ts",
+      "keyboard-regions.spec.ts",
+      "keyboard-settings.spec.ts",
+      "live-voice-moves.spec.ts",
+      "now-collapse.spec.ts",
+      "panel-cards.spec.ts",
+      "runbook-panel.spec.ts",
+      "task-files-tab.spec.ts",
+      "task-tag-keys.spec.ts",
+      "two-key-hint.spec.ts",
+    ],
+    request: true,
+  },
+  {
     // The launch helper is over the importer cap; these two journeys exercise the
     // setup that broke in INF-16587 (Dec 28 audit).
     paths: ["tests/e2e/launch.ts"],
