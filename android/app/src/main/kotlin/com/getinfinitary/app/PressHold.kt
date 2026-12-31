@@ -68,8 +68,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.math.max
 
-/** A card's press, built when its button, throw or menu pick asked and sent when called. */
-typealias CardSend = suspend () -> Unit
+/**
+ * A card's press, built when its button, throw or menu pick asked and sent when called. `giveBack` is for one held for
+ * Undo that never goes: what it carries is still in its card's field, unless the question left with that field.
+ */
+class CardSend(val giveBack: () -> Unit = {}, private val send: suspend () -> Unit) {
+    suspend operator fun invoke() = send()
+}
 
 /**
  * The choice Home holds for 4 seconds with Undo (primitives/predicted-changes.md, "The wait before a send"), one for the
@@ -157,6 +162,7 @@ internal class PressHold(private val session: PhoneSession, private val scope: C
     private fun dropped(effect: PhoneSwipeHold.Effect<CardSend>, cards: List<PhoneCard>) {
         val (entry, why) = effect as? PhoneSwipeHold.Effect.Dropped ?: return
         timer?.cancel()
+        entry.payload.giveBack()
         notSent = when (why) {
             PhoneSwipeDropReason.Changed -> PhoneMessages.`phoneCardsSwipeNotSentChanged`()
             PhoneSwipeDropReason.Closed -> PhoneMessages.`phoneCardsSwipeNotSentClosed`()
