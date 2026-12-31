@@ -241,7 +241,12 @@ export const PENDING_RESPONSES_END = "\nEnd pending response requests.";
 export type WakeCard = { id: string; word: string; title: string };
 
 /** A decision a crewmate withdrew itself, as a report wake names it (INF-2828). */
-export type WakeWithdrawn = { id: string; title: string };
+export type WakeWithdrawn = {
+  id: string;
+  title: string;
+  /** It asked the captain for a yes the app keeps, and had no answer yet (#2906). */
+  consent?: true;
+};
 
 /** A task a crewmate filed during its turn (cards/tasks/agents P0, WI-4). */
 export type WakeFiled = {

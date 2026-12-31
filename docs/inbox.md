@@ -581,6 +581,7 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
   an unstarted wait,
   an unread proof or Careful version,
   a stall,
+  a consent card its crewmate closed unanswered (`WakeWithdrawn.consent`, outside #2906),
   or the captain's own words.
   So do a blocked review, a missing verdict and an answer the first mate asked for.
   A wake kind or a report fact the rule does not know goes at once, so one added later never waits by accident.

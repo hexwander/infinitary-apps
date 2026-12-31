@@ -701,6 +701,9 @@ INF-2828 is why the host says so: a crewmate wrote the captain's approval of its
 `close_card` on a decision answers its author with the record's ending (`WITHDRAWN_UNCHOSEN`): the captain chose none of its actions, and its record ends as the withdrawal.
 A crewmate's withdrawals of its decisions are kept for the turn (`TaskRuntime.withdrawnThisTurn`), and the report wake that ends the turn names each one after the report, saying the captain chose none of its actions.
 A by-key `tasks` read names who ended each card in `decisions` (`by`) and how (`data.how`), so a later reader tells the captain's choice from its author's withdrawal, even a choice whose declared id is the withdrawal's own `closed`.
+A card that asked for a yes the app keeps reads as withdrawn by its crewmate wherever an agent reads it,
+and its withdrawal wakes the first mate at once (`docs/delivery-rigor.md`,
+"Where a consent card stands").
 Nothing reads the report's words; the fact sits beside them, and the host refuses no withdrawal, since a question the captain answered elsewhere is still withdrawn this way.
 
 ## Revising a card
