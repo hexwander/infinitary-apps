@@ -188,9 +188,12 @@ export type MergeActor = "captain" | "firstmate" | "app";
  *   A decision to ask or the crewmate's asksFirst keeps the merge for a click;
  *   a stale grant cannot fall through to the project policy.
  *
- * A Careful task's merge of a pull request named by its number, whoever
- * asks but the captain, passes only once live proof is accepted at that
- * version or the captain waived it (docs/forge.md, "A requested merge").
+ * A Careful task's merge of a pull request named by its number passes only
+ * once live proof is accepted at the version it sends or the captain waived
+ * it, unless the captain clicks it or their words let the first mate's merge
+ * through as above (docs/forge.md, "A requested merge"). `sends` names that
+ * pull request and version where the caller holds them; the rest is read
+ * from the task's current change.
  *
  * Sending an untracked draft for review never passes the first mate or the app.
  * The captain must make a separate merge decision after the handoff.
@@ -211,6 +214,7 @@ export function mergeGate(
   actor: MergeActor,
   asksFirst?: string,
   scope?: { review?: string; head?: string; decision?: number | null },
+  sends?: MergeSends,
 ): SettleRefusal | undefined {
   if (actor === "captain") return undefined;
   const handoff = !scope?.review && mergeHandoff(record.delivery);
@@ -288,8 +292,10 @@ export function mergeGate(
     scope?.decision === decision.row;
   const asks = asksFirst ?? open?.asksFirst ?? (ask ? `d:${ask}` : undefined);
   const permitted = typeof scope?.decision === "number" ? grant : host.taskAutonomy(record.id);
-  const unproved = byNumber(record, scope) && !proofPasses(host, record, at);
-  if (!hold && !asks && !open?.held && permitted && !unproved) return undefined;
+  const unproved =
+    byNumber(record, scope?.review, sends) && !proofPasses(host, record, sends?.head ?? at);
+  const passes = !hold && !asks && !open?.held && permitted;
+  if (passes && !unproved) return undefined;
   const task = { id: record.id, key: record.key || record.id, title: record.title };
   const verb = mode === "merge-pr" ? "Merging the pull request for" : "Merging";
   const repo = record.repoId ? host.repos.get(record.repoId) : undefined;
@@ -333,16 +339,25 @@ export function mergeGate(
     task,
     tasks: [],
     ways,
-    text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${pointer} ${inSeatCommands(softHoldWords("asks-first", "firstmate"))}`,
+    text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${pointer} ${inSeatCommands(softHoldWords(passes ? "proof" : "asks-first", "firstmate"))}`,
+    ...(passes ? { unproved: true as const } : {}),
   };
 }
 
+/** The pull request and version a merge sends, as its card's offer or its approval names them. */
+export type MergeSends = { repoId?: string; branch?: string; head?: string };
+
 /**
- * Whether the merge is of a pull request named by its number: the one `scope`
- * names, else the one the task selected, which a merge naming none sends.
+ * Whether the merge is of a pull request named by its number: one a review
+ * names, else any but the task's own, read from what the merge sends or, where
+ * that is not known, from the task's current change.
  */
-function byNumber(record: TaskRecord, scope?: { review?: string }): boolean {
-  return Boolean(scope && "review" in scope ? scope.review : record.delivery?.checkTarget);
+function byNumber(record: TaskRecord, review?: string, sends?: MergeSends): boolean {
+  if (review) return true;
+  if (!sends?.branch) return Boolean(record.delivery?.checkTarget);
+  return (
+    sends.branch !== record.branch || (sends.repoId !== undefined && sends.repoId !== record.repoId)
+  );
 }
 
 /** Whether the task's care asks for no proof at `at`, its proof is accepted there, or the captain waived it. */

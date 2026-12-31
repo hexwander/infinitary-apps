@@ -757,7 +757,8 @@ export class KeptApproval {
    * for the captain, or by the app when its own approval no longer passes
    * the merge gate because the task no longer merges on its own (INF-2744),
    * which holds nothing; `invalidated` when the approved work or pull
-   * request is no longer the one he approved; `superseded` by a new merge
+   * request is no longer the one he approved, or its live proof is not
+   * accepted (`KeptMerge.runFront`); `superseded` by a new merge
    * card or click. The generation advances, so a run already under way
    * stops before it sends anything. Only `options.holds` holds the task's
    * merge for the captain. `options.newerVersion` keeps that a version the

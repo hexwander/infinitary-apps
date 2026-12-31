@@ -207,7 +207,7 @@ it("reads a kept opening again as it is sent, when its branch became the task's 
   }
 });
 
-it("holds an opening that names an approved check to exactly that call", async () => {
+it("puts an opening that names an approved check through that check, sending nothing once it refuses", async () => {
   const f = await fixture({
     beforeValidationWrite: async () => {
       throw new Error("The call differs from the one the person approved.");

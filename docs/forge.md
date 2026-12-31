@@ -2078,7 +2078,9 @@ Its `merge` effect says what follows the merge, `after: close` or `after: contin
 Any open pull request there may be named, whoever opened it: naming it makes it one of the task's changes (INF-2490, [changes](../primitives/changes.md)), never one of its own pull requests, so it never holds the task's close as done (docs/task-record.md, "One close as done").
 Preparing the review grants no approval and merges nothing.
 At Careful, merging without asking counts for a pull request named by its number only once live proof is accepted at that version, or the captain accepted its gap or waived the proof;
-until then the merge card waits for the captain's click, and a first mate merge is refused (`mergeGate`).
+until then the merge card waits for the captain's click, and a first mate merge is refused (`mergeGate`), unless the captain's own words to merge are recorded as passing `asks-first`.
+The pull request is the one the card's offer or the approval names, and the version the one being sent, so a repair that carried an approval the app gave needs its own accepted proof.
+An approval the app gave that loses its proof ends alone, says so and gives its card the buttons back; the task's other approvals stand.
 `src/core/orchestrator/carefulMergeByNumber.bounded.test.ts` tries every care, setting, asker and state of the proof.
 Its gate and its click read the checks with the pull request's base branch,
 so a check that branch requires and that has not reported holds it as it holds the task's own change;

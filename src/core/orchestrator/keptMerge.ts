@@ -245,11 +245,30 @@ export class KeptMerge {
       return true;
     }
     if (authorization.issuer !== "captain") {
-      const held = this.settle.mergeRefusal(record, "merge-pr", "app", undefined, {
-        review: authorization.review?.id,
-        head: authorization.approvedHead,
-        decision: authorization.direction?.row,
-      });
+      const { repoId, branch } = authorization.target;
+      const held = this.settle.mergeRefusal(
+        record,
+        "merge-pr",
+        "app",
+        undefined,
+        {
+          review: authorization.review?.id,
+          head: authorization.approvedHead,
+          decision: authorization.direction?.row,
+        },
+        { repoId, branch, head: candidateHead(authorization) },
+      );
+      if (held?.unproved) {
+        // The task still merges on its own, so its other approvals stand.
+        this.approvals.endAuthorization(
+          taskId,
+          "invalidated",
+          saidPart("recordNoteMergeWhyNoLiveProof"),
+          { givesBack: true },
+        );
+        this.reportEnded(taskId, title);
+        return true;
+      }
       if (held) {
         // An update that changed the question holds a setting's merge on what its answer never
         // weighed, so it is asked again at this version before anything ends.
