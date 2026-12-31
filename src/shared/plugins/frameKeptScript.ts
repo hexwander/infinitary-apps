@@ -30,16 +30,20 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
   function bare(text) {
     return String(text).replace(/\\s+/g, "");
   }
-  // Whether a setting, or a value anywhere inside one, is just these words. A
-  // number may have gained its unit there, and a one-line field drops line breaks.
-  function isIn(setting, text) {
-    if (setting && typeof setting === "object") return Object.keys(setting).some(function (key) { return isIn(setting[key], text); });
-    return bare(setting) === bare(text) || (!isNaN(text) && parseFloat(setting) === Number(text));
+  // Whether a value, or one anywhere inside it, is just these words: a
+  // one-line field drops line breaks, and a setting's number may have gained a
+  // unit. \`plain\` text a person sent takes no such number: an unsent 3 is not
+  // a sent "3 days".
+  function isIn(value, text, plain) {
+    if (value && typeof value === "object") return Object.keys(value).some(function (key) { return isIn(value[key], text); });
+    if (bare(value) === bare(text)) return true;
+    var number = plain || isNaN(text) ? null : /^([+-]?[\\d.]+)([a-z]{1,4}|%)?$/i.exec(String(value).trim());
+    return Boolean(number) && Number(number[1]) === Number(text);
   }
-  function holdsText(value, text) {
-    if (isIn(value, text)) return true;
+  function holdsText(value, text, plain) {
+    if (isIn(value, text, plain)) return true;
     try {
-      return isIn(JSON.parse(value), text);
+      return isIn(JSON.parse(value), text, plain);
     } catch (error) {
       return false;
     }
@@ -49,14 +53,16 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
   function wasSent(text) {
     return Object.keys(form.carried).some(function (name) {
       var sent = form.carried[name];
-      return starts(name, SENT) && Array.isArray(sent.labels) && sent.labels.some(function (words) { return holdsText(words, text); });
+      return starts(name, SENT) && Array.isArray(sent.labels) && sent.labels.some(function (words) { return holdsText(words, text, true); });
     });
   }
-  function keepWords(text) {
-    if (!text.trim() || wasSent(text)) return;
+  function textKey(text) {
     var hash = 2166136261;
     for (var i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
-    form.kept[KEPT + (hash >>> 0).toString(36) + "-" + text.length] = text;
+    return (hash >>> 0).toString(36) + "-" + text.length;
+  }
+  function keepWords(text) {
+    if (text.trim() && !wasSent(text)) form.kept[KEPT + textKey(text)] = text;
   }
   function wordsEntry(name, text) {
     if (!text.trim()) return { name: name, values: [], changed: false };
@@ -188,7 +194,13 @@ export const FRAME_KEPT_SCRIPT = `  // A field whose words a person reads back: 
         return;
       }
       if (starts(name, TYPED + "#") && !wasSent(text) && inSetting(groups, text)) {
-        if (!takesBack(groups, text)) return;
+        // Held with no field of this version showing them: named by the
+        // words, since another field may stand at their old place now.
+        if (!takesBack(groups, text)) {
+          var held = TYPED + "#" + textKey(text);
+          if (held === name) return;
+          carry(wordsEntry(held, text));
+        }
       } else keepWords(text);
       carry({ name: name, values: [], changed: false });
     });

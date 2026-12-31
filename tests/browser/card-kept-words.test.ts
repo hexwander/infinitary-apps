@@ -360,6 +360,52 @@ test.each([
   expect((await seen()).kept).toEqual(["Harbour news"]);
 });
 
+/** A preview that never shows its hidden setting again in its own field. */
+const FORGETS = previewed("input", HIDES);
+
+test("words a preview's setting holds outlive ones typed later in another field at their place", async () => {
+  await show(FORGETS);
+  await enter("#title", "Harbour news");
+  await show(`<input id="other">${FORGETS}`);
+  expect(await seen()).toEqual({ kept: [], fields: ["", ""] });
+  await enter("#other", "The regatta");
+  await show("<p>Settled.</p>");
+  expect((await seen()).kept.toSorted()).toEqual(["Harbour news", "The regatta"]);
+});
+
+const holding = (value: string) => `<input type="hidden" name="look" value='${value}'>`;
+test.each([
+  ["a sentence", "3", "3 days is fine", ["3"]],
+  ["a date", "2026", "2026-12-31", ["2026"]],
+  ["a date inside one", "2026", '{"when":"2026-12-31"}', ["2026"]],
+  ["the number and its unit", "3", '{"size":"3px"}', []],
+])("a typed number beside a setting that holds %s", async (_, typed, value, kept) => {
+  const version = `<input id="count">${holding(value)}`;
+  await show(version);
+  await enter("#count", typed);
+  await show(version);
+  expect((await seen()).kept).toEqual(kept);
+});
+
+test.each([
+  ["a sentence", "3", "3 days is fine", ["3"]],
+  ["a date", "2026", "2026-12-31", ["2026"]],
+  ["another number", "3.0", "3", ["3.0"]],
+  ["a setting with a date in it", "2026", '{"when":"2026-12-31"}', ["2026"]],
+  ["a setting with the number and its unit", "3", '{"size":"3px"}', []],
+  ["a setting that is the words alone", "Harbour news", '"Harbour news"', []],
+])("a typed text after a reply that sent %s", async (_, typed, taken, kept) => {
+  await show('<input name="q">');
+  await enter("[name=q]", typed);
+  tell({
+    type: "fill",
+    answers: [{ name: `${SENT_WORDS_ANSWER}r`, values: [], labels: [taken], changed: true }],
+  });
+  await expect.poll(() => draft?.some((a) => a.name === `${SENT_WORDS_ANSWER}r`)).toBe(true);
+  await show("<p>Settled.</p>");
+  expect((await seen()).kept).toEqual(kept);
+});
+
 test("words in a preview's field staged under its own name are kept once it is gone", async () => {
   await show(
     `<input name="title"><script>var field = document.querySelector("input"); field.addEventListener("input", function () { inf.stage("title", field.value); });</script>`,
