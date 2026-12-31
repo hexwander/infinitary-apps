@@ -63,6 +63,14 @@ const CASES = andThen([], NARROW).flatMap((first) => [
   first,
   ...(first[0]?.end === "later" ? [] : [NARROW, WIDER]).flatMap((covers) => andThen(first, covers)),
 ]);
+/** Every order once, by its first round and what its second ask covers, so no one test plays more than 19. */
+const GROUPS = new Map<string, Round[][]>();
+for (const order of CASES) {
+  const [first, second] = order;
+  const asked = second?.covers === WIDER ? "asked again for more" : "left, or asked the same again";
+  const group = `first ask ${first?.end}${first?.takesBack ? ", taken back" : ""}, ${asked}`;
+  GROUPS.set(group, [...(GROUPS.get(group) ?? []), order]);
+}
 
 function ruled(done: readonly Round[]) {
   const last = done.at(-1) as Round;
@@ -81,7 +89,8 @@ async function played(done: readonly Round[]) {
     title: "Check the tablet screens",
     intent: intentOf("check the tablet screens"),
   });
-  await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+  // The wait polls on the real clock, 50 ms apart by default, for every order played.
+  await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1), { interval: 1 });
   const spec = h.specs[0];
   if (!spec?.onCard || !spec.onCloseCard) throw new Error("the crewmate has no card doors");
   const id = `card-${taskId}-emulator`;
@@ -127,9 +136,9 @@ async function played(done: readonly Round[]) {
 }
 
 describe("a consent card's standing after every order of asks and answers", () => {
-  it.each(EACH_END)("reads a yes exactly when the app keeps it, first ask %s", async (first) => {
+  it.each([...GROUPS])("reads a yes exactly when the app keeps it: %s", async (_, orders) => {
     expect(CASES).toHaveLength(206);
-    for (const done of CASES.filter((rounds) => rounds[0]?.end === first)) {
+    for (const done of orders) {
       const { state, by } = ruled(done);
       const kept = keptAfter(done);
       const { row, card } = await played(done);
