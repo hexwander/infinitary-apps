@@ -52,7 +52,6 @@ vi.mock("./combine", async (importOriginal) => {
       const input = { ...given, at: AT };
       return steps.wait(["combine", steps.context, input], () => actual.combine(input));
     },
-    fetchDefault: () => steps.wait(["fetchDefault", steps.main], async () => steps.main),
     contains: waited("contains", actual.contains),
     markLanded: waited("markLanded", actual.markLanded),
     readable: waited("readable", actual.readable),
@@ -64,6 +63,11 @@ vi.mock("./combine", async (importOriginal) => {
       steps.wait(["pushRef", input.repoDir, input.head], () => actual.pushRef(input)),
   };
 });
+
+vi.mock("./stackReplay", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./stackReplay")>()),
+  fetchDefault: () => steps.wait(["fetchDefault", steps.main], async () => steps.main),
+}));
 
 vi.mock("./recommitted", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./recommitted")>();
