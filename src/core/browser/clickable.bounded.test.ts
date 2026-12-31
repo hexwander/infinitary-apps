@@ -114,7 +114,8 @@ function wordsIn(node: BrowserNode, nodes: readonly Built[]): string[] {
 
 // The rule: every word of a page still reads, what the captain typed and a
 // hidden key never do, each part that shows the hand around something to read
-// has a ref, a hidden key keeps its own, and every ref in or around a human
+// has a ref, and so has each clickable one with nothing in it, as an icon a
+// style draws; a hidden key keeps its own, and every ref in or around a human
 // check carries the check.
 it("reads every page of up to four parts with all its words, no more, and a ref for each row", () => {
   let pages = 0;
@@ -147,7 +148,10 @@ it("reads every page of up to four parts with all its words, no more, and a ref 
           expect.unreachable(`${ref} twice: ${said()}`);
       }
       for (const node of nodes) {
-        const shows = node.clickable === "hand" && wordsIn(node, nodes).length > 0;
+        const shows =
+          node.clickable !== undefined &&
+          (node.childIds.length === 0 ||
+            (node.clickable === "hand" && wordsIn(node, nodes).length > 0));
         const key = node.name.endsWith(KEY) && node.role === "StaticText" && !node.inLeaf;
         if ((shows || key) && !refOf(node)) expect.unreachable(`no ref on ${node.id}: ${said()}`);
       }

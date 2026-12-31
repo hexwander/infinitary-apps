@@ -6,7 +6,9 @@
  *
  * Two facts tell: the pointer the page shows over an element, and a click
  * listener of its own. The outermost element that shows the hand is the row;
- * what is inside it only inherits the hand. A listener with no hand may as
+ * what is inside it only inherits the hand, unless it is an entry: a menu or
+ * a table's body may show the hand and listen for all its rows at once, and
+ * one ref for them all would press the first. A listener with no hand may as
  * well watch a whole part of the page, so such an element counts only while
  * it holds one row's worth of words.
  */
@@ -112,10 +114,16 @@ const GROUP_ROLES = new Set([
 const ITEM_TAGS = new Set(["LI", "TR"]);
 const ITEM_ROLES = new Set(["listitem", "row"]);
 
+/** One thing too, though it may stand alone. */
+const CARD_TAGS = new Set(["ARTICLE", "FIGURE"]);
+
+const PICTURE_TAGS = new Set(["IMG", "SVG", "CANVAS"]);
+
 /** How far a wrapper reaches past the one thing in it and still is only that thing's wrapper, in pixels. */
 const WRAPPER_EDGE = 8;
 
 type Box = { x: number; y: number; width: number; height: number };
+type Span = Pick<Box, "y" | "height">;
 
 /** What one document of a snapshot says of its elements, by their place in it. */
 class ClickableDocument {
@@ -126,6 +134,11 @@ class ClickableDocument {
   private readonly inside: number[][] = [];
   /** Hidden from screen readers or made inert, so the outline reads nothing of it. */
   private readonly unread: boolean[] = [];
+  private readonly shown: boolean[] = [];
+  /** The first element of each id, which a label's `for` names. */
+  private readonly named = new Map<string, number>();
+  private readonly labels = new Map<number, boolean>();
+  private readonly entries = new Map<number, ReadonlySet<number>>();
   private readonly editable: readonly (number | undefined)[];
   private readonly drawn: (at: number) => boolean;
   private readonly style: ReturnType<typeof stylesIn>;
@@ -150,7 +163,12 @@ class ClickableDocument {
         (this.unread[up] ?? false) ||
         this.attribute(at, "aria-hidden") === "true" ||
         this.attribute(at, "inert") !== undefined;
+      const id = this.attribute(at, "id");
+      if (id && !this.named.has(id)) this.named.set(id, at);
     });
+    // Whether anything of an element is drawn: itself, or a part that reaches out of it.
+    for (let at = this.names.length - 1; at >= 0; at -= 1)
+      this.shown[at] = this.drawn(at) || this.childrenOf(at).some((child) => this.shown[child]);
     this.mark();
   }
 
@@ -160,6 +178,16 @@ class ClickableDocument {
 
   childrenOf(at: number): readonly number[] {
     return this.inside[at] ?? [];
+  }
+
+  /** Whether an element is the document's own root, which every page has and a dialog leaves in the tree. */
+  isRoot(at: number): boolean {
+    return this.names[at] === "HTML" || this.names[at] === "#DOCUMENT";
+  }
+
+  /** Whether the browser draws an element's list of options, rather than the page. */
+  isNativeList(at: number): boolean {
+    return this.names[at] === "SELECT";
   }
 
   /** Whether the outline may name an element: not one hidden from screen readers. */
@@ -220,27 +248,114 @@ class ClickableDocument {
     const hand: boolean[] = [];
     // An element with no box of its own (`display: contents`) hands its listener to what it holds.
     const handed: boolean[] = [];
-    this.names.forEach((_, at) => {
+    // Under a control's hand, or the whole page's, an entry says nothing new.
+    const taken: boolean[] = [];
+    // Inside one row, only rows of its own are told apart: its other lines are its words.
+    const single: boolean[] = [];
+    const entry: boolean[] = [];
+    this.names.forEach((name, at) => {
       const up = this.parentOf(at);
       const placed = this.boxes.has(at);
       const listens = listeners.has(at) || (handed[up] ?? false);
-      hand[at] = placed ? this.showsHand(at) : (hand[up] ?? false);
+      const shows = placed ? this.showsHand(at) : (hand[up] ?? false);
+      hand[at] = shows;
       handed[at] = !placed && listens;
-      if (!placed || !this.mayMark(at)) return;
-      const summary = this.names[at] === "SUMMARY";
-      if (summary || (hand[at] && !hand[up])) this.marks[at] = "hand";
-      else if (listens && this.takesPointer(at)) this.marks[at] = "listens";
+      taken[at] = shows && (taken[up] === true || this.page(at) || this.takesForItself(at));
+      single[at] = shows && (single[up] === true || this.item(at) || CARD_TAGS.has(name));
+      if (!placed) return;
+      const inherits = shows && hand[up] === true;
+      const oneOfSeveral =
+        inherits && !taken[up] && (this.item(at) || (!single[up] && this.entriesOf(up).has(at)));
+      const kind =
+        name === "SUMMARY" || (shows && !inherits) || oneOfSeveral
+          ? "hand"
+          : listens && this.takesPointer(at)
+            ? "listens"
+            : undefined;
+      if (!kind || !this.mayMark(at)) return;
+      this.marks[at] = kind;
+      entry[at] = oneOfSeveral;
     });
+    const holdsEntries: boolean[] = [];
     // Innermost first: what is inside an element is settled before the element itself.
     for (let at = this.names.length - 1; at >= 0; at -= 1) {
+      const up = this.parentOf(at);
+      if (up >= 0 && (entry[at] || (holdsEntries[at] && hand[at]))) holdsEntries[up] = true;
       if (this.marks[at] === undefined) continue;
       if (
         this.wraps(at) ||
         this.pressedByControl(at) ||
+        (holdsEntries[at] && !this.saysOwn(at)) ||
         (this.marks[at] === "listens" && this.watches(at))
       )
         this.marks[at] = undefined;
     }
+  }
+
+  private item(at: number): boolean {
+    return ITEM_TAGS.has(this.names[at] ?? "") || ITEM_ROLES.has(this.roleOf(at));
+  }
+
+  /** The page itself and what stands for it, whose hand is no one element's. */
+  private page(at: number): boolean {
+    return (
+      this.isRoot(at) ||
+      this.names[at] === "BODY" ||
+      this.names[at] === "MAIN" ||
+      this.roleOf(at) === "main"
+    );
+  }
+
+  /** Whether a click anywhere on an element is one press of it, unlike a list whose options the page draws. */
+  private takesForItself(at: number): boolean {
+    if (this.names[at] === "LABEL") return this.fieldTakes(at);
+    return this.control(at) && (this.roleOf(at) !== "listbox" || this.isNativeList(at));
+  }
+
+  /**
+   * The parts of an element that are each a thing of its own, as a menu's
+   * entries are: of one tag and one under another, two of them at least with
+   * the same first class. A card's title and text most often differ there,
+   * and stay one row. Paragraphs are one text.
+   */
+  private entriesOf(at: number): ReadonlySet<number> {
+    const known = this.entries.get(at);
+    if (known) return known;
+    const tags = new Map<string, Map<string, number[]>>();
+    for (const child of this.childrenOf(at)) {
+      const name = this.names[child] ?? "";
+      if (this.isText(child) || name === "P" || !this.boxes.has(child) || !this.shown[child])
+        continue;
+      if (/^(|inline)$/.test(this.style(child, "display"))) continue;
+      const first = this.attribute(child, "class")?.split(/\s+/)[0] ?? "";
+      const kinds = tags.get(name) ?? new Map<string, number[]>();
+      const alike = kinds.get(first) ?? [];
+      alike.push(child);
+      tags.set(name, kinds.set(first, alike));
+    }
+    const entries = new Set(
+      [...tags.values()]
+        .map((kinds) => [...kinds.values()])
+        .filter((kinds) => kinds.some((alike) => this.linesOf(alike) > 1))
+        .flat(2),
+    );
+    this.entries.set(at, entries);
+    return entries;
+  }
+
+  private linesOf(parts: readonly number[]): number {
+    return stacked(parts.flatMap((part) => this.boxes.get(part) ?? []));
+  }
+
+  /** Whether an element shows words or a picture outside every control, frame and row in it. */
+  private saysOwn(at: number): boolean {
+    return this.childrenOf(at).some((child) => {
+      if (this.isText(child)) return this.words(child) !== "" && this.drawn(child);
+      if (this.pressed(child)) return false;
+      return (
+        (PICTURE_TAGS.has(this.names[child] ?? "") && this.drawn(child)) || this.saysOwn(child)
+      );
+    });
   }
 
   private showsHand(at: number): boolean {
@@ -256,12 +371,7 @@ class ClickableDocument {
     if (NEVER_ROWS.has(name) || name.startsWith("::") || this.roleOf(at) === "main") return false;
     if (name === "#DOCUMENT" || this.editable[at] !== undefined) return false;
     if (name === "LABEL" && this.fieldTakes(at)) return false;
-    return !this.fillsPage(at) && this.shows(at);
-  }
-
-  /** Whether anything of an element is drawn: itself, or a part that reaches out of it. */
-  private shows(at: number): boolean {
-    return this.drawn(at) || (this.inside[at] ?? []).some((child) => this.shows(child));
+    return !this.fillsPage(at) && this.shown[at] === true;
   }
 
   /** Whether an element covers most of the page, or the whole of its window, as an app's root or a backdrop does. */
@@ -277,13 +387,20 @@ class ClickableDocument {
 
   /** Whether a label's own field is there to be clicked, which then says all the label does. */
   private fieldTakes(label: number): boolean {
+    const known = this.labels.get(label);
+    if (known !== undefined) return known;
+    const takes = this.fieldOf(label);
+    this.labels.set(label, takes);
+    return takes;
+  }
+
+  private fieldOf(label: number): boolean {
     const named = this.attribute(label, "for");
-    const fields = named
-      ? this.names.flatMap((_, at) => (this.attribute(at, "id") === named ? [at] : []))
-      : this.within(label).filter((at) =>
+    const field = named
+      ? this.named.get(named)
+      : this.within(label).find((at) =>
           /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(this.names[at] ?? ""),
         );
-    const [field] = fields;
     if (field === undefined || !this.control(field)) return false;
     const { width, height } = this.boxes.get(field) ?? { width: 0, height: 0 };
     return (
@@ -310,7 +427,7 @@ class ClickableDocument {
     const outer = this.boxes.get(at);
     let only = at;
     for (;;) {
-      const shown = (this.inside[only] ?? []).filter((child) => this.shows(child));
+      const shown = this.childrenOf(only).filter((child) => this.shown[child]);
       const [next] = shown;
       if (next === undefined || shown.length > 1 || !outer) return false;
       if (this.pressed(next)) {
@@ -324,7 +441,7 @@ class ClickableDocument {
   /** Whether an element stands in the middle of a control, where a click on that control presses it. */
   private pressedByControl(at: number): boolean {
     let up = this.parentOf(at);
-    while (up >= 0 && !this.control(up)) up = this.parentOf(up);
+    while (up >= 0 && !this.takesForItself(up)) up = this.parentOf(up);
     const outer = this.boxes.get(up);
     const inner = this.boxes.get(at);
     if (!outer || !inner) return false;
@@ -339,8 +456,8 @@ class ClickableDocument {
   private watches(at: number): boolean {
     const parts = [at, ...this.within(at)];
     if (parts.some((part) => this.group(part))) return true;
-    if (ITEM_TAGS.has(this.names[at] ?? "") || ITEM_ROLES.has(this.roleOf(at))) return false;
-    const blocks = new Map<number, { top: number; bottom: number }>();
+    if (this.item(at)) return false;
+    const blocks = new Map<number, Span>();
     for (const part of parts) {
       if (!this.isText(part) || !this.words(part) || !this.drawn(part)) continue;
       const box = this.boxes.get(part);
@@ -348,10 +465,11 @@ class ClickableDocument {
       let block = this.parentOf(part);
       while (block !== at && /^(|inline|contents)$/.test(this.style(block, "display")))
         block = this.parentOf(block);
-      const held = blocks.get(block);
+      const held = blocks.get(block) ?? box;
+      const y = Math.min(box.y, held.y);
       blocks.set(block, {
-        top: Math.min(box.y, held?.top ?? box.y),
-        bottom: Math.max(box.y + box.height, held?.bottom ?? box.y),
+        y,
+        height: Math.max(box.y + box.height, held.y + held.height) - y,
       });
     }
     return stacked([...blocks.values()]) > 1;
@@ -372,12 +490,12 @@ function reachesEdges(inner: Box, outer: Box): boolean {
 }
 
 /** How many lines blocks make one under another; blocks side by side are one line. */
-function stacked(blocks: { top: number; bottom: number }[]): number {
+function stacked(blocks: Span[]): number {
   let lines = 0;
   let bottom = Number.NEGATIVE_INFINITY;
-  for (const block of blocks.sort((a, b) => a.top - b.top)) {
-    if (block.top >= bottom) lines += 1;
-    bottom = Math.max(bottom, block.bottom);
+  for (const block of blocks.sort((a, b) => a.y - b.y)) {
+    if (block.y >= bottom) lines += 1;
+    bottom = Math.max(bottom, block.y + block.height);
   }
   return lines;
 }
@@ -387,85 +505,146 @@ function documentsOf(snapshot: PageSnapshot, window: PageSize): ClickableDocumen
   return (snapshot.documents ?? []).map((each) => new ClickableDocument(each, strings, window));
 }
 
+/** A clickable element the tree has no node for, and what stands around it. */
+type Missing = {
+  target: number;
+  kind: Clickable;
+  /** The next such element around it, before any the tree has. */
+  outer?: Missing;
+  /** The nearest element around it that the tree has; none where that is the root. */
+  holder?: number;
+};
+
 /**
  * Say of each node whether its page makes it clickable
- * (`BrowserNode.clickable`). The tree has no node for some of those, such as
- * a `span` that only shows the hand; one that holds words the tree reads
- * gets a node around them (`BrowserNode.added`). One that holds none gets
- * nothing: behind an open dialog the tree drops the whole page, which only
- * the snapshot still tells.
+ * (`BrowserNode.clickable`), and which lists of options the browser draws.
+ * The tree has no node for some clickable elements, such as a `span` that
+ * only shows the hand, so each gets one (`BrowserNode.added`): around what it
+ * holds, or, for an icon that holds nothing the tree reads, where it stands
+ * in the nearest element around it that the tree has. Never in the root:
+ * behind an open dialog the tree drops the whole page but that, and only the
+ * snapshot still tells of what is there.
  */
 export function applyClickable(
   nodes: readonly BrowserNode[],
   snapshot: PageSnapshot,
   window: PageSize,
 ): BrowserNode[] {
-  const marks = new Map<number, Clickable>();
-  const missing: { target: number; kind: Clickable; holds: Set<number> }[] = [];
   const inTree = new Set(nodes.map((node) => node.target));
+  const facts = new Map<number, Pick<BrowserNode, "clickable" | "nativeList">>();
+  const missing: Missing[] = [];
+  /** The innermost missing element around each one the tree has. */
+  const around = new Map<number, Missing>();
+  /** Where each element comes in its own document. */
+  const places = new Map<number, number>();
   for (const page of documentsOf(snapshot, window)) {
-    page.marks.forEach((kind, at) => {
-      const target = page.ids[at];
-      if (!kind || target === undefined || !page.reads(at)) return;
-      if (inTree.has(target)) marks.set(target, kind);
-      else missing.push({ target, kind, holds: new Set(topmost(page, at, inTree)) });
+    const within: Pick<Missing, "outer" | "holder">[] = [];
+    page.ids.forEach((target, at) => {
+      places.set(target, at);
+      const kind = page.reads(at) ? page.marks[at] : undefined;
+      const { outer, holder } = within[page.parentOf(at)] ?? {};
+      if (inTree.has(target)) {
+        if (outer) around.set(target, outer);
+        if (kind) facts.set(target, { clickable: kind });
+        if (page.isNativeList(at)) facts.set(target, { ...facts.get(target), nativeList: true });
+        within[at] = page.isRoot(at) ? {} : { holder: target };
+      } else if (kind) {
+        const each: Missing = {
+          target,
+          kind,
+          ...(outer ? { outer } : {}),
+          ...(holder === undefined ? {} : { holder }),
+        };
+        missing.push(each);
+        within[at] = { ...within[page.parentOf(at)], outer: each };
+      } else {
+        within[at] = within[page.parentOf(at)] ?? {};
+      }
     });
   }
-  if (marks.size === 0 && missing.length === 0) return [...nodes];
-  const read: BrowserNode[] = nodes.map((node) => {
-    const kind = node.target === undefined ? undefined : marks.get(node.target);
-    return kind ? { ...node, clickable: kind } : node;
-  });
-  for (const { target, kind, holds } of missing) addAround(read, target, kind, holds);
-  return read;
+  const read = nodes.map((node) =>
+    node.target === undefined ? { ...node } : { ...node, ...facts.get(node.target) },
+  );
+  return missing.length === 0 ? read : withMissing(read, missing, { around, places });
 }
 
-/** The outermost elements inside one that the tree has a node for. */
-function topmost(
-  page: ClickableDocument,
-  at: number,
-  inTree: ReadonlySet<number | undefined>,
-): number[] {
-  return page.childrenOf(at).flatMap((child) => {
-    const target = page.ids[child];
-    return target !== undefined && inTree.has(target) ? [target] : topmost(page, child, inTree);
-  });
-}
-
-/** Put a node for an element the tree leaves out between what it holds and what holds it. */
-function addAround(
+/** The nodes of a page with one more for each missing element, which takes what it holds from the node around it. */
+function withMissing(
   nodes: BrowserNode[],
-  target: number,
-  clickable: Clickable,
-  holds: ReadonlySet<number>,
-): void {
-  const held = nodes.filter((node) => node.target !== undefined && holds.has(node.target));
-  const [first] = held;
-  if (!first) return;
-  const ids = new Set(held.map((node) => node.id));
-  const at = nodes.findIndex((node) => node.childIds.includes(first.id));
-  const parent = nodes[at];
-  if (!parent) return;
-  const childIds = parent.childIds.filter((id) => ids.has(id));
-  const id = `${first.id}:row${target}`;
-  const added: BrowserNode = {
-    id,
-    role: "generic",
-    name: "",
-    ignored: false,
-    childIds,
-    target,
-    properties: {},
-    clickable,
-    added: true,
+  missing: readonly Missing[],
+  told: { around: ReadonlyMap<number, Missing>; places: ReadonlyMap<number, number> },
+): BrowserNode[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const byTarget = new Map<number, BrowserNode>();
+  for (const node of nodes)
+    if (node.target !== undefined && !byTarget.has(node.target)) byTarget.set(node.target, node);
+  const added = new Map<Missing, { node: BrowserNode; under: BrowserNode }>();
+  const add = (each: Missing, under: BrowserNode): BrowserNode => {
+    const node: BrowserNode = {
+      id: `${under.id}:row${each.target}`,
+      role: "generic",
+      name: "",
+      ignored: false,
+      childIds: [],
+      target: each.target,
+      properties: {},
+      clickable: each.kind,
+      added: true,
+    };
+    added.set(each, { node, under });
+    byId.set(node.id, node);
+    return node;
   };
-  nodes[at] = {
-    ...parent,
-    childIds: parent.childIds.flatMap((child) =>
-      child === first.id ? [id] : ids.has(child) ? [] : [child],
-    ),
+
+  for (const node of nodes) {
+    const childIds: string[] = [];
+    for (const id of node.childIds) {
+      const path: Missing[] = [];
+      let each = told.around.get(byId.get(id)?.target ?? -1);
+      for (; each; each = each.outer) path.unshift(each);
+      let into = childIds;
+      for (const outer of path) {
+        const known = added.get(outer);
+        // What one element holds may stand under two nodes; the first has it.
+        if (known && known.under !== node) break;
+        const holder = known?.node ?? add(outer, node);
+        if (!known) into.push(holder.id);
+        into = holder.childIds;
+      }
+      into.push(id);
+    }
+    node.childIds = childIds;
+  }
+
+  const placeOf = (id: string): number | undefined => {
+    const node = byId.get(id);
+    const own = node?.target === undefined ? undefined : told.places.get(node.target);
+    if (own !== undefined || !node) return own;
+    for (const child of node.childIds) {
+      const place = placeOf(child);
+      if (place !== undefined) return place;
+    }
+    return undefined;
   };
-  nodes.splice(nodes.indexOf(first), 0, added);
+  const wordless = new Map<BrowserNode, string[]>();
+  for (const each of missing) {
+    if (added.has(each)) continue;
+    const under = (each.outer && added.get(each.outer)?.node) ?? byTarget.get(each.holder ?? -1);
+    if (!under) continue;
+    const icon = add(each, under).id;
+    const beside = wordless.get(under);
+    if (beside) beside.push(icon);
+    else wordless.set(under, [icon]);
+  }
+  for (const [under, waiting] of wordless) {
+    under.childIds = under.childIds.flatMap((id) => {
+      const place = placeOf(id) ?? -1;
+      const first = waiting.findIndex((icon) => (placeOf(icon) ?? 0) > place);
+      return [...waiting.splice(0, first < 0 ? waiting.length : first), id];
+    });
+    under.childIds.push(...waiting);
+  }
+  return [...nodes, ...[...added.values()].map((each) => each.node)];
 }
 
 /** Where a row may be clicked, as one snapshot of its document has it. */

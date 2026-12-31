@@ -48,7 +48,7 @@ import {
   unreadTypedOn,
 } from "./outline";
 import { clip, guardRefusalLead, refusalWords } from "./pageNotices";
-import { foundWords, linesHolding, nextBlock, type WindowAsk, windowOf } from "./window";
+import { foundWords, holdsWords, nextBlock, type WindowAsk, windowOf } from "./window";
 
 /**
  * A crewmate's browser commands (docs/task-browser.md, "What a crewmate
@@ -380,7 +380,9 @@ export async function answer(
   if (entry.hidden) return hiddenAnswer(browser, notice, lead);
   const outline = outlinePage(nodes, entry.refs, {
     ...outlineOptions(browser),
-    ...(ask.kind === "find" ? { found: (lines) => linesHolding(lines, ask.words, ask.from) } : {}),
+    ...(ask.kind === "find"
+      ? { found: (words, line) => line >= (ask.from ?? 1) && holdsWords(words, ask.words) }
+      : {}),
   });
   const window = windowOf(outline.lines, ask);
   const samePage = action?.entry === entry && action.refs === entry.refs;

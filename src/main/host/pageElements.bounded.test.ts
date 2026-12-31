@@ -1,6 +1,8 @@
 import { type PageSnapshot, SNAPSHOT_STYLES } from "@core/browser/reading";
+import type { HostPageEvents } from "@core/host";
 import { expect, it } from "vitest";
 import { pageElements } from "./pageElements";
+import { AskGrants, protocolCommands, protocolState } from "./pageProtocol";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 
 /**
@@ -107,6 +109,7 @@ function pageOf(parts: readonly Part[], nested: boolean): Element[] {
 /** The engine's answers for such a page: a later element is drawn over an earlier one. */
 function engineOf(elements: readonly Element[]) {
   let pointer: { x: number; y: number } | undefined;
+  const pressed: { x: number; y: number }[] = [];
   const holds = (box: Box, { x, y }: { x: number; y: number }) =>
     x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
   const inRow = (at: number): boolean =>
@@ -158,7 +161,10 @@ function engineOf(elements: readonly Element[]) {
   const send = (async (method: string, params: Record<string, unknown>) => {
     if (method === "Page.getLayoutMetrics") return { cssLayoutViewport: { pageX: 0, pageY: 0 } };
     if (method === "DOMSnapshot.captureSnapshot") return snapshot();
-    if (method === "Input.dispatchMouseEvent") pointer = params as typeof pointer;
+    if (method === "Input.dispatchMouseEvent") {
+      pointer = params as typeof pointer;
+      if (params.type === "mousePressed" && pointer) pressed.push(pointer);
+    }
     if (method === "DOM.getNodeForLocation")
       return { backendNodeId: topmost(params as { x: number; y: number }, hovering()) + 1 };
     if (method === "DOM.getContentQuads") {
@@ -168,7 +174,7 @@ function engineOf(elements: readonly Element[]) {
     }
     return {};
   }) as unknown as SessionSend;
-  return { send, reaches };
+  return { send, reaches, pressed };
 }
 
 // The rule: a click on a row's ref lands where only the row takes it - never
@@ -205,4 +211,28 @@ it("clicks a row clear of any one part in nine places of it, and any two over it
   }
   expect(cases.length).toBe(KINDS.length * 36 + (KINDS.length * 6) ** 2 * 2);
   expect(refused).toBeGreaterThan(0);
+});
+
+// Intent: the review of this fix: nothing tested that a drag, too, never presses a control in its row.
+it.each([
+  { covers: "all of a row", right: 3, dragged: false },
+  { covers: "two thirds of it", right: 2, dragged: true },
+])("holds a row clear of a button over $covers, or drags nothing", async ({ right, dragged }) => {
+  const cells = { left: 0, top: 0, right, bottom: 3 };
+  const elements = pageOf([{ kind: "button", cells }], false);
+  const { send, reaches, pressed } = engineOf(elements);
+  elements.push({ tag: "DIV", up: 1, box: { x: 200, y: 200, width: 40, height: 40 } });
+  const page = {
+    sendTo: send,
+    events: new Proxy({} as HostPageEvents, { get: () => () => undefined }),
+    onRefused: () => undefined,
+    allow: () => false,
+    grants: new AskGrants(),
+    alive: () => true,
+    url: () => "https://shop.example/",
+    clipboard: { readText: () => "", keep: () => {}, clear: () => {}, empty: () => true },
+  };
+  const { drag } = protocolCommands(page, protocolState(page, { width: 1280, height: 800 }));
+  expect(await drag(ROW + 1, elements.length, { clear: true })).toBe(dragged);
+  expect(pressed.map(reaches)).toEqual(dragged ? [true] : []);
 });

@@ -339,16 +339,37 @@ a hidden key or another clickable part inside it keeps a line of its own beneath
 and a part of a control that a click on the control's middle would miss,
 such as the cross on a tab,
 gets a line beneath the control's.
-A heading or a picture that is itself clickable, and a dialog or a table that shows the hand, keeps its role and name and gains the ref.
-Where the tree has no node for such an element, such as a `span`, the host puts one around the words it holds (`applyClickable`).
+A heading or a picture that is itself clickable, and a dialog that shows the hand, keeps its role and name and gains the ref.
 What only looks clickable gets a ref too, whose click does nothing.
+
+An element that shows the hand may hold several rows that one listener serves, and one ref for them all would press the first.
+So each of these inside it reads as a line with its own ref:
+
+- each row of a table and each item of a list;
+- each part of one tag that stands one under another where two of them share their first class, as a menu's entries do; paragraphs do not count.
+
+What holds them then gets a ref only when it says something itself.
+A card whose title and text are of two classes stays one row, and so does one item of a list, however many lines it has.
+Under a hand the whole page shows, or a control's, none of them gets a ref for it.
+Where one line still holds several pieces of text, `snapshot --find` gives each piece that says the words a line and a ref of its own beneath it.
+A list of options the page draws itself (`role="listbox"`) has its options beneath it, each with its ref, and a combobox the same where its options stand in it.
+A list the browser draws (`select`) names its options on its own line, and `fill` chooses one.
+
+Where the tree has no node for such an element,
+such as a `span`,
+the host adds one (`applyClickable`):
+around the words it holds,
+or for an icon that holds none,
+where it stands in the nearest element around it that the tree has.
+An icon with no words reads as `clickable [g3:e8]`.
+An icon whose nearest such element is the document's root gets no line: behind an open dialog the tree keeps nothing else of the page.
 
 These get no such line and read as they would without it:
 
 - the page itself, `main`, a frame, and an element that covers more than half of the page or the whole window, since a page's own code often listens there for every click;
 - an element that only listens,
   with no hand,
-  around several things:
+  around controls and rows it adds no words to, or around several things:
   lines one under another,
   a table,
   a list,
@@ -359,7 +380,7 @@ These get no such line and read as they would without it:
 - a label whose field can be clicked, and a wrapper that shows only one control or row as large as itself;
 - a part one writes in.
 
-A page can also listen for a row's click far above the row, with nothing on the row to tell of it, so each line `snapshot --find` names gets a ref, plain text included.
+A page can also listen for a row's click far above the row, with nothing on the row to tell of it, so each line `snapshot --find` names gets a ref, plain text included, and keeps it on later reads.
 
 Outside a control, a line whose own words read `[key hidden]` names a ref too, so the crewmate can point `infinitary-secrets-axi bring` at the key ("A signed-in page").
 A longer passage is marked cut short and names a ref, and `infinitary-browser-axi snapshot` with that ref reads it in full, up to 80,000 characters, still hiding a password and, once the captain has held the page, text the crewmate did not type and a key, in a known format or shaped like one.
@@ -2328,7 +2349,12 @@ and the protocol attached to the frame alone.
 On Linux it also waits until the browser has slowed the hidden page.
 It then drags in a list on the page and in one inside a frame from another site.
 Each item lands, and the drag waits for no frame at each move.
-It also clicks three rows only the page's own script makes clickable, two of them around a button and around another site's frame, and the button itself:
+It also clicks what only the page's own script makes clickable:
+three rows,
+two of them around a button and around another site's frame,
+the button itself,
+the second row of a table whose body listens for them all,
+and an option of a list the page draws:
 each click reaches what its ref names (`tests/helpers/clickableRowsSite.ts`, outside issue #2065).
 Its second journey picks options from scrolled,
 closed,
@@ -2342,11 +2368,11 @@ and checks each refusal leaves the page unchanged.
 and `chromeRows.integration.test.ts` (`src/main/host/chrome/`) in the computer's own Chrome and Edge, on every system.
 `clickable.test.ts` holds which lines of a page get a ref, over one recorded from the engine (`tests/fixtures/clickable-rows/reading.json`).
 `clickable.bounded.test.ts` checks every page of up to four pieces, each a holder, a clickable part, a field, a key or a human check:
-all its words are read, no typed text or key is, each clickable part with words has a ref, and each ref in or around a human check carries that check.
-`taskBrowsers.rows.test.ts` holds a row's click aimed clear of its controls and refused where they leave no room,
+all its words are read, no typed text or key is, each clickable part with words or with nothing in it has a ref, and each ref in or around a human check carries that check.
+`taskBrowsers.rows.test.ts` holds a row's click aimed clear of its controls, a click and a drag refused where they leave no room,
 a human check's row refused, a long row read past its cut, a hidden key's own ref, and a found line's ref.
 `pageElements.bounded.test.ts` (`src/main/host/`) checks where a row's click lands for every kind of part over any one or two blocks of the row:
-on the row alone, and refused only where nothing of it is clear.
+on the row alone, and refused only where nothing of it is clear, as a drag of it is.
 `offscreenInput.test.ts` holds the input on a page drawn offscreen, through the host's own routing against a stand-in protocol.
 Every list of up to three inputs reaches the page in the order given, each in the document under it and a drag in the one it began in, whatever order the browser answers in.
 A click in a frame lands at the same place inside it across 1,000 generated moved, turned, slanted, scaled and flipped frames.

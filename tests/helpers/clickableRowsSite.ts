@@ -4,14 +4,18 @@ import type { CrewmateBrowser } from "../../src/core/browser/taskBrowsers";
 
 /**
  * Rows only a page's own script makes clickable, as outside issue #2065
- * showed them: a plain one, and two whose middle holds a button and another
- * site's frame. The page writes down each real click and what it reached.
+ * showed them: a plain one, two whose middle holds a button and another
+ * site's frame, a table whose body shows the hand for all its rows, and a
+ * list of options the page draws. The page writes down each real click and
+ * what it reached.
  */
 const rowsPage = (port: number) => `<!doctype html><title>Rows</title>
 <style>body{font:20px sans-serif;margin:12px}.row{cursor:pointer;width:480px;margin:0 0 10px;padding:12px;text-align:center}</style>
 <div class="row" id="plain">Plain row</div>
 <div class="row" id="holding">Row <button id="inner">Inner button</button> here</div>
 <div class="row" id="framed">Row with<br><iframe title="Another site" width="300" height="60" src="http://localhost:${port}/framed"></iframe></div>
+<table><tbody class="row"><tr><td id="first">First city</td></tr><tr><td id="second">Second city</td></tr></tbody></table>
+<div class="row" role="listbox" aria-label="Meal"><div role="option" id="fish">Fish</div><div role="option" id="soup">Soup</div><div role="option" id="rice">Rice</div></div>
 <p id="heard">Heard:</p>
 <script>const hear=name=>{heard.textContent+=' '+name};
 onclick=event=>{if(event.isTrusted)hear(event.target.id)};onmessage=event=>hear(event.data)</script>`;
@@ -49,20 +53,21 @@ type Call = (
   input: unknown,
 ) => Promise<{ text: string }>;
 
-/** What `clickEachRow` reads when each click reached the row it named, and the button only its own. */
-export const EACH_ROW_HEARD = "Heard: plain holding framed inner";
+/** What `clickEachRow` reads when each click reached what its ref names and nothing else. */
+export const EACH_ROW_HEARD = "Heard: plain holding framed inner second soup";
 
 /**
- * Clicks each row by the ref the task browser gave it, then the button, and
- * reads what the page heard. The task browser lets a page reach only a server
- * here that it opened, by that name, so it opens the frame's page first: a
- * frame left blocked could never tell of a click.
+ * Clicks each row, the button and an option by the ref the task browser gave
+ * it, and reads what the page heard. The task browser lets a page reach only
+ * a server here that it opened, by that name, so it opens the frame's page
+ * first: a frame left blocked could never tell of a click.
  */
 export async function clickEachRow(call: Call, url: string): Promise<string | undefined> {
   await call("navigate", { url: `http://localhost:${new URL(url).port}/framed` });
   const { text } = await call("navigate", { url });
   if (!text.includes("Frame words")) throw new Error(`The frame did not load: ${text}`);
-  for (const name of ["Plain row", "Row here", "Row with", "Inner button"]) {
+  const names = ["Plain row", "Row here", "Row with", "Inner button", "Second city", "Soup"];
+  for (const name of names) {
     const line = text.split("\n").find((each) => each.includes(`"${name}"`));
     const ref = line && /\[(g\d+:e\d+)\]/.exec(line)?.[1];
     if (!ref) throw new Error(`No ref for ${name}: ${text}`);

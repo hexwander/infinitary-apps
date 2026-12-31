@@ -283,6 +283,7 @@ export class FakePage implements HostBrowserPage {
     this.effects.push(`hover ${point.x},${point.y}`);
   };
   drag = async (source: number, destination: number, options?: { clear?: boolean }) => {
+    if (options?.clear && this.covered.has(source)) return false;
     this.effects.push(`drag ${source} ${destination}${options?.clear ? " clear" : ""}`);
     return this.boxes.has(source) && this.boxes.has(destination);
   };

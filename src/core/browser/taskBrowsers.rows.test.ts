@@ -9,8 +9,8 @@ import { type BrowserNode, TEXT_SHOWN } from "./outline";
  * A row a page makes clickable, as a crewmate uses it (docs/task-browser.md,
  * "Input actions"; outside issue #2065), over the host's reading of a real
  * page and the stand-in host. Where on a row the host clicks is
- * clickable.bounded.test.ts's, and what the page then receives is
- * tests/e2e/task-browser-actions.spec.ts's.
+ * src/main/host/pageElements.bounded.test.ts's, and what the page then
+ * receives is tests/e2e/task-browser-actions.spec.ts's.
  */
 
 let flights: BrowserNode[];
@@ -51,12 +51,16 @@ const saying =
 const pointer = (page: FakePage) =>
   page.effects.filter((each) => /^(clear|click|drag) /.test(each));
 
-/** The browser's number for a piece of the page's text, and for the row it stands in. */
-function numbers(words: string): { text: number; row: number } {
+/** The browser's number for a piece of the page's text, for the row or cell it stands in, and for what holds that. */
+function numbers(words: string): { text: number; row: number; around: number } {
   const text = flights.find((node) => node.role === "StaticText" && node.name.trim() === words);
-  const row = flights.find((node) => text && node.childIds.includes(text.id));
-  if (!text?.target || !row?.target) throw new Error(`the page does not say ${words}`);
-  return { text: text.target, row: row.target };
+  const over = (inner?: BrowserNode) =>
+    flights.find((node) => inner && node.childIds.includes(inner.id));
+  const row = over(text);
+  const around = over(row);
+  if (!text?.target || !row?.target || !around?.target)
+    throw new Error(`the page does not say ${words}`);
+  return { text: text.target, row: row.target, around: around.target };
 }
 
 describe("a row a page makes clickable", () => {
@@ -79,8 +83,22 @@ describe("a row a page makes clickable", () => {
     expect(refused.text).toContain('Did not click clickable "Noon $140"');
     expect(refused.text).toContain("Use a ref inside it");
     expect(pointer(page)).toEqual([]);
-    await browser.act({ action: "drag", ref: row, to: ref('button "Save noon"') });
-    expect(pointer(page)).toEqual([expect.stringMatching(/^drag \d+ \d+ clear$/)]);
+    const kept = await browser.act({ action: "drag", ref: row, to: ref('button "Save noon"') });
+    expect(kept.text).toContain("Did not drag");
+    expect(kept.text).toContain("with a part to hold that nothing inside or over it covers");
+    expect(pointer(page)).toEqual([]);
+  });
+
+  // Intent: the review of this fix: one listener may serve all of a table's rows, or of a menu's entries.
+  it("has a ref of its own among others one listener serves, and so has each piece a search finds in it", async () => {
+    const { browser, page, ref } = await opened();
+    await browser.act({ action: "click", ref: ref('clickable "Bodø') });
+    expect(pointer(page)).toEqual([`clear ${numbers("Bodø").around}`, "click 40,25"]);
+    const answer = (await browser.inspect({ find: "paste" })).text;
+    const piece = /^clickable "Copy Paste" \[(g\d+:e\d+)\]\n {2}text "Paste" \[(?!\1)(.+)\]$/m;
+    page.effects.length = 0;
+    await browser.act({ action: "click", ref: piece.exec(answer)?.[2] ?? "none" });
+    expect(pointer(page)).toEqual([`clear ${numbers("Paste").text}`, "click 40,25"]);
   });
 
   // Intent: the outside request's review: "Every new ref carries the check's site."
@@ -144,8 +162,9 @@ describe("a row a page makes clickable", () => {
     expect((await browser.inspect({ ref: ref('clickable "Morning') })).text).toContain(
       `${tail} $120`,
     );
-    expect((await browser.inspect({ find: tail })).text).toContain("on line 2");
-    expect((await browser.inspect({ waitFor: tail })).text).toContain("on line 2");
+    // The row's line and the line of the piece that says it.
+    expect((await browser.inspect({ find: tail })).text).toContain("on 2 lines: 2, 3");
+    expect((await browser.inspect({ waitFor: tail })).text).toContain("on 2 lines: 2, 3");
   });
 
   // Intent: INF-15396's report: a key folded into its row lost the ref a bring into Secrets needs.
