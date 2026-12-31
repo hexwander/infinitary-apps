@@ -438,12 +438,12 @@ async function seedTapWaitClosed(core: Core): Promise<Record<string, string>> {
   return { title: tapClosed.title };
 }
 
-/** The lamp card is answered on the computer, for good, while the phone holds the choice tapped on it. */
+/** The lamp card is answered on the computer, for good, while the phone holds another choice tapped on it. */
 function closeTapWaitCard(core: Core): Record<string, string> {
   const { cards } = core.services.supervisor;
   const card = cards.shown(seededCardIds.get(core)?.get(tapClosed.id) ?? "");
   if (!card) throw new Error("The lamp card is not on screen.");
-  cards.resolve(card, "not-now", "Not now");
+  cards.resolve(card, "light", "Light it");
   cards.flushBroadcast();
   return { closed: tapClosed.title };
 }

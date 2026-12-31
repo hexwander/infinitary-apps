@@ -32,6 +32,7 @@ import com.getinfinitary.kit.StandInComputer
 import com.getinfinitary.kit.get
 import com.getinfinitary.kit.list
 import com.getinfinitary.kit.text
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -58,7 +59,12 @@ class CardPressWaitTest : PhoneScreenFixture() {
     private val rule get() = compose as AndroidComposeTestRule<*, *>
     private val chart = StandInComputer.home.list[0]
     private val buoys = StandInComputer.home.list[1]
-    private val computer = StandInComputer()
+    private val plan = JsonObject(chart.jsonObject - setOf("lifecycleId", "offerId", "currentUpdateId") + mapOf(
+        "id" to JsonPrimitive("c-plan"), "title" to JsonPrimitive("Plan the northern entrance"), "messages" to JsonArray(emptyList()),
+        "ending" to PhoneJson.obj("how" to JsonPrimitive("chose"), "at" to JsonPrimitive(1_797_199_000_000), "actionId" to JsonPrimitive("publish"),
+            "label" to JsonPrimitive("Publish the chart"), "by" to JsonPrimitive("captain")),
+    ))
+    private val computer = StandInComputer(mapOf(PhoneCardRequest.`past`.raw to plan))
     private var seq = 0
 
     private val note = PhoneJson.obj(
@@ -150,6 +156,26 @@ class CardPressWaitTest : PhoneScreenFixture() {
 
     @Test fun gotItOnTheLastCardLeavesUndoAloneInTheRow() = theLastCardLeavesUndoAlone(swipe = false)
     @Test fun gotItOnTheLastCardLeavesUndoAloneInTheDeck() = theLastCardLeavesUndoAlone(swipe = true)
+
+    /**
+     * The rule: Undo brings back the same card. A past card a task's Builds on row opened meanwhile goes without opening
+     * that task's record again, as only its Hide does.
+     */
+    private fun undoOverAPastCardStaysOnTheCard(swipe: Boolean) {
+        val session = home(listOf(chart, buoys), swipe)
+        tap("card-action-hold", "c-chart")
+        scope.launch { session.readPast("c-plan"); session.show("c-plan", back = "t-build") }
+        until { computer.answer(JsonArray(listOf(chart, buoys))); compose.mainClock.advanceTimeByFrame(); showing("card-c-plan") }
+        compose.onNodeWithTag("swipe-undo").performClick()
+        moment()
+        compose.onNodeWithText("Chart the northern entrance").assertIsDisplayed()
+        assertTrue("The past card is let go", !showing("card-c-plan"))
+        undoRunsOut()
+        assertEquals(emptyList<String>(), answers())
+    }
+
+    @Test fun undoOverAPastCardStaysOnTheCardInTheRow() = undoOverAPastCardStaysOnTheCard(swipe = false)
+    @Test fun undoOverAPastCardStaysOnTheCardInTheDeck() = undoOverAPastCardStaysOnTheCard(swipe = true)
 
     /** The rules: the next press on another card sends the waiting one first, and putting a card aside never waits. */
     @Test fun theNextPressSendsTheOneThatWaits() {

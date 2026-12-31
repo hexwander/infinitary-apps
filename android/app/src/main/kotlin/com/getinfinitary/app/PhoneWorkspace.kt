@@ -351,10 +351,10 @@ fun PhoneWorkspace(
         pastBack = ask.back.takeIf { pastId != null }
     }
     LaunchedEffect(stageIds) { pastId?.let { if (it in stageIds) pastId = null } }
+    fun leavePast() { pastId = null; pastBack = null }
     fun hidePast() {
-        pastId = null
         pastBack?.let { tab = PhoneTab.Tasks; rail = PhoneTab.Tasks; record = it }
-        pastBack = null
+        leavePast()
     }
     val past = pastId?.let { id -> pastCards.firstOrNull { it.id == id } }
     val pastStage = remember(past) { past?.let(::listOf) }
@@ -753,7 +753,7 @@ fun PhoneWorkspace(
                     // keeps the overlap.
                     Box(Modifier.layoutId(PagePart.Stage).zIndex(1f).waits(homeWaits)) {
                         HomeStage(session, homeStage, bodies, scene, focus.focus, Modifier.fillMaxSize(), panels, pagerKeys, frosted, ::openFromScene, keeper, ::hidePast, typing, fieldPhotos, pagerAside = cardTyping || (imeUp && onItsSide) || (beside && chrome.composerFocused), snug = imeUp && onItsSide,
-                            greetingDraft = { words -> draft.put(words) }, swipe = swipe, hold = hold) { card ->
+                            greetingDraft = { words -> draft.put(words) }, swipe = swipe, hold = hold, onUndo = ::leavePast) { card ->
                             inView = card
                             homeCard = card?.takeIf { it.panelEntryId == null }?.id
                         }

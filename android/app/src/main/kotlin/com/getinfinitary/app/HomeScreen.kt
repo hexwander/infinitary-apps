@@ -215,6 +215,8 @@ internal fun HomeStage(
     swipe: Boolean = false,
     /** Holds a tapped or thrown choice for Undo; its card leaves the stage while it waits. */
     hold: PressHold = rememberPressHold(session),
+    /** Lets go of a past card shown over the one Undo brings back, without the record that hiding it opens again. */
+    onUndo: () -> Unit = {},
     inView: (PhoneCard?) -> Unit = {},
 ) {
     val view = LocalView.current
@@ -230,7 +232,7 @@ internal fun HomeStage(
     val greets = greetingDraft != null && firstRun?.showsStageGreeting == true && !turned
     val hidden = hold.hidden
     val cards = if (hidden.isEmpty()) stage else stage.filter { it.id !in hidden }
-    val undo = rememberUndo(hold, pagerKeys, swipe, onHidePast)
+    val undo = rememberUndo(hold, pagerKeys, swipe, onUndo)
     if (cards.isEmpty()) Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val room = Modifier.weight(1f).fillMaxWidth()
         if (greets) StageGreeting(session, scene, focus, room, frosted, openTask, greetingDraft!!)

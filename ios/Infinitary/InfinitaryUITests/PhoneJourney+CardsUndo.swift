@@ -165,7 +165,7 @@ extension PhoneJourney {
         waitForShownBodyRevealed()
         reveal(reply); focusForPhoneTyping(reply, in: app); reply.typeText(words)
         try await dismissKeyboardForProbe()
-        pressChoice("not-now")
+        try await pressChoice("not-now")
         XCTAssertTrue(undo.waitForPresence(timeout: 10), app.debugDescription)
         _ = try await home("tap-wait-close")
         XCTAssertTrue(notSent.waitForPresence(timeout: 10), "A closed card must say its choice was not sent: \(app.debugDescription)")
@@ -174,6 +174,8 @@ extension PhoneJourney {
         XCTAssertEqual(app.textFields["message-box"].value as? String, words, "The words typed on the closed card must wait in the message box")
         XCTAssertFalse(app.keyboards.firstMatch.exists, "What came back took the keyboard")
         picture("tap-undo-closed")
+        try await staysTrue(4.5, "The phone's choice replaced the computer's answer") { try await tapState().sent["tap-lamp"] == "light" }
+        XCTAssertEqual(app.textFields["message-box"].value as? String, words, "The words left the message box once the wait was over")
     }
 
     /// Taps a choice of the shown card, and answers the computer's time just before the tap.

@@ -170,6 +170,8 @@ class CardsUndoJourney : CardBodyJourney() {
         requireAbsent(UNDO, "A dropped choice takes its Undo away")
         assertEquals("The words typed on the closed card wait in the message box\n${dump()}", words, requireVisible(By.res("message-input"), "the message box").text)
         picture("tap-undo-closed")
+        CardNodes.staysTrue(HOLD_PAST_MS, "The phone's choice replaced the computer's answer") { tapState().sent["tap-lamp"] == "light" }
+        assertEquals("The words left the message box once the wait was over\n${dump()}", words, requireVisible(By.res("message-input"), "the message box").text)
     }
 
     /** Types `words` in the shown card's field and puts the keyboard away. */
