@@ -253,6 +253,17 @@ export type Combined = {
 };
 
 /**
+ * Whether the default branch at `main` already holds the version a kept mark names. Such a mark is
+ * disregarded, so its change is read as one with none: a try and the tip it joins must agree on
+ * that, or the change joins and leaves without end.
+ */
+export const markLanded = (
+  repoDir: string,
+  main: string,
+  mark: NonNullable<BatchChange["onBatch"]>,
+): Promise<boolean> => contains(repoDir, main, mark.head);
+
+/**
  * Fetch the default branch, or take `onto`, and each change's pushed
  * branch, then write one commit per change on top: the change's title as
  * its subject and its story's words as its body. A change that does not
@@ -301,7 +312,7 @@ export async function combine(input: CombineInput): Promise<Combined> {
     if (
       change.onBatch &&
       defaultTip &&
-      (await contains(input.repoDir, defaultTip, change.onBatch.head))
+      (await markLanded(input.repoDir, defaultTip, change.onBatch))
     ) {
       const { onBatch: _landed, ...ordinary } = change;
       change = ordinary;
