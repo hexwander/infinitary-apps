@@ -230,16 +230,7 @@ internal fun HomeStage(
     val greets = greetingDraft != null && firstRun?.showsStageGreeting == true && !turned
     val hidden = hold.hidden
     val cards = if (hidden.isEmpty()) stage else stage.filter { it.id !in hidden }
-    val undo: () -> Unit = { if (hold.undo()) onHidePast() }
-    val undoNow by rememberUpdatedState(undo)
-    DisposableEffect(pagerKeys, hold) {
-        val mine: () -> Boolean = { (hold.current != null).also { if (it) undoNow() } }
-        pagerKeys?.undo = mine
-        onDispose { if (pagerKeys != null && pagerKeys.undo === mine) pagerKeys.undo = null }
-    }
-    // Turning the switch off sends a held choice at once.
-    val swiped = remember(hold) { booleanArrayOf(swipe) }
-    LaunchedEffect(hold, swipe) { if (swiped[0] && !swipe) hold.flush(); swiped[0] = swipe }
+    val undo = rememberUndo(hold, pagerKeys, swipe, onHidePast)
     if (cards.isEmpty()) Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val room = Modifier.weight(1f).fillMaxWidth()
         if (greets) StageGreeting(session, scene, focus, room, frosted, openTask, greetingDraft!!)

@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -197,6 +198,22 @@ internal fun rememberPressHold(session: PhoneSession): PressHold {
         }
     }
     return hold
+}
+
+/** Home's Undo for `hold`, which the pager's button and Ctrl+Z press alike; `onBack` lets go of a past card shown over it. */
+@Composable
+internal fun rememberUndo(hold: PressHold, keys: PagerKeys?, swipe: Boolean, onBack: () -> Unit): () -> Unit {
+    val undo: () -> Unit = { if (hold.undo()) onBack() }
+    val undoNow by rememberUpdatedState(undo)
+    DisposableEffect(keys, hold) {
+        val mine: () -> Boolean = { (hold.current != null).also { if (it) undoNow() } }
+        keys?.undo = mine
+        onDispose { if (keys != null && keys.undo === mine) keys.undo = null }
+    }
+    // Turning the switch off sends a held choice at once.
+    val swiped = remember(hold) { booleanArrayOf(swipe) }
+    LaunchedEffect(hold, swipe) { if (swiped[0] && !swipe) hold.flush(); swiped[0] = swipe }
+    return undo
 }
 
 /** Why the choice held last was not sent, over the pager. */
