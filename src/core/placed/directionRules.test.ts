@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   answeredByJev,
   JEV_TASK,
+  JEV_TASKS_WITH_SANDBOX,
   type JevDirection,
   jevReplies,
 } from "../../../tests/helpers/jevComputerReadings";
@@ -36,6 +37,15 @@ const macMini: ComputerChoiceComputer = {
   roomFor: 3,
   continued: false,
 };
+const sandbox: ComputerChoiceComputer = {
+  computerId: "cloud",
+  name: "Cloud sandbox",
+  here: false,
+  cloud: true,
+  status: "room",
+  bestModel: true,
+  continued: false,
+};
 const busy = { status: "busy" as const, roomFor: 0 };
 const fix: ComputerChoiceInput["task"] = {
   title: "Fix the ledger footer",
@@ -52,7 +62,7 @@ async function ask(
   directions: JevDirection[],
   computers: ComputerChoiceComputer[] = [macBook, macMini],
   task: Partial<ComputerChoiceInput["task"]> = {},
-  facts: Partial<typeof JEV_TASK> = {},
+  facts: Record<string, string> = {},
 ) {
   return askByRules(
     {
@@ -169,6 +179,118 @@ describe("where a task starts by Jev's reading of the directions", () => {
     expect(place((await next()).pick)).toBe("start macbook");
     expect(asked).toEqual(["task", "direction", "task"]);
   });
+});
+
+/**
+ * INF-24135: a cloud sandbox is one more place, "only where a direction of
+ * yours says so", and the captain ships sandbox picks on whichever decision
+ * model is chosen, Jev included.
+ */
+describe("whether a task starts in a cloud sandbox by Jev's reading", () => {
+  const tasks = JEV_TASKS_WITH_SANDBOX;
+  const rooms = [
+    [macBook, macMini, sandbox],
+    [{ ...macBook, ...busy }, macMini, sandbox],
+    [macBook, { ...macMini, ...busy }, sandbox],
+    [{ ...macBook, ...busy }, { ...macMini, ...busy }, sandbox],
+  ];
+  const picks = (directions: JevDirection[], facts: Record<string, string>) =>
+    Promise.all(rooms.map(async (room) => place((await ask(directions, room, {}, facts)).pick)));
+
+  it.each<[JevDirection, keyof typeof tasks, string[]]>([
+    // both have room, the MacBook is busy, the mini is busy, both are busy
+    [
+      "Work that needs no Mac runs in a cloud sandbox.",
+      "fix",
+      ["start cloud", "start cloud", "start cloud", "start cloud"],
+    ],
+    [
+      "Docs work runs in a cloud sandbox.",
+      "docs",
+      ["start cloud", "start cloud", "start cloud", "start cloud"],
+    ],
+    ["Docs work runs in a cloud sandbox.", "fix", ["usual", "usual", "usual", "usual"]],
+    [
+      "Use a cloud sandbox only when the Mac mini is busy.",
+      "fix",
+      ["start mini", "start mini", "start cloud", "start cloud"],
+    ],
+    ["Use a cloud sandbox last.", "fix", ["usual", "usual", "usual", "start cloud"]],
+    ["Never use a cloud sandbox.", "fix", ["usual", "usual", "usual", "usual"]],
+    ["Commit messages stay under 72 characters.", "fix", ["usual", "usual", "usual", "usual"]],
+    // A log on the Mac mini and an iPhone simulator are not in a sandbox.
+    [
+      "Work that needs no Mac runs in a cloud sandbox.",
+      "freeze",
+      ["usual", "usual", "usual", "usual"],
+    ],
+    [
+      "Work that needs no Mac runs in a cloud sandbox.",
+      "screen",
+      ["usual", "usual", "usual", "usual"],
+    ],
+  ])("%s: %s", async (direction, task, expected) => {
+    expect(await picks([direction], tasks[task])).toEqual(expected);
+  });
+
+  it("keeps a task off it where one direction bans it and another sends work there", async () => {
+    const both: JevDirection[] = [
+      "Work that needs no Mac runs in a cloud sandbox.",
+      "Never use a cloud sandbox.",
+    ];
+    expect(await picks(both, tasks.fix)).toEqual(["usual", "usual", "usual", "usual"]);
+  });
+
+  // The captain's card said a model's plain no rules the sandbox out.
+  it.each([{ fits: "no" }, { live: "yes" }, { doing: "computer" }, { on: "elsewhere" }])(
+    "takes one plain answer against it as enough: %o",
+    async (no) => {
+      const sent: JevDirection[] = ["Work that needs no Mac runs in a cloud sandbox."];
+      expect((await picks(sent, { ...tasks.docs, ...no }))[0]).toBe("usual");
+    },
+  );
+
+  it("never takes a computer named for the cloud for the sandbox", async () => {
+    const cloudMac = { ...macBook, name: "Cloud Mac" };
+    const banned: JevDirection[] = ["Never use a cloud sandbox."];
+    expect(place((await ask(banned, [cloudMac, macMini])).pick)).toBe("usual");
+  });
+});
+
+/**
+ * INF-24135: "just call whatever the user's chosen decision model is", so
+ * what one model read of a direction never answers for the next.
+ */
+it("reads each direction again once another decision model is chosen", async () => {
+  const readings: DirectionReadings = new Map();
+  let id = "jev";
+  const next = () =>
+    askByRules(
+      {
+        allowsUse: () => true,
+        active: () => ({ native: true, id }),
+        decide: async (_caller, state, questions) =>
+          id === "jev" || !state.facts.standing_instruction
+            ? jevReplies(state, questions)
+            : Object.fromEntries(
+                Object.keys(questions).map((each) => [
+                  each,
+                  answeredByJev(each === "about" ? "no" : "unsure"),
+                ]),
+              ),
+      },
+      "t1",
+      {
+        task: fix,
+        directions: ["Never run tasks on the Mac mini."],
+        computers: [macBook, macMini],
+      },
+      new AbortController().signal,
+      readings,
+    );
+  expect(place((await next()).pick)).toBe("start macbook");
+  id = "another";
+  expect(place((await next()).pick)).toBe("usual");
 });
 
 /**

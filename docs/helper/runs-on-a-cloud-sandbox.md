@@ -10,7 +10,6 @@ Automatic lists a cloud sandbox as one more place while the `computer` decision 
 its Use on serves the project, it is not paused, its key works and its month has room.
 A project it lacks only the person's yes for is asked about, as below.
 Whether an account has room is read once more, by the start itself, just before a machine is made.
-A project Automatic may not send there is never told of one.
 A chat model asked with a sandbox listed answers `cc22`, which adds whether a fresh Linux machine can do the whole task,
 and two answers on what the directions say, last, and after one computer, each also open to a computer.
 
@@ -29,6 +28,7 @@ and two answers on what the directions say, last, and after one computer, each a
   The pick never changes the task's model.
 - **The start keeps the choice.**
   The commitment names `cloud` as its place (`placement.snapshot.computerId`) and quotes the direction, so Details' Computer choice row does too.
+  It keeps the computers the sandbox was compared with as well, for Compared computers at start.
   The task's conversation runs on the first mate's computer, which is the computer its record is bound to (`placementDevice`).
 - **It never waits for one.**
   A task Automatic sent there that no account can take when it starts, or whose model does not work there, goes back to comparing the computers and starts on one (`CloudHolds.freed`).

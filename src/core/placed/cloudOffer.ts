@@ -121,12 +121,14 @@ export function cloudPlace(model: RoutePreview): ComputerChoiceComputer {
 export function cloudSnapshot(chosen: {
   pick: ComputerPick;
   direction: string;
+  /** The computers it was compared with, as they were then. */
+  computers: PlacementSnapshot["candidates"];
   model: RoutePreview;
   requirements: ReturnType<typeof resolvePlacementRequirements>;
   acceptedFallback: boolean;
   origin?: string | undefined;
 }): PlacementSnapshot | undefined {
-  const { pick, direction, model, requirements, acceptedFallback, origin } = chosen;
+  const { pick, direction, computers, model, requirements, acceptedFallback, origin } = chosen;
   const { choice } = model.result;
   if (!choice) return undefined;
   const systems = publishedSystems(requirements.systems);
@@ -152,7 +154,7 @@ export function cloudSnapshot(chosen: {
       profile: requirements.profile,
       ...(requirements.inherited.length ? { inherited: requirements.inherited } : {}),
     },
-    candidateCount: 1,
+    candidateCount: computers.length + 1,
     candidates: [
       {
         computerId: CLOUD,
@@ -168,6 +170,8 @@ export function cloudSnapshot(chosen: {
         model: choice,
         preferenceRank: Number.isFinite(model.preferenceRank) ? model.preferenceRank : null,
       },
+      // The saved summary holds 64 places.
+      ...computers.slice(0, 63),
     ],
   };
 }

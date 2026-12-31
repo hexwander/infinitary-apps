@@ -956,7 +956,9 @@ export function placementCandidateLines(snapshot: PlacementSnapshot): string[] {
             ) ||
             (snapshot.basis
               ? "compatible; the basis computer was preferred"
-              : "compatible, with less room to start");
+              : snapshot.computerId === CLOUD
+                ? "compatible"
+                : "compatible, with less room to start");
       const capacity = candidate.remaining
         ? ` After pending work: ${candidate.remaining.cpu.toFixed(1)} CPUs and ${gib(candidate.remaining.memoryBytes)} GiB memory available.`
         : "";

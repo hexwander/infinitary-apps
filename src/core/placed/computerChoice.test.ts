@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { jevReplies } from "../../../tests/helpers/jevComputerReadings";
+import { type JevDirection, jevReplies } from "../../../tests/helpers/jevComputerReadings";
 import { parseOption } from "../decisions/decisionModel";
 import {
   askComputerChoice,
@@ -562,15 +562,10 @@ describe("the computer signals", () => {
       directions: [],
       computers: [macBook, macMini],
     };
-    const { pick: kept } = await askComputerChoice(
-      models,
-      "t1",
-      input,
-      new AbortController().signal,
-    );
-    expect(kept).toMatchObject({ computerId: macMini.computerId, mode: "wait" });
+    const kept = await askComputerChoice(models, "t1", input, new AbortController().signal);
+    expect(kept.pick).toMatchObject({ computerId: macMini.computerId, mode: "wait" });
     const freed = { ...macMini, status: "room" as const };
-    expect(kept?.reread?.([macBook, freed])).toMatchObject({
+    expect(kept.reread?.([macBook, freed])).toMatchObject({
       computerId: macMini.computerId,
       mode: "start",
     });
@@ -578,7 +573,7 @@ describe("the computer signals", () => {
     // whose name takes the Mac mini's short name: each answer stays with its
     // own computer.
     expect(
-      kept?.reread?.([
+      kept.reread?.([
         { ...reserved, computerId: "studio", name: "Studio mini" },
         { ...freed, continued: false },
         macBook,
@@ -587,7 +582,7 @@ describe("the computer signals", () => {
       computerId: macMini.computerId,
       mode: "start",
     });
-    expect(kept?.reread?.([macBook, { ...macMini, status: "away" }])).toMatchObject({
+    expect(kept.reread?.([macBook, { ...macMini, status: "away" }])).toMatchObject({
       computerId: macMini.computerId,
       mode: "wait",
     });
@@ -601,6 +596,25 @@ describe("the computer signals", () => {
     expect(
       computerAskKey(2, ["Code changes run on the Mac mini.", "Keep mini-0 for urgent work."]),
     ).not.toBe(key);
+  });
+
+  // INF-24135: the decision model the captain chose answers, a waiting task's kept answer included.
+  it("asks again once another decision model is chosen", () => {
+    let id = "jev";
+    const chooser = computerChooser(
+      {
+        allowsUse: () => true,
+        active: () => ({ native: true, id }),
+        decide: async () => ({}),
+      },
+      { applying: () => [] },
+    );
+    const task = { priority: 2 } as unknown as Parameters<typeof chooser.askKey>[0];
+    const repo = { id: "ledger" } as unknown as Parameters<typeof chooser.askKey>[1];
+    const key = chooser.askKey(task, repo);
+    expect(chooser.askKey(task, repo)).toBe(key);
+    id = "another";
+    expect(chooser.askKey(task, repo)).not.toBe(key);
   });
 });
 
@@ -671,5 +685,34 @@ describe("what the directions said of each computer", () => {
     expect(chooser.directed()).toHaveLength(1);
     texts = ["While I am using the MacBook, run code work on the Mac mini."];
     expect(chooser.directed()).toEqual([]);
+  });
+
+  // INF-24135: a line quotes the direction that says it, never another computer's.
+  it("quotes on each computer the direction that names it, by a native model", async () => {
+    const texts: JevDirection[] = [
+      "Code changes run on Kun's MacBook Pro.",
+      "Never run tasks on the Mac mini.",
+    ];
+    const chooser = computerChooser(
+      {
+        allowsUse: () => true,
+        active: () => ({ native: true, id: "jev" }),
+        decide: async (_caller, state, questions) => jevReplies(state, questions),
+      },
+      { applying: () => texts.map((text) => ({ text })) as never },
+    );
+    await chooser.pick(record, repo, { kind: "fix" }, [macBook, macMini]);
+    expect(chooser.directed()).toEqual([
+      {
+        computerId: macBook.computerId,
+        says: "use",
+        direction: "Code changes run on Kun's MacBook Pro",
+      },
+      {
+        computerId: macMini.computerId,
+        says: "avoid",
+        direction: "Never run tasks on the Mac mini",
+      },
+    ]);
   });
 });

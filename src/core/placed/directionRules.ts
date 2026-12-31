@@ -19,6 +19,10 @@ const EVERY = "every";
 const ELSEWHERE = "elsewhere";
 const ALL = "all";
 const NONE = "none";
+/** The sandbox as every question names it, whatever its place's id. */
+const SANDBOX = "cloud";
+/** Every option these questions offer beside the computers, which no computer's id may be. */
+export const RESERVED_IDS = [SANDBOX, EVERY, ELSEWHERE, ALL, NONE, YES, NO, UNSURE] as const;
 
 /** One place as these questions name it: its short id, name, and what it is. */
 export type RulePlace = {
@@ -90,7 +94,7 @@ export function directionQuestions(places: readonly RulePlace[]): Questions {
         ...Object.fromEntries(
           computers.map((place) => [place.id, `${place.name}, also under a shorter name.`]),
         ),
-        cloud:
+        [SANDBOX]:
           "A cloud sandbox, or a provider's cloud: also when only the rest, or everything that can leave the person's computers, goes there, and when tasks may never go there.",
         [EVERY]: "Every computer alike, with one rule for all of them.",
         [ELSEWHERE]: "Some other computer, matching none of the names above even when shortened.",
@@ -143,7 +147,7 @@ export function directionQuestions(places: readonly RulePlace[]): Questions {
             `${place.name}, also under a shorter name, may help.`,
           ]),
         ),
-        cloud: "A cloud sandbox may help.",
+        [SANDBOX]: "A cloud sandbox may help.",
         [NONE]: "It speaks of no place that may help when another is busy.",
       },
     ),
@@ -156,7 +160,7 @@ export function directionQuestions(places: readonly RulePlace[]): Questions {
             `${place.name}, also under a shorter name, is kept for certain tasks.`,
           ]),
         ),
-        cloud: "A cloud sandbox is kept for certain tasks.",
+        [SANDBOX]: "A cloud sandbox is kept for certain tasks.",
         [NONE]: "It keeps no place for certain tasks only.",
       },
     ),
@@ -553,7 +557,7 @@ function covers(rule: DirectionRule, task: RuleTask, facts: Answers, asked: Answ
       return said(facts, "docs") === YES;
     case "windows":
       // A sandbox has no Windows, so a direction that sends it work means work without a Mac.
-      return rule.place === "cloud" || said(facts, "windows") === YES;
+      return rule.place === SANDBOX || said(facts, "windows") === YES;
     case "priority":
       return (task.priority ?? 2) <= (rule.priority ?? 1);
     default:
@@ -588,7 +592,7 @@ export function placeSignals(
   };
   for (const { index, rule, covers: asked } of directions) {
     const targets = places.filter((place) =>
-      rule.place === EVERY ? !place.cloud : rule.place === (place.cloud ? "cloud" : place.id),
+      rule.place === EVERY ? !place.cloud : rule.place === (place.cloud ? SANDBOX : place.id),
     );
     if (!targets.length) continue;
     const covered = covers(rule, task, facts, asked);

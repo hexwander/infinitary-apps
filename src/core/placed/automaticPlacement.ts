@@ -183,6 +183,7 @@ export class AutomaticPlacement {
       /** Whether a cloud sandbox was one of the places. */
       cloud: boolean;
       pick: ComputerPick | undefined;
+      reread?: ComputerAnswer["reread"];
       depends: ComputerAnswerDepends;
       direction?: string;
       quarter: number;
@@ -678,9 +679,9 @@ export class AutomaticPlacement {
         : [];
       const answered = saved?.asked === asked && saved.cloud === Boolean(sandbox);
       // With the use off, no kept answer counts: today's rules choose alone.
-      const kept = answered && allowed ? saved.pick : undefined;
+      const kept = answered && allowed ? saved : undefined;
       const read = (among: ComputerChoiceComputer[]) =>
-        kept?.reread ? kept.reread(among, reading) : kept;
+        kept?.reread ? kept.reread(among, reading) : kept?.pick;
       const everywhere = read(places);
       const toCloud = everywhere?.computerId === CLOUD ? everywhere : undefined;
       // Where a sandbox cannot take it, the same answer picks among the computers.
@@ -707,11 +708,43 @@ export class AutomaticPlacement {
       // Only a direction sends work to a sandbox, so a pick that names none sends nothing there.
       const direction = toCloud?.mode === "start" ? toCloud.direction : undefined;
       wanted = direction && offer === "ask" ? { direction } : {};
+      const nameOf = (id: string | null) =>
+        computers.find((row) => row.computerId === id)?.name ?? "The other computer";
+      /** What a snapshot keeps of each computer it compared (`placementCandidateLines`). */
+      const comparedRows = (rows: PlacementDecision["candidates"]) =>
+        rows.map((row): PlacementSnapshot["candidates"][number] => {
+          const read =
+            facts[computers.findIndex((computer) => computer.computerId === row.computerId)];
+          const said = candidates.find((each) => each.computerId === row.computerId);
+          return {
+            computerId: row.computerId,
+            name: nameOf(row.computerId),
+            physicalComputerId: row.physicalComputerId,
+            rejections: row.rejections.filter((reason) => reason !== "outside-hours"),
+            ...(row.rejections.includes("outside-hours") ? { outsideHours: true as const } : {}),
+            ...(row.reach ? { reach: row.reach } : {}),
+            ...(this.updating(row.computerId) ? { updating: true as const } : {}),
+            ...(this.restarting(row.computerId) ? { restarting: true as const } : {}),
+            missingTools: row.missingTools,
+            ...(said?.system ? { system: said.system } : {}),
+            ...(said?.chip ? { chip: said.chip } : {}),
+            reading: row.resources,
+            factsAgeMs: read ? Math.max(0, now - read.started) : null,
+            capacity: row.capacity,
+            reserved: row.reserved,
+            remaining: row.remaining,
+            model: row.model?.result.choice ?? null,
+            preferenceRank: Number.isFinite(row.model?.preferenceRank)
+              ? (row.model?.preferenceRank ?? null)
+              : null,
+          };
+        });
       if (toCloud && direction && sandbox && offer === "room") {
         const committed = this.options.tasks.placement.commitPlacement(record.id, () =>
           cloudSnapshot({
             pick: toCloud,
             direction,
+            computers: comparedRows(this.compared(record, requirements, candidates).candidates),
             model: sandbox,
             requirements,
             acceptedFallback: options.ignoreAsk === true,
@@ -796,8 +829,6 @@ export class AutomaticPlacement {
           decision = evaluate(inHours, true);
         }
         const chosen = decision.chosen;
-        const nameOf = (id: string | null) =>
-          computers.find((row) => row.computerId === id)?.name ?? "The other computer";
         leftOut = leftOutComputers({
           project: repo.placementRequirements,
           requirements,
@@ -943,33 +974,7 @@ export class AutomaticPlacement {
             ...(requirements.inherited.length ? { inherited: requirements.inherited } : {}),
           },
           candidateCount: decision.candidates.length,
-          candidates: rows.map((row) => {
-            const read =
-              facts[computers.findIndex((computer) => computer.computerId === row.computerId)];
-            const said = candidates.find((each) => each.computerId === row.computerId);
-            return {
-              computerId: row.computerId,
-              name: nameOf(row.computerId),
-              physicalComputerId: row.physicalComputerId,
-              rejections: row.rejections.filter((reason) => reason !== "outside-hours"),
-              ...(row.rejections.includes("outside-hours") ? { outsideHours: true as const } : {}),
-              ...(row.reach ? { reach: row.reach } : {}),
-              ...(this.updating(row.computerId) ? { updating: true as const } : {}),
-              ...(this.restarting(row.computerId) ? { restarting: true as const } : {}),
-              missingTools: row.missingTools,
-              ...(said?.system ? { system: said.system } : {}),
-              ...(said?.chip ? { chip: said.chip } : {}),
-              reading: row.resources,
-              factsAgeMs: read ? Math.max(0, now - read.started) : null,
-              capacity: row.capacity,
-              reserved: row.reserved,
-              remaining: row.remaining,
-              model: row.model?.result.choice ?? null,
-              preferenceRank: Number.isFinite(row.model?.preferenceRank)
-                ? (row.model?.preferenceRank ?? null)
-                : null,
-            };
-          }),
+          candidates: comparedRows(rows),
         };
         return snapshot;
       });
@@ -1010,6 +1015,7 @@ export class AutomaticPlacement {
         asked,
         cloud: ask.some((each) => each.cloud),
         pick: answer.pick,
+        ...(answer.reread ? { reread: answer.reread } : {}),
         depends: answer.depends,
         ...(answer.direction ? { direction: answer.direction } : {}),
         quarter,

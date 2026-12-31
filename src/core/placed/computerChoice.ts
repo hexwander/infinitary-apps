@@ -22,6 +22,7 @@ import {
   type PlaceSays,
   placeSignals,
   projectQuestions,
+  RESERVED_IDS,
   type ReadDirection,
   RULES_VERSION,
   type RulePlace,
@@ -119,16 +120,6 @@ export type ComputerPick = {
   source?: string;
   /** The standing direction that sends it there, whole, where the answer says which. */
   direction?: string;
-  /**
-   * The signals' answers read again against the computers' room now. The
-   * signals ask nothing about room, so a kept answer follows a computer that
-   * frees up or fills without asking the model again; a change in which
-   * computers are in reach asks again.
-   */
-  reread?: (
-    computers: readonly ComputerChoiceComputer[],
-    reading?: PickReading,
-  ) => ComputerPick | undefined;
 };
 
 /**
@@ -140,9 +131,20 @@ export type ComputerPick = {
 export type ComputerAnswer = {
   pick: ComputerPick | undefined;
   depends: ComputerAnswerDepends;
+  /**
+   * The signals' answers read again against the computers' room now. The
+   * signals ask nothing about room, so a kept answer follows a computer that
+   * frees up or fills without asking the model again, one that picked nothing
+   * while a computer had room included; a change in which computers are in
+   * reach asks again.
+   */
+  reread?: (
+    computers: readonly ComputerChoiceComputer[],
+    reading?: PickReading,
+  ) => ComputerPick | undefined;
   direction?: string;
-  /** What the directions said of each computer, for its Devices row. */
-  directed?: { computerId: string | null; says: DirectedSays }[];
+  /** What the directions said of each computer, for its Devices row, each with its own direction where the answer says which. */
+  directed?: { computerId: string | null; says: DirectedSays; direction?: string }[];
   /**
    * Every answer the pick rests on was given: none unsure, missing or failed.
    * A start reads such an answer as the usual rules'; work already running is
@@ -196,8 +198,12 @@ function letters(n: number): string {
  * Letters only, because a chat model's one-word answer is parsed as letters
  * (`parseOption`, docs/decision-models.md).
  */
-export function shortNames(computers: readonly Pick<ComputerChoiceComputer, "name">[]): string[] {
-  const used = new Set<string>();
+export function shortNames(
+  computers: readonly Pick<ComputerChoiceComputer, "name">[],
+  /** Words the ids may not be, where a question offers them as options of its own. */
+  reserved: readonly string[] = [],
+): string[] {
+  const used = new Set<string>(reserved);
   return computers.map((computer, index) => {
     const others = new Set(
       computers.flatMap((other, at) => (at === index ? [] : words(other.name))),
@@ -603,8 +609,12 @@ export function readSignalPick(
   answers: Record<string, DecisionAnswer | undefined>,
   reading: PickReading = {},
 ): ComputerPick | undefined {
-  const source = Object.values(answers).find((answer) => answer?.source)?.source;
-  return pickFrom(computers, readSignals(computers, answers), reading, source);
+  return pickFrom(computers, readSignals(computers, answers), reading, sourceOf(answers));
+}
+
+/** Who answered, as the first answer that says so names it. */
+function sourceOf(answers: Record<string, DecisionAnswer | undefined>): string | undefined {
+  return Object.values(answers).find((answer) => answer?.source)?.source;
 }
 
 function pickFrom(
@@ -895,8 +905,14 @@ export type ComputerChoiceModels = {
   ): Promise<Record<string, DecisionAnswer>>;
   allowsUse(id: DecisionUseId): boolean;
   /** The model that answers now: a native one or the chat-model adapter. Absent, a chat model. */
-  active?(): { readonly native: boolean };
+  active?(): { readonly native: boolean; readonly id?: string; readonly pick?: string };
 };
+
+/** Which model answers now, so nothing kept from one answers for another after a switch. */
+function answererKey(models: Pick<ComputerChoiceModels, "active">): string {
+  const active = models.active?.();
+  return `${active?.id ?? ""} ${active?.pick ?? ""}`;
+}
 
 /** The version an answerer is asked about these places. */
 export function versionFor(
@@ -938,31 +954,25 @@ export async function askComputerChoice(
     ask.questions,
     signal,
   );
-  const pick = ask.read(answers);
   const sure = answersSure(input.computers, version, answers) ? { sure: true as const } : {};
-  if (!isSignals(version)) return { ...none, pick, ...sure };
+  if (!isSignals(version)) return { ...none, pick: ask.read(answers), ...sure };
   const { kept } = directionsThatFit(input.directions);
   const direction = readBecause(answers, kept);
-  const answer: ComputerAnswer = {
-    pick: undefined,
+  const signals = readSignals(input.computers, answers);
+  // The one direction there is decided it, whether or not the model says so.
+  const because = direction ?? (kept.length === 1 ? kept[0] : undefined);
+  const source = sourceOf(answers);
+  const reread: NonNullable<ComputerAnswer["reread"]> = (computers, reading = {}) => {
+    const pick = pickFrom(computers, signals, reading, source);
+    return pick && { ...pick, ...(because === undefined ? {} : { direction: because }) };
+  };
+  return {
+    pick: reread(input.computers),
+    reread,
     depends: readDepends(answers),
     ...(direction ? { direction } : {}),
     directed: readDirected(input.computers, answers),
     ...sure,
-  };
-  if (!pick) return answer;
-  const signals = readSignals(input.computers, answers);
-  // The one direction there is decided it, whether or not the model says so.
-  const because = direction ?? (kept.length === 1 ? kept[0] : undefined);
-  const said = (each: ComputerPick | undefined) =>
-    each && { ...each, ...(because === undefined ? {} : { direction: because }) };
-  return {
-    ...answer,
-    pick: {
-      ...pick,
-      ...said(pick),
-      reread: (computers, reading = {}) => said(pickFrom(computers, signals, reading, pick.source)),
-    },
   };
 }
 
@@ -979,7 +989,7 @@ function ruleTask({ task }: ComputerChoiceInput): RuleTask {
 
 /** The places as the narrow questions name them. */
 function rulePlaces(computers: readonly ComputerChoiceComputer[]): RulePlace[] {
-  const names = shortNames(computers);
+  const names = shortNames(computers, RESERVED_IDS);
   return computers.map((computer, index) => ({
     id: names[index] as string,
     computerId: computer.computerId,
@@ -991,9 +1001,9 @@ function rulePlaces(computers: readonly ComputerChoiceComputer[]): RulePlace[] {
 }
 
 /**
- * What each direction said, by its words, the computers named beside it and
- * the questions' own words: a direction reads the same for every task, so it
- * is asked once.
+ * What each direction said, by the model that read it, its words, the
+ * computers named beside it and the questions' own words: a direction reads
+ * the same for every task, so each model is asked once.
  */
 export type DirectionReadings = Map<string, Promise<Record<string, DecisionAnswer>>>;
 
@@ -1051,7 +1061,7 @@ export async function askByRules(
   };
   const reading = (state: DecisionState, questions: Record<string, DecisionQuestion>) => {
     const key = createHash("sha256")
-      .update(JSON.stringify([state, questions]))
+      .update(JSON.stringify([answererKey(models), state, questions]))
       .digest("hex");
     const held = readings.get(key);
     if (held) return held;
@@ -1112,28 +1122,28 @@ export function pickByRules(
     facts,
     directions,
   );
-  const source = Object.values(facts).find((answer) => answer?.source)?.source;
-  const pick = pickFrom(input.computers, signals, {}, source);
+  const source = sourceOf(facts);
   const spoken = (computerId: string | null | undefined) =>
     computerId === undefined ? undefined : signals.get(computerId)?.says?.direction;
-  const decided =
-    spoken(pick?.computerId) ??
-    [...signals.values()].find((each) => each.says?.direction !== undefined)?.says?.direction;
-  const quoted = (each: ComputerPick | undefined) => {
+  const reread: NonNullable<ComputerAnswer["reread"]> = (computers, reading = {}) => {
+    const each = pickFrom(computers, signals, reading, source);
     const at = spoken(each?.computerId);
     return each && { ...each, ...(at === undefined ? {} : { direction: kept[at] as string }) };
   };
-  const directed = input.computers.flatMap(
-    (computer): { computerId: string | null; says: DirectedSays }[] => {
-      const { can, says } = signals.get(computer.computerId) ?? {};
-      if (computer.cloud || can === CAN.only) return [];
-      return says?.kind === "use" || says?.kind === "avoid"
-        ? [{ computerId: computer.computerId, says: says.kind }]
-        : says?.kind === "notnow"
-          ? [{ computerId: computer.computerId, says: "not-now" }]
-          : [];
-    },
-  );
+  const pick = reread(input.computers);
+  const decided =
+    spoken(pick?.computerId) ??
+    [...signals.values()].find((each) => each.says?.direction !== undefined)?.says?.direction;
+  const directed = input.computers.flatMap((computer): NonNullable<ComputerAnswer["directed"]> => {
+    const { can, says } = signals.get(computer.computerId) ?? {};
+    if (computer.cloud || can === CAN.only || says?.direction === undefined) return [];
+    const row = { computerId: computer.computerId, direction: kept[says.direction] as string };
+    return says.kind === "use" || says.kind === "avoid"
+      ? [{ ...row, says: says.kind }]
+      : says.kind === "notnow"
+        ? [{ ...row, says: "not-now" }]
+        : [];
+  });
   return {
     depends: {
       notNow: [...signals.values()].some((each) => each.says?.kind === "notnow"),
@@ -1141,12 +1151,8 @@ export function pickByRules(
     },
     ...(decided === undefined ? {} : { direction: kept[decided] as string }),
     directed,
-    pick: pick && {
-      ...pick,
-      ...quoted(pick),
-      reread: (computers, reading = {}) =>
-        quoted(pickFrom(computers, signals, reading, pick.source)),
-    },
+    pick,
+    reread,
   };
 }
 
@@ -1241,10 +1247,10 @@ export function computerChooser(
     /** Whether a task with one computer is asked: only while some direction applies to its project. */
     alone: (repo: RepoView): boolean => directions.applying(repo.id).length > 0,
     askKey: (record: TaskRecord, repo: RepoView): string =>
-      computerAskKey(
+      `${computerAskKey(
         record.priority,
         directions.applying(repo.id).map((row) => row.text),
-      ),
+      )}:${answererKey(models)}`,
     pick: async (
       record: TaskRecord,
       repo: RepoView,
@@ -1274,16 +1280,18 @@ export function computerChooser(
         new AbortController().signal,
         readings,
       );
-      if (answer.direction)
-        for (const row of answer.directed ?? [])
+      for (const row of answer.directed ?? []) {
+        const direction = row.direction ?? answer.direction;
+        if (direction)
           said.set(row.computerId, {
             says: row.says,
-            direction: answer.direction,
+            direction,
             ...(answer.depends.notNow || answer.depends.someone
               ? { quarter: quarterHourOf(at) }
               : {}),
             repoId: repo.id,
           });
+      }
       return answer;
     },
     /**

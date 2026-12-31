@@ -12,6 +12,6 @@ a direction about one project, or about another kind of work, takes one more sma
 The app then combines them as it does a chat model's signals, with two more answers:
 a computer a direction uses last takes the task only once no other computer it may use has room,
 and one that helps another only once that other has none.
-A direction's answers are kept while the app runs, since they are the same for every task;
+A direction's answers are kept while the app runs, since they are the same for every task, and only for the model that gave them;
 at most six calls run at once, and a failed one is asked once more.
 No other model answers in its place: a call that still fails leaves the ordinary rules to choose.
