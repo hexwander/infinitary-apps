@@ -754,6 +754,8 @@
   "cardPostSomeone": "有人",
   "cardPostTitle": "{who}{what}",
   "cardPostUntil": "有效至 {date}",
+  "cardPressedClosed": "你的回答送達之前，這張卡片已經關閉，所以沒有採用這個回答。",
+  "cardPressedSinceNew": "你的回答送達之前，這張卡片已經換成了新的內容，所以沒有採用這個回答。",
   "cardQuickAnswer": "快速回答",
   "cardReaderAsksTitle": "允許在 {place} 上寫入並開啟網頁嗎？",
   "cardReaderCallChanges": "變更你專案之外的內容。",

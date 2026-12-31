@@ -791,6 +791,8 @@
   "cardPostSomeone": "Someone",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "Open until {date}",
+  "cardPressedClosed": "This card closed before your answer arrived, so the answer was not used.",
+  "cardPressedSinceNew": "This card changed to something new before your answer arrived, so the answer was not used.",
   "cardQuickAnswer": "Quick answer",
   "cardReaderAsksTitle": "Allow writes on {place} and web pages?",
   "cardReaderCallChanges": "Changes something outside your project.",

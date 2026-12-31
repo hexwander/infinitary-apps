@@ -754,6 +754,8 @@
   "cardPostSomeone": "誰かが",
   "cardPostTitle": "{who}{what}",
   "cardPostUntil": "{date}まで公開",
+  "cardPressedClosed": "回答が届く前にこのカードが閉じたため、回答は使われませんでした。",
+  "cardPressedSinceNew": "回答が届く前にこのカードが新しい内容に変わったため、回答は使われませんでした。",
   "cardQuickAnswer": "クイック回答",
   "cardReaderAsksTitle": "{place} への書き込みと Web ページを許可しますか？",
   "cardReaderCallChanges": "プロジェクトの外にあるものを変更します。",

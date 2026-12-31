@@ -939,6 +939,8 @@
   "cardPostSomeone": "أحدهم",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "مفتوح حتى {date}",
+  "cardPressedClosed": "أُغلقت هذه البطاقة قبل وصول إجابتك، لذلك لم تُستخدم الإجابة.",
+  "cardPressedSinceNew": "تغيّرت هذه البطاقة إلى شيء جديد قبل وصول إجابتك، لذلك لم تُستخدم الإجابة.",
   "cardQuickAnswer": "إجابة سريعة",
   "cardReaderAsksTitle": "هل تسمح بالكتابة على {place} وبصفحات الويب؟",
   "cardReaderCallChanges": "يغيّر شيئًا خارج مشروعك.",

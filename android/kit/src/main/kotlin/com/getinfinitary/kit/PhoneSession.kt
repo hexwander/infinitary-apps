@@ -741,8 +741,7 @@ class PhoneSession(
                     if (welcomed) { hear(); framed = now() }
                     continue
                 }
-                val newest = moving.waiting.lastOrNull { it.frame["channel"].text == "inf:cards" }?.let { runCatching(it::cards).getOrNull() }
-                val arrived = PhoneFrame.decode(whole, pending.toMap(), decoding, _mac.value.name, newest ?: syncedCards, cardBase)
+                val arrived = PhoneFrame.decode(whole, pending.toMap(), decoding, _mac.value.name, newestCards(), cardBase)
                 if (arrived.kind == "push" && arrived.frame["channel"].text == "inf:cards") cardBase = arrived.cardBase
                 if (current != generation) break
                 val waited = moving.due
@@ -1672,17 +1671,31 @@ class PhoneSession(
 
     /** Settles the ledger against a snapshot the home sent, and says why each change it contradicts was taken back. */
     private fun saw(snapshot: PhoneSnapshot, show: Boolean = true) {
-        val before = ledger.intents.map { it.id }
+        val before = ledger.intents
         val contradicted = ledger.saw(snapshot, welcomes)
         contradicted.forEach { restorers.remove(it.id)?.invoke() }
         val after = ledger.intents.mapTo(HashSet()) { it.id }
-        before.filterNot(after::contains).forEach { restorers.remove(it) }
+        // A press the list retired before its answer came keeps its restorer: that answer can still refuse it.
+        before.filterNot { it.id in after || (it.state == PhoneIntent.State.Sent && it.kind.press != null) }.forEach { restorers.remove(it.id) }
         _intents.value = ledger.intents
         contradicted.lastOrNull()?.let { _changeNotice.value = PhoneChangeNotice(PhoneError.Unconfirmed.message.orEmpty(), it.place) }
         if (!show) return
         refold()
         // A card's press, a line under a card or a message each change the rounds; cards and threads push for the first two.
         if (snapshot is PhoneSnapshot.Cards || snapshot is PhoneSnapshot.Thread || snapshot is PhoneSnapshot.Turn) strip.readStrip()
+    }
+
+    /** The newest card list this phone heard, one that waits for a moving card included. */
+    private fun newestCards(): List<PhoneCard> =
+        moving.waiting.lastOrNull { it.frame["channel"].text == "inf:cards" }?.let { runCatching(it::cards).getOrNull() } ?: syncedCards
+
+    /**
+     * Whether the question a press answered is still up, revised or not: its card's field left with it otherwise, or is
+     * now another question's. An answer never waits for a moving card, so the lists that do are read too.
+     */
+    fun stands(kind: PhoneIntent.Kind): Boolean {
+        val (card, lifecycle) = kind.press ?: return true
+        return newestCards().any { it.id == card && (lifecycle == null || it.lifecycleId == lifecycle) }
     }
 
     /**

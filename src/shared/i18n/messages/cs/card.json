@@ -865,6 +865,8 @@
   "cardPostSomeone": "Někdo",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "Platí do {date}",
+  "cardPressedClosed": "Tato karta se zavřela dřív, než dorazila vaše odpověď, takže odpověď nebyla použita.",
+  "cardPressedSinceNew": "Na této kartě se objevilo něco nového dřív, než dorazila vaše odpověď, takže odpověď nebyla použita.",
   "cardQuickAnswer": "Rychlá odpověď",
   "cardReaderAsksTitle": "Povolit zápisy ve službě {place} a webové stránky?",
   "cardReaderCallChanges": "Mění něco mimo váš projekt.",

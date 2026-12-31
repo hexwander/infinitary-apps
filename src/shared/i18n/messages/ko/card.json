@@ -754,6 +754,8 @@
   "cardPostSomeone": "누군가가",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "{date}까지 열려 있어요",
+  "cardPressedClosed": "답이 도착하기 전에 이 카드가 닫혀서 그 답은 사용되지 않았어요.",
+  "cardPressedSinceNew": "답이 도착하기 전에 이 카드가 새 내용으로 바뀌어서 그 답은 사용되지 않았어요.",
   "cardQuickAnswer": "빠른 답변",
   "cardReaderAsksTitle": "{place}에 쓰기와 웹 페이지를 허용할까요?",
   "cardReaderCallChanges": "프로젝트 밖의 무언가를 바꿉니다.",

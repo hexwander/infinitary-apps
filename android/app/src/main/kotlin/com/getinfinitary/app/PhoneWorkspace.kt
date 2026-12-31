@@ -208,7 +208,8 @@ fun PhoneWorkspace(
     val keeper = remember(session) { CardBodyKeeper() }
     DisposableEffect(keeper) { onDispose { keeper.close() } }
     val typing = remember { CardTyping() }
-    val fieldPhotos = remember(session) { CardFieldPhotos() }
+    val draft = rememberMessageDraft()
+    val fieldPhotos = remember(session, draft) { CardFieldPhotos { words, photos -> draft.takeBack(words, photos, session.homeTakesPictureSets.value) } }
     LaunchedEffect(session) { session.cards.collect { cards -> fieldPhotos.keepOnly(cards.filterNot { it.isPast }.mapTo(mutableSetOf()) { it.id }) } }
     val largest by produceState(PhoneGpu.PROMISED_TEXTURE) { value = withContext(Dispatchers.Default) { PhoneGpu.largestTexture } }
     DisposableEffect(scene) { onDispose { scene.release() } }
@@ -256,7 +257,6 @@ fun PhoneWorkspace(
     // Filter opened from the keys starts on its checked row, for the arrows to move from; opened by a tap it does not.
     var filterFromKeys by remember { mutableStateOf(false) }
     fun openFilter(fromKeys: Boolean) { filterFromKeys = fromKeys; sheet = PhoneSheet.Filter }
-    val draft = rememberMessageDraft()
     // This device's own layout choices (docs/android.md, "Tablets and foldables").
     val foldPrefs = LocalFoldPrefs.current ?: remember { PhoneFoldPrefs(MemorySaved()) }
     val split by foldPrefs.split.collectAsState()

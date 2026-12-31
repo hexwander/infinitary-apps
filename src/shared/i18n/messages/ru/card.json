@@ -865,6 +865,8 @@
   "cardPostSomeone": "Кто-то",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "Открыто до {date}",
+  "cardPressedClosed": "Эта карточка закрылась до того, как пришёл ваш ответ, поэтому он не был использован.",
+  "cardPressedSinceNew": "В этой карточке появилось новое содержание до того, как пришёл ваш ответ, поэтому он не был использован.",
   "cardQuickAnswer": "Быстрый ответ",
   "cardReaderAsksTitle": "Разрешить запись на {place} и открытие веб-страниц?",
   "cardReaderCallChanges": "Меняет что-то за пределами вашего проекта.",

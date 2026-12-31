@@ -101,6 +101,17 @@ extension EnvironmentValues {
     var replyTucked = false
     /// INF-1524: a card's draft button, or a panel's `point.draft`, for the message box to take its words, unsent.
     var draft: String?
+    /// What a refused press carried when its card's question is gone, for the message box to put in front of what is typed
+    /// there, unsent and without the keyboard's focus.
+    struct Returned { let id = UUID(); var words: String; var photos: [PhonePhoto] }
+    var returned: Returned?
+    /// One that comes before the box took the last goes in front of it.
+    func takeBack(_ words: String, _ photos: [PhonePhoto]) {
+        returned = Returned(words: Self.ahead(words, of: returned?.words ?? ""), photos: photos + (returned?.photos ?? []))
+    }
+    static func ahead(_ words: String, of typed: String) -> String {
+        [words, typed].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
     /// A panel's `point.openSettings`, for Settings to open there.
     var openSettings: PhoneSettingsPlace?
     /// Report pressed on a card or chosen on the first mate's reply, for the workspace's one Report sheet.

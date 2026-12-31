@@ -828,6 +828,8 @@
   "cardPostSomeone": "Quelqu’un",
   "cardPostTitle": "{who} {what}",
   "cardPostUntil": "Actif jusqu’au {date}",
+  "cardPressedClosed": "Cette carte s’est fermée avant l’arrivée de votre réponse, donc la réponse n’a pas été utilisée.",
+  "cardPressedSinceNew": "Cette carte est passée à autre chose avant l’arrivée de votre réponse, donc la réponse n’a pas été utilisée.",
   "cardQuickAnswer": "Réponse rapide",
   "cardReaderAsksTitle": "Autoriser les écritures sur {place} et des pages web ?",
   "cardReaderCallChanges": "Change quelque chose en dehors de votre projet.",

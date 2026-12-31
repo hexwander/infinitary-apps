@@ -54,6 +54,7 @@ import { automationHandlers } from "./dispatcher/automationHandlers";
 import { batchNameFiles, saveWithBatchName } from "./dispatcher/batchNameSave";
 import { browserHandlers, NO_TASK_BROWSERS } from "./dispatcher/browserHandlers";
 import { cardMediaHandlers } from "./dispatcher/cardMedia";
+import { cardPressHandlers } from "./dispatcher/cardPressHandlers";
 import {
   type CoreHandlers,
   catalogLines,
@@ -91,7 +92,6 @@ import type { OutgoingHomeMove } from "./homeMove/outgoing";
 import { setAsideHandlers } from "./homeMove/setAsideHome";
 import type { HostCapabilities } from "./host";
 import { isAllowedOpenExternalUrl } from "./openExternal";
-import { CardChoiceUnavailableError } from "./orchestrator/cardActions";
 import { withPlaceQuestion } from "./orchestrator/placeQuestion";
 import { projectFilterOf } from "./orchestrator/projectFilter";
 import { removeOverflowFiles } from "./overflow";
@@ -806,27 +806,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       return { places, rows: rows.map(drawn) };
     },
 
-    // INF-2553: a captain's choice or close goes out to every view before its
-    // result does, so a view settling its prediction on the next snapshot
-    // never waits out the stack's coalescing window.
-    "inf:cards:act": (cardId, actionId, source, value, submission) => {
-      try {
-        const result = services.supervisor.cardActions.act(
-          cardId,
-          actionId,
-          source,
-          value,
-          submission,
-        );
-        services.supervisor.cards.flushBroadcast();
-        // The first mate's add card: the add its button opens is watched.
-        services.cardAdds.chose(result);
-        return result;
-      } catch (error) {
-        if (!(error instanceof CardChoiceUnavailableError)) throw error;
-        return { refusal: error.message };
-      }
-    },
+    ...cardPressHandlers(services),
 
     "inf:cards:minimize": (cardId, minimized) => {
       services.supervisor.cards.setMinimized(cardId, minimized);
@@ -857,16 +837,6 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         section: show.section,
         ...(show.item ? { item: show.item } : {}),
       });
-      return { ok: true as const };
-    },
-    "inf:cards:close": (cardId) => {
-      services.supervisor.close(cardId);
-      services.supervisor.cards.flushBroadcast();
-      return { ok: true as const };
-    },
-    "inf:cards:note-done": (cardId, submission, value) => {
-      services.supervisor.pressNote(cardId, submission, value);
-      services.supervisor.cards.flushBroadcast();
       return { ok: true as const };
     },
 
