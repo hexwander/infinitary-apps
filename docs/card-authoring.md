@@ -1384,6 +1384,7 @@ with no dot:
 resting on it shows the direction's words beside the card and a click opens it in Knowledge,
 so a card names a direction and never quotes it (`docs/knowledge.md`,
 "Directions a card names").
+One sentence in `CARD_AUTHORING` tells every author so: the whole `d:` id as plain text, and the direction's words only where a card asks to confirm a change to them ("Old and new wording" above).
 
 ### Pull request numbers
 
