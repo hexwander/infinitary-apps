@@ -1009,7 +1009,9 @@ With no door, two more facts are read first.
 An open Infinitary whose organization closes every network kind leaves its process number in `phone-door-closed`,
 beside the door's folder (`sayDoorClosed`),
 read as `organization` while that process runs.
-An account with no first mate of its own that runs work for one elsewhere (`work/home.json`, in an older data folder too while it has not moved) answers `works-for` and that home's public pin, and nothing else of the grant.
+An account with no first mate of its own that runs work for one elsewhere (`work/home.json`,
+in an older data folder too while it has not moved) answers `works-for` and that home's public pin,
+and nothing else of the grant.
 A door that answers 404 is an Infinitary from before `/link`,
 read as too old;
 one that made no link answers its 503,
