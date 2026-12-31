@@ -715,6 +715,7 @@ export class BatchPractice {
     const stood = await standingTip(
       repo.path,
       moved,
+      ground.main,
       plan.waiting,
       (members) =>
         ground.refsCurrent &&
