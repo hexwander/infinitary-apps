@@ -1101,7 +1101,7 @@ import Observation
         var hello: [String: Any] = ["t": "hello", "protocolVersion": PhoneContract.version,
             "as": "view", "viewFloor": PhoneContract.viewFloor, "system": "ios", "spellings": ["inf"],
             "changes": [PhoneContract.frameParts, PhoneContract.cardAnnotations, PhoneGoogleWords.signInReturn, PhoneGoogleWords.accounts, PhoneContract.secretsAsk, PhoneContract.secretsBring,
-                        PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts, PhoneContract.endedCardDrafts, PhoneContract.broughtOverPicks, PhoneContract.reviewModelMenu, PhoneContract.allowMenu, PhoneContract.settingsCurrent,
+                        PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts, PhoneContract.endedCardDrafts, PhoneContract.broughtOverPicks, PhoneContract.reviewModelMenu, PhoneContract.allowMenu, PhoneContract.buildMenu, PhoneContract.settingsCurrent,
                         PhoneContract.choiceAttachments, PhoneContract.cardAnsweredByCrewmate, PhoneContract.catchUpShown,
                         PhoneContract.removalNotice,
                         PhoneContract.crewGrouping, PhoneContract.crewGroupingNone, PhoneContract.themeLooks, PhoneContract.automationSeveralTimes, PhoneContract.sentPictures,
@@ -1294,6 +1294,7 @@ import Observation
             homeKeepsDrafts = homeChanges.contains(PhoneContract.cardDrafts)
             cardDrafts.takesReviewModels = homeChanges.contains(PhoneContract.reviewModelMenu)
             cardDrafts.takesAllow = homeChanges.contains(PhoneContract.allowMenu)
+            cardDrafts.takesBuildSettings = homeChanges.contains(PhoneContract.buildMenu)
             homeStampsFeed = homeChanges.contains(PhoneContract.feedPushStamp)
             homeTakesChoiceAttachments = homeChanges.contains(PhoneContract.choiceAttachments)
             homeTakesPictureSets = homeChanges.contains(PhoneContract.pictureSets)

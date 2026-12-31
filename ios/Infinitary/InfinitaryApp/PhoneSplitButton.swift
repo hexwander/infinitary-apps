@@ -4,7 +4,8 @@ import UIKit
 
 /// A card button with a menu of its own, the Mac's split button: one pill whose border wraps the words and a chevron,
 /// parted by a hairline. A tap on the words presses the button; the chevron, and a long press on the words, open the menu.
-/// A review button's model menu (`PhoneReviewSplit`) and an approval's Allow menu (`PhoneAllowSplit`) are both this one.
+/// A review button's model menu (`PhoneReviewSplit`), an approval's Allow menu (`PhoneAllowSplit`) and a ready plan's
+/// settings menu (`PhoneBuildSplit`) are all this one.
 struct PhoneSplitButton: View {
     /// The button's words as drawn.
     let words: Text
@@ -19,6 +20,7 @@ struct PhoneSplitButton: View {
     let sending: Bool
     /// Whether the keyboard's chord opens this button's menu.
     let keys: Bool
+    var chord = PhoneSplitChord.cardMenu
     let menu: PhoneSplitMenu
     let press: @MainActor () -> Void
     @State private var pressed = false
@@ -57,8 +59,8 @@ struct PhoneSplitButton: View {
         }
         .background {
             if keys && enabled {
-                Button(PhoneMessages.commandCardsReviewModel()) { handle.open() }
-                    .keyboardShortcut("2", modifiers: [.command, .option]).hidden()
+                Button(chord.words) { handle.open() }
+                    .keyboardShortcut(chord.key, modifiers: [.command, .option]).hidden()
             }
         }
     }
@@ -69,6 +71,15 @@ struct PhoneSplitChevron {
     let label: String
     let value: String?
     let identifier: String
+}
+
+/// The ⌥⌘ key that opens a split button's menu, and the words the iPad's key list names it by.
+struct PhoneSplitChord {
+    let words: String
+    let key: KeyEquivalent
+
+    static var cardMenu: Self { .init(words: PhoneMessages.commandCardsReviewModel(), key: "2") }
+    static var buildSettings: Self { .init(words: PhoneMessages.commandCardsBuildSettings(), key: "1") }
 }
 
 /// A split button's menu as UIKit draws it.

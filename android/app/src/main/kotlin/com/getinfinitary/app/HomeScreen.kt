@@ -75,7 +75,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -103,10 +102,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
@@ -118,6 +114,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.getinfinitary.kit.PhoneAllowMenu
+import com.getinfinitary.kit.PhoneBuildMenu
 import com.getinfinitary.kit.PhoneCard
 import com.getinfinitary.kit.PhoneCardDirection
 import com.getinfinitary.kit.PhoneCardDraw
@@ -616,6 +613,8 @@ internal fun CardPage(
     val queuedNotes by drafts.notes.collectPart(card.id) { it[card.id].orEmpty() }
     val reviewModel by drafts.reviewModels.collectPart(card.id) { it[card.id] }
     val takesReviewModels by drafts.takesReviewModels.collectAsState()
+    val buildSettings by drafts.buildSettings.collectPart(card.id) { it[card.id] }
+    val takesBuildSettings by drafts.takesBuildSettings.collectAsState()
     val unsentPicks by drafts.unsentPicks.collectPart(card.id) { it[card.id] }
     val broughtOver by drafts.broughtOver.collectPart(card.id) { it[card.id].orEmpty() }
     // An ended card keeps what the person entered until they send or close it: Send my answers leads while anything waits.
@@ -1063,7 +1062,10 @@ internal fun CardPage(
         // The field's photos and queued notes go in the same press, beside its answers (`choice-attachments`).
         val answers = answers()
         val args = listOf(JsonPrimitive(card.id), JsonPrimitive(id), JsonPrimitive("chrome"),
-            PhoneReviewModels.carry(held.value(answers), PhoneReviewModels.pick(drafts.reviewModels.value[card.id], action, drafts.takesReviewModels.value)), submission())
+            PhoneBuildMenu.carry(
+                PhoneReviewModels.carry(held.value(answers), PhoneReviewModels.pick(drafts.reviewModels.value[card.id], action, drafts.takesReviewModels.value)),
+                PhoneBuildMenu.picks(drafts.buildSettings.value[card.id], action, drafts.takesBuildSettings.value),
+            ), submission())
         return Choice(PhoneIntent.Kind.Choose(card.id, card.lifecycleId, card.offerId), held, replyNow(), args,
             PhoneRefusedPress.message(answers, reading["questions"].list, held.notes, replyNow()))
     }
@@ -1355,6 +1357,17 @@ internal fun CardPage(
                     read = { session.read(PhoneCardRequest.`reviewModels`.raw, listOf(JsonPrimitive(card.id), JsonPrimitive(it))) },
                     choose = { if (replyTyping) keyboardDown(); drafts.pick(card.id, it) },
                 ) else null,
+                build = if (takesBuildSettings) {
+                    val picks = { action: JsonElement -> PhoneBuildMenu.picks(buildSettings, action, takesBuildSettings) }
+                    BuildSettingsChoices(
+                        picks = picks,
+                        read = { id ->
+                            val computer = card.actions.firstNotNullOfOrNull(picks)?.computer
+                            session.read(PhoneCardRequest.`buildMenu`.raw, listOf(JsonPrimitive(card.id), JsonPrimitive(id), JsonPrimitive(computer)))
+                        },
+                        choose = { id, change -> if (replyTyping) keyboardDown(); drafts.pick(card.id, id, change) },
+                    )
+                } else null,
                 allow = allows,
             )
         }
@@ -1665,6 +1678,8 @@ internal fun CardChoices(
     armed: String? = null,
     /** The model menu of Critique, Advise and Review carefully, on a computer that reads a pick. */
     review: ReviewModelChoices? = null,
+    /** The settings menu of a ready plan's approval, on a computer that reads the picks. */
+    build: BuildSettingsChoices? = null,
     /** The menu on the Allow button `card` draws in place of its yeses ([PhoneAllowMenu.card]). */
     allow: AllowChoices? = null,
 ) {
@@ -1680,6 +1695,7 @@ internal fun CardChoices(
         )
     }
     if (broughtOver > 0 && actions.isNotEmpty() && !card.isPast) BroughtOver(broughtOver, clearsBroughtOver, onClearBroughtOver)
+    if (build != null && !card.isPast) actions.firstNotNullOfOrNull(build.picks)?.let { BuildPicksLine(it) }
     allow?.let { AllowReach(it.menu, Modifier.fillMaxWidth().padding(horizontal = PhoneTheme.space4).padding(top = PhoneTheme.space2)) }
     // Choices that do not fit one line wrap onto the next, each line at the trailing edge, as the iPhone's row does.
     FlowRow(
@@ -1713,6 +1729,15 @@ internal fun CardChoices(
                 AllowButton(
                     label, allow, tag = "card-action-$id", muted = quiet || waits,
                     enabled = enabled && id !in waiting, armed = armed != null && id == armed,
+                ) { onChoose(action) }
+                continue
+            }
+            if (build != null && !card.isPast && PhoneBuildMenu.offers(action)) {
+                val id = action["id"].text.orEmpty()
+                BuildSettingsButton(
+                    id, label, build, build.picks(action),
+                    primary = default, danger = action["danger"].flag, muted = quiet || (default && waits),
+                    enabled = enabled && id !in waiting, armed = armed != null && id == armed, follows = card.follows(action),
                 ) { onChoose(action) }
                 continue
             }
@@ -1755,47 +1780,4 @@ private class CardSidesFocus {
     }
     val face = Side()
     val back = Side()
-}
-
-@Composable
-private fun DiscardQuestion(enabled: Boolean, face: CardFacePlace?, answer: (Boolean) -> Unit) =
-    ConfirmQuestion(PhoneMessages.`cardMergeDiscardConfirm`(), PhoneMessages.`cardMergeDiscard`(), danger = true,
-        tag = "card-discard", enabled = enabled, face = face, answer = answer)
-
-/**
- * A choice that asks first, in place of the foot's choices: its question, then Cancel, focused, and the choice itself.
- * It stands taller than the choices it replaces, so it scrolls into view as it opens, its buttons last: they win a card
- * too short for both. On the card's face (`face`) they then stay in view as the card loses room or its status line changes height (`keepsInView`).
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ConfirmQuestion(words: String, yes: String, danger: Boolean, tag: String, enabled: Boolean, face: CardFacePlace?, answer: (Boolean) -> Unit) {
-    val cancel = remember { FocusRequester() }
-    val whole = remember { BringIntoViewRequester() }
-    val buttons = remember { BringIntoViewRequester() }
-    var buttonsAt by remember { mutableStateOf<Rect?>(null) }
-    val chrome = LocalHomeChrome.current
-    Column(Modifier.fillMaxWidth().bringIntoViewRequester(whole).padding(horizontal = PhoneTheme.space3, vertical = PhoneTheme.space2)) {
-        Text(words, color = LocalPalette.current.secondary)
-        FlowRow(Modifier.fillMaxWidth().bringIntoViewRequester(buttons).onGloballyPositioned { placed -> face?.of(placed)?.let { buttonsAt = it } }, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2, Alignment.End)) {
-            Box(Modifier.focusRequester(cancel)) {
-                PhoneButton(PhoneMessages.`recordDropCancel`(), tag = "$tag-cancel") { answer(false) }
-            }
-            Box(Modifier.onPreviewKeyEvent { it.key == Key.Enter || it.key == Key.NumPadEnter }) {
-                PhoneButton(yes, primary = !danger, danger = danger, enabled = enabled, tag = "$tag-confirm") { answer(true) }
-            }
-        }
-    }
-    LaunchedEffect(cancel) {
-        cancel.requestFocus()
-        // While reading holds the chrome aside, the card's drawn edge stands above its scroller's own bottom, where the
-        // buttons would come into view behind the bottom row, so the chrome comes back first and its room settles.
-        chrome?.showAll()
-        if (chrome != null) snapshotFlow { chrome.hidden || chrome.fold == 0f }.first { it }
-        // The first frame lays out that room and the question's height, which the scroller reads in the second.
-        repeat(2) { withFrameNanos {} }
-        whole.bringIntoView()
-        buttons.bringIntoView()
-        face?.keepsInView { buttonsAt }
-    }
 }

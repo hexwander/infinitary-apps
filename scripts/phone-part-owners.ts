@@ -86,7 +86,7 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     // draft keeps (PhoneCardDrafts.swift).
     "ios/Infinitary/InfinitaryApp/PhoneReviewSplit.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneReviewModels.swift",
-    // The menu on an approval's Allow button, and the split button both menus draw (PhoneCardFoot.swift).
+    // The menu on an approval's Allow button, and the split button every such menu draws (PhoneCardFoot.swift).
     "ios/Infinitary/InfinitaryApp/PhoneSplitButton.swift",
     "ios/Infinitary/InfinitaryApp/PhoneAllowSplit.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneAllowMenu.swift",
@@ -284,6 +284,12 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   { parts: ["scene-drift"], files: ["tests/helpers/phoneSceneDrift.ts"] },
   // The cards-run part's automation run card on the test home.
   { parts: ["cards-run"], files: ["tests/helpers/phoneRunCard.ts"] },
+  // The settings menu on a ready plan card's approval, which only its own part opens, and that part's plans on the test home.
+  { parts: ["cards-build"], files: [
+    "ios/Infinitary/InfinitaryApp/PhoneBuildSplit.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneBuildMenu.swift",
+    "tests/helpers/phoneBuildPlan.ts",
+  ] },
   { parts: family("cards"), files: [
     "ios/Infinitary/CardRuntime/cardHost.ts",
     "ios/Infinitary/CardRuntime/sha256.ts",
