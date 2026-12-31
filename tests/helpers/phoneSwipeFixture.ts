@@ -332,13 +332,14 @@ function changeHeldDeckFirst(core: Core): Record<string, string> {
 }
 
 /**
- * The `cards-undo` part's cards, in stack order: a pick to keep, one that leaves with the next press, one changed on the
- * computer, one put aside, and a note.
+ * The `cards-undo` part's cards, in stack order: a pick to keep, one that comes up under it and is later changed on the
+ * computer, one that leaves with the next press, one put aside, and a note. A card not seen yet comes up before the
+ * others, so the second press on the first card brings up the third.
  */
 const tapWait = {
   berth: { id: "tap-berth", title: "Book the visitor berth" },
-  flag: { id: "tap-flag", title: "Raise the harbour flag" },
   slip: { id: "tap-slip", title: "Open the slipway" },
+  flag: { id: "tap-flag", title: "Raise the harbour flag" },
   aside: { id: "tap-aside", title: "Order new mooring lines" },
   note: { id: "tap-note", title: "The buoy log is in" },
 };
@@ -375,6 +376,7 @@ async function seedTapWaitFixture(core: Core): Promise<Record<string, string>> {
           ],
         }),
       ],
+      [slip.id, slipway(core, "<p>The slipway is clear since this morning.</p>")],
       [
         flag.id,
         cards.addFirstmateCard({
@@ -386,7 +388,6 @@ async function seedTapWaitFixture(core: Core): Promise<Record<string, string>> {
           ],
         }),
       ],
-      [slip.id, slipway(core, "<p>The slipway is clear since this morning.</p>")],
       [
         aside.id,
         cards.addFirstmateCard({

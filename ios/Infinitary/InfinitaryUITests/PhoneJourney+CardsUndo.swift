@@ -32,7 +32,7 @@ extension PhoneJourney {
         press("book-berth")
         XCTAssertTrue(undo.waitForPresence(timeout: 10), "A tapped choice must wait with Undo: \(app.debugDescription)")
         XCTAssertTrue(undo.label.hasSuffix("Book it"), "Undo must name the choice: \(undo.label)")
-        XCTAssertTrue(cardHeading(flag).exists, "The next card must come up at once")
+        XCTAssertTrue(cardHeading(slip).exists, "The next card must come up at once")
         picture("tap-undo-waiting")
         tapOnPhone(undo, orbiting: true)
         XCTAssertTrue(cardHeading(berth).waitForPresence(timeout: 10), "Undo must bring the card back: \(app.debugDescription)")

@@ -49,7 +49,7 @@ class CardsUndoJourney : CardBodyJourney() {
         picture("tap-undo-before")
         press("card-action-book-berth")
         assertTrue("Undo names the choice\n${dump()}", requireVisible(UNDO, "Undo after a tapped choice").contentDescription.endsWith("Book it"))
-        requireVisible(By.res("card-title").text(flag), "the next card, up at once", 1_000)
+        requireVisible(By.res("card-title").text(slip), "the next card, up at once", 1_000)
         picture("tap-undo-waiting")
         tap(UNDO)
         requireVisible(By.res("card-title").text(berth), "the card Undo brought back")
