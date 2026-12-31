@@ -1,8 +1,10 @@
 import { EventEmitter } from "node:events";
+import { deflateRawSync } from "node:zlib";
 import { channelIn } from "@shared/codeNames";
 import { PACKAGE_ORDER_PASSWORD_MAX, WORK_PACKAGE_ORDER } from "@shared/workUpdate";
 import { describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
+import { denseText } from "../../../tests/helpers/denseText";
 import { FramePartsReader } from "./frameParts";
 import { replacedFrame } from "./journal";
 import {
@@ -20,14 +22,32 @@ import {
  */
 class Recorded extends EventEmitter {
   readyState: number = WebSocket.OPEN;
-  readonly pieces: { data: Buffer; fin: boolean; done?: (error?: Error) => void }[] = [];
+  readonly pieces: {
+    data: Buffer;
+    fin: boolean;
+    compress?: boolean;
+    done?: (error?: Error) => void;
+  }[] = [];
   readonly pings: string[] = [];
   /** How many pieces had been written when each ping went: what its pong says arrived. */
   readonly pingedAfter: number[] = [];
 
-  send(data: Buffer, options: { binary: boolean; fin: boolean }, done?: (error?: Error) => void) {
+  constructor(readonly extensions = "") {
+    super();
+  }
+
+  send(
+    data: Buffer,
+    options: { binary: boolean; fin: boolean; compress?: boolean },
+    done?: (error?: Error) => void,
+  ) {
     expect(options.binary).toBe(false);
-    this.pieces.push({ data: Buffer.from(data), fin: options.fin, ...(done ? { done } : {}) });
+    this.pieces.push({
+      data: Buffer.from(data),
+      fin: options.fin,
+      ...(options.compress === undefined ? {} : { compress: options.compress }),
+      ...(done ? { done } : {}),
+    });
   }
 
   ping(data: string) {
@@ -336,6 +356,8 @@ describe("the outbox that paces what the home writes to a device", () => {
     expect(paced.out.sendSecretOrder(Buffer.from(longest, "utf8"))).toBe(true);
     expect(paced.out.waiting).toBe(0);
     expect(paced.socket.pieces.map((piece) => piece.data.toString("utf8"))).toEqual([longest]);
+    // INF-24860: long enough to compress, which would leave copies of the password nothing can zero.
+    expect(paced.socket.pieces.map((piece) => piece.compress)).toEqual([false]);
 
     // A connection that closed before it: nothing is written, and the bytes are zeroed.
     const closed = outbox({ pieceBytes: 64, aheadTrips: 2 });
@@ -548,21 +570,24 @@ function linked(options: {
   rate: number;
   trip: number;
   late?: (ping: number) => number;
+  /** On a link that compresses: what a piece takes of it. */
+  packed?: (data: Buffer) => number;
+  aheadBytes?: number;
 }) {
   let now = 0;
   let free = 0;
   let pinged = 0;
   const pongs: { at: number; name: string }[] = [];
-  const socket = new Recorded();
+  const socket = new Recorded(options.packed ? "permessage-deflate" : "");
   const out = new Outbox(socket as unknown as WebSocket, {
     pieceBytes: options.pieceBytes,
     aheadTrips: 2,
-    aheadBytes: Number.POSITIVE_INFINITY,
+    aheadBytes: options.aheadBytes ?? Number.POSITIVE_INFINITY,
     now: () => now,
   });
   const arrived: { at: number; bytes: number }[] = [];
   socket.send = (data, _options, done) => {
-    free = Math.max(free, now) + data.length / options.rate;
+    free = Math.max(free, now) + (options.packed?.(data) ?? data.length) / options.rate;
     arrived.push({ at: free, bytes: data.length });
     done?.();
   };
@@ -580,6 +605,8 @@ function linked(options: {
       options.rate = bytesPerMs;
     },
     now: () => now,
+    /** How long what is on the link takes to arrive, which a click sent now waits. */
+    wait: () => Math.max(0, free - now),
     tick: () => {
       now += 1;
       while (pongs.length && (pongs[0]?.at ?? Number.POSITIVE_INFINITY) <= now)
@@ -670,6 +697,51 @@ describe("how much the outbox lets go ahead of an answer", () => {
 
     out.send("b".repeat(4_000));
     expect(out.unanswered).toBe(128);
+  });
+});
+
+// INF-24860's goal: "clicks do not wait longer". The window counted bytes before compression, so when a card list
+// gave way to pictures, which do not pack, a click waited about twice as long as on a link that packs nothing.
+describe("how much the outbox lets go ahead on a connection that compresses", () => {
+  const packed = (data: Buffer) => deflateRawSync(data, { level: 1 }).length;
+  const list = Array.from(
+    { length: 40_000 },
+    (_, n) => `<li>Berth ${(n * 7919) % 90_001} is free until the ${n}th ferry.</li>`,
+  ).join("");
+
+  it("keeps a click's wait to about two round trips as text that packs gives way to pictures that do not", () => {
+    for (const { rate, trip } of [
+      { rate: 128, trip: 500 },
+      { rate: 1_000, trip: 190 },
+    ]) {
+      const link = linked({ pieceBytes: 4 * 1024, rate, trip, packed });
+      link.out.parts = true;
+      link.out.send(list);
+      link.out.send(denseText(6 * rate * trip));
+      const waits: number[] = [];
+      while (link.out.waiting > 0) {
+        link.tick();
+        waits.push(link.wait());
+      }
+      // As the link without compression keeps: three round trips and a few pieces.
+      expect(Math.max(...waits)).toBeLessThanOrEqual(3 * trip + (3 * 4 * 1024) / rate);
+    }
+  });
+
+  // The socket holds a message at its full length until it has packed it, and the home cuts a device on what it holds.
+  it("lets no more than its most go ahead before compression, however little of it crosses", () => {
+    const aheadBytes = 64 * 1024;
+    const link = linked({ pieceBytes: 4 * 1024, rate: 1_000, trip: 190, packed, aheadBytes });
+    link.out.parts = true;
+    link.out.send("a".repeat(2 * 1024 * 1024));
+    const leads: number[] = [];
+    while (link.out.waiting > 0) {
+      link.tick();
+      leads.push(link.out.unanswered);
+    }
+    // The piece that reaches the limit goes whole, a quarter of the window at most.
+    expect(Math.max(...leads)).toBeGreaterThanOrEqual(aheadBytes);
+    expect(Math.max(...leads)).toBeLessThan(aheadBytes * 1.25);
   });
 });
 
