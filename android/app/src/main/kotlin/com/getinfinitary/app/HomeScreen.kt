@@ -415,12 +415,13 @@ private fun CardRow(
         if (index >= 0 && index != pager.currentPage) { pager.requestScrollToPage(index); departing = true }
         if (left == hold.current?.version?.cardId) SideEffect { hold.next = up }
     }
-    // The card Undo took back, or whose choice was not sent, stands in front in the same scroll.
+    // The card Undo took back, or whose choice was not sent, stands in front in the same scroll. The scroll is asked for
+    // even when it returns to the page's own number: the pager otherwise follows the key of the card that stood there.
     hold.back?.let { back ->
         val index = ids.indexOf(back.card)
         if (index >= 0) {
             covered[0] = back.card
-            if (index != pager.currentPage) { pager.requestScrollToPage(index); departing = true }
+            pager.requestScrollToPage(index); departing = true
         }
         SideEffect { hold.back = null }
     }

@@ -95,7 +95,7 @@ class CardPressWaitTest : PhoneScreenFixture() {
 
     private fun undoTakesATapBack(swipe: Boolean) {
         val session = home(listOf(chart, buoys), swipe)
-        compose.onNodeWithTag("card-reply").performScrollTo().performTextInput("Once the buoy is checked.")
+        compose.onNode(hasTestTag("card-reply") and hasAnyAncestor(hasTestTag("card-c-chart"))).performScrollTo().performTextInput("Once the buoy is checked.")
         moment()
         tap("card-action-hold", "c-chart")
         compose.onNodeWithText("The buoy count is in").assertIsDisplayed()
