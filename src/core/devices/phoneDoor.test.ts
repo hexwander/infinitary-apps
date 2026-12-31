@@ -6,6 +6,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { PAIRING_LINK_TTL_MS, parsePairingLink } from "../../shared/devices";
 import {
+  APPROVE_COMMAND_PATH,
+  APPROVE_CONFIRM_PATH,
+  approveCommandAnswerSchema,
   COMPUTER_LINK_COMMAND,
   LINK_COMMAND_PATH,
   linkCommandAnswerSchema,
@@ -460,6 +463,36 @@ describe("the door's answer to infinitary link", () => {
     expect(
       await post(door.address, { [PHONE_DOOR_KEY_HEADER]: key }, `${LINK_COMMAND_PATH}?for=view`),
     ).toBe(400);
+  });
+
+  it("answers approve-phone from Secrets with the key, and refuses it without", async () => {
+    const data = scratchDir("infinitary-link-door-data-");
+    let opened = false;
+    const approvals = {
+      waiting: async () => ({ state: "waiting" as const, phones: [] }),
+      confirm: async () => true,
+    };
+    const door = await PhoneDoor.open({
+      dir: join(data, PHONE_DOOR_FOLDER),
+      invite: () => {
+        throw new Error("No link is asked for here.");
+      },
+      listening: NO_CONNECTION,
+      approvals: () => (opened ? approvals : undefined),
+    });
+    doors.push(door);
+    const read = async (path: string) =>
+      JSON.parse((await ask(door.address, { [PHONE_DOOR_KEY_HEADER]: doorKey(data) }, path)).body);
+    expect(await read(APPROVE_COMMAND_PATH)).toEqual({ state: "unavailable" });
+    expect(await read(APPROVE_CONFIRM_PATH)).toEqual({ saved: false });
+    opened = true;
+    expect(approveCommandAnswerSchema.parse(await read(APPROVE_COMMAND_PATH))).toEqual({
+      state: "waiting",
+      phones: [],
+    });
+    expect(await read(APPROVE_CONFIRM_PATH)).toEqual({ saved: true });
+    expect(await post(door.address, {}, APPROVE_COMMAND_PATH)).toBe(401);
+    expect(await post(door.address, {}, APPROVE_CONFIRM_PATH)).toBe(401);
   });
 
   it("says why pairing made no link, in pairing's own words", async () => {

@@ -1209,6 +1209,10 @@ While Appearance is open the control holds focus and the left and right arrow ke
 It sits on the system's glass and opens at full height, since its sections do not fit half a screen.
 Leave, or Forget while out of reach, is a small button in the hairline outline at the trailing edge of the computer's own row on Your computer; its alert says what leaving costs.
 While the computer's Secrets are set up and open, This phone's side shows Secrets approvals: the Approves secret uses switch, the code to compare with the computer's card, or that this device can allow uses, and Set up approvals again in place of the switch for a damaged record.
+Where no computer can confirm the person,
+it shows them before Secrets there is set up too,
+with the line to run in that computer's terminal above the code in place of its card (`docs/secrets.md`,
+"Confirming a phone in the terminal").
 The phone reads its approvals again at each Secrets change the computer announces and each time it reaches the computer, from the connection itself rather than a view's restart, which SwiftUI skips when several changes arrive in one frame: each change starts a read of its own, and only the newest read's answer is shown.
 While the keyboard is open, Done takes Settings' place in the leading slot and the Hide keyboard command (Shift-Command-K) dismisses it without sending or clearing the draft.
 A keyboard-will-show or did-show notice brings a keyboard only when its keyboard frame has height and the view holding the keyboard's focus takes text, so neither Done nor the message box's keyboard flag follow any other, and a will-hide takes it away (`onPhoneKeyboard`, `phoneKeyboardArrives`, `phoneFocusTakesText`).

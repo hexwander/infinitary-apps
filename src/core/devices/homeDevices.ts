@@ -109,7 +109,7 @@ import { appBundleOf, joinCommand } from "./joinCommand";
 import { MacQuestions } from "./macQuestions";
 import { NearbyMacs } from "./nearby";
 import { DevicePairing } from "./pairing";
-import { PhoneDoor } from "./phoneDoor";
+import { type PhoneApprovalsDoor, PhoneDoor } from "./phoneDoor";
 import { PublishedBuilds, standInTapFetch } from "./publishedBuilds";
 import { RemoteLogin } from "./remoteLogin";
 import { ResetFarewells, removeThereOverSsh } from "./resetFarewells";
@@ -208,6 +208,8 @@ export type HomeDevices = {
   restartingOf: (deviceId: string) => boolean;
   /** A task began waiting for an update: its card comes back, even after Not now. */
   recallUpdateCard: (deviceId: string) => void;
+  /** Secrets' side of the phone door, once Secrets is built (`PhoneDoorOptions.approvals`). */
+  attachPhoneApprovals: (door: PhoneApprovalsDoor) => void;
   /** Each computer's resources reach the pressure watch from here on. */
   attachPressure: (
     observe: (view: ComputerResourcesView) => void,
@@ -472,6 +474,7 @@ export async function startHomeDevices(options: {
   // Devices reads each connection's state; the list is made further on.
   let devicesChanged = () => {};
   let observeDisk: (sample: DiskComputerSample) => void = () => {};
+  let phoneApprovals: PhoneApprovalsDoor | undefined;
   let observePressure: (view: ComputerResourcesView) => void = () => {};
   // A computer's word on its sign-ins reaches the crew once it exists: a
   // cut-off it names holds its tasks there, and its end lets them go on.
@@ -881,6 +884,7 @@ export async function startHomeDevices(options: {
       signal,
       invite: (phone) => devices.invite({ kind: "mac", ...(phone ? { phone } : {}) }),
       listening: () => workDevices.settled(),
+      approvals: () => phoneApprovals,
     })
       .catch((error: unknown) => {
         if (signal.aborted) return undefined;
@@ -996,6 +1000,9 @@ export async function startHomeDevices(options: {
     updatingOf: (deviceId) => computers?.updatingOf(deviceId) === true,
     restartingOf: (deviceId) => computers?.restartingOf(deviceId) === true,
     recallUpdateCard: (deviceId) => updateNudge?.refresh(deviceId, true),
+    attachPhoneApprovals: (door) => {
+      phoneApprovals = door;
+    },
     attachPressure: (observe, disk) => {
       observePressure = observe;
       observeDisk = disk;

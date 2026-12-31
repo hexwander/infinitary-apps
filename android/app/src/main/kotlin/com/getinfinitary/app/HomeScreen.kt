@@ -1010,7 +1010,7 @@ internal fun CardPage(
                 val keyed = secrets.keyBring(card.id)
                 if (keyed != null) {
                     if (!secrets.allows(keyed)) {
-                        return@perform PhoneSecrets.Choice.SetUpFirst.notice(computer, secrets.approvals.value?.approvers)
+                        return@perform secrets.notice(PhoneSecrets.Choice.SetUpFirst, computer)
                             ?: PhoneMessages.`phoneCardsApprovalTurnOn`(`computer` = computer)
                     }
                     decision = secrets.bringDecision(keyed)
@@ -1195,7 +1195,7 @@ internal fun CardPage(
         val use = secrets.use(card.id, answers) ?: return
         when {
             choice == PhoneSecrets.Choice.SetUpFirst || choice == PhoneSecrets.Choice.OnComputer ->
-                choice.notice(computer, secrets.approvals.value?.approvers)?.let { session.say(it, card.id) }
+                secrets.notice(choice, computer)?.let { session.say(it, card.id) }
             choice == PhoneSecrets.Choice.Deny && secrets.shares(card.id) -> choose(action)
             else -> {
                 deck?.flush?.invoke()

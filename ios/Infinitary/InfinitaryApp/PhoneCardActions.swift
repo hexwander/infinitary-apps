@@ -426,7 +426,7 @@ extension PhoneCardPane {
         guard host.cardReady else { return }
         if !card.isPast, let secrets, let use = secrets.use(card: card.id, answers: host.reading["answers"].list) {
             let choice = secrets.choice(action["id"].text, for: use)
-            if let words = choice.notice(computer: session.mac.name, approvers: secrets.approvals?.approvers) {
+            if let words = secrets.notice(choice, computer: session.mac.name) {
                 host.notice = words
             } else if choice == .deny && secrets.shares(card: card.id) {
                 choose(action)

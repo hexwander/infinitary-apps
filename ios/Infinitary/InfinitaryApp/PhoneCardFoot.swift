@@ -401,7 +401,7 @@ extension PhoneCardPane {
             }
             let choices = footerOrder.map { ($0, secrets.choice($0["id"].text, for: use)) }, computer = session.mac.name, choose = { (action: PhoneJSON, choice: PhoneSecrets.Choice) in
                 if choice == .setUpFirst || choice == .onComputer {
-                    if let words = choice.notice(computer: computer, approvers: secrets.approvals?.approvers) { host.notice = words }
+                    if let words = secrets.notice(choice, computer: computer) { host.notice = words }
                 } else if choice == .deny && secrets.shares(card: card.id) { self.choose(action) }
                 else { decide { try await secrets.decide(choice, use, card: card.id, pass: action["id"].text, answers: host.reading["answers"].list) } } }
             PhoneCaptionLinks {

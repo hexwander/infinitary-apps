@@ -29,7 +29,17 @@ data class PhoneApprovals(
     val approvers: List<String>? = null,
     /** The signed formats the computer checks beside the one-use format; null from an older computer. */
     val formats: List<String>? = null,
+    /** Where the computer cannot confirm the person and no other can for it, how its administrator confirms this phone. */
+    val terminal: Terminal? = null,
 ) {
+    /** The line to run there (docs/secrets.md, "Confirming a phone in the terminal"), and this phone's waiting offer. */
+    @Serializable
+    data class Terminal(val command: String, val offer: Offer? = null) {
+        /** The code covers the nonce the computer drew for this offer. */
+        @Serializable
+        data class Offer(val nonce: String, val expires: Long)
+    }
+
     @Serializable
     data class Enrollment(val label: String, val generation: Int, val key: String)
 
@@ -160,11 +170,20 @@ class PhoneSecrets(
     val standing: Standing
         get() {
             val approvals = _approvals.value
-            if (approvals == null || approvals.availability != "available") return Standing.Unavailable
+            if (approvals == null || (approvals.availability != "available" && approvals.terminal == null)) return Standing.Unavailable
             if (_key.value == null && _damage.value != null) return Standing.Damaged
             if (approvals.offered) return Standing.Offered
             val enrolled = approvals.device ?: return Standing.None
             return if (enrolled.key == _key.value?.publicKey) Standing.Enrolled else Standing.Replaced
+        }
+
+    /** The digits to compare while this phone's offer waits, and its key's own once it approves. */
+    val code: String
+        get() {
+            val key = _key.value ?: return ""
+            val nonce = _approvals.value?.terminal?.offer?.nonce
+            if (standing != Standing.Offered || nonce == null) return key.code
+            return ApprovalKey.code(key.publicKey, nonce).orEmpty()
         }
 
     /** The use a press on this card answers: its oldest row the press did not read unticked. */
@@ -222,8 +241,12 @@ class PhoneSecrets(
     /** The line under a use's choices: what Allow asks here, or where else it can be allowed. */
     fun note(use: PhoneApprovals.Use, computer: String): String? {
         if (allows(use)) return PhoneMessages.`phoneCardsApprovalAsks`(`confirmation` = confirmation)
-        return Choice.SetUpFirst.notice(computer, _approvals.value?.approvers)
+        return notice(Choice.SetUpFirst, computer)
     }
+
+    /** What a press on a choice made elsewhere says, from what the computer last said of who can allow. */
+    fun notice(choice: Choice, computer: String): String? =
+        choice.notice(computer, _approvals.value?.approvers, here = _approvals.value?.terminal != null)
 
     /** What a press on one of a use card's own choices does here (docs/secrets.md, "Remote decisions"). */
     enum class Choice {
@@ -243,12 +266,15 @@ class PhoneSecrets(
         /** A choice confirmed on a computer, never on a phone. */
         OnComputer;
 
-        /** What a press says instead of deciding, for a choice made elsewhere; `approvers` while the computer cannot confirm. */
-        fun notice(computer: String, approvers: List<String>? = null): String? = when (this) {
+        /**
+         * What a press says instead of deciding, for a choice made elsewhere; `approvers` while the computer cannot confirm,
+         * and `here` where its administrator can still set this phone up.
+         */
+        fun notice(computer: String, approvers: List<String>? = null, here: Boolean = false): String? = when (this) {
             Allow, AllowTask, AllowGive, Deny -> null
             SetUpFirst -> when {
                 approvers == null -> PhoneMessages.`phoneCardsApprovalTurnOn`(`computer` = computer)
-                approvers.isEmpty() -> null
+                approvers.isEmpty() -> if (here) PhoneMessages.`phoneCardsApprovalTurnOnHere`() else null
                 else -> PhoneMessages.`phoneCardsApprovalOnDevices`(`computer` = computer, `devices` = PhoneFormats.list(approvers, or = true))
             }
             OnComputer -> if (approvers == null) PhoneMessages.`phoneCardsDoThisOn`(`computer` = computer)
