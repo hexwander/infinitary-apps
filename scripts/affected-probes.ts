@@ -273,8 +273,10 @@ export const PROBES = [
     paths: [
       "src/main/host/chrome/",
       "src/main/host/pageDocument.ts",
+      "src/main/host/pageElements.ts",
       "src/main/host/pageProtocol.ts",
       "src/core/browser/certificateAsk.ts",
+      "src/core/browser/clickable.ts",
       "src/core/browser/connectionGuard.ts",
       "src/core/browser/guardSignIn.ts",
       "tests/helpers/chromeEngineSite.ts",
