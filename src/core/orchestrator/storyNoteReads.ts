@@ -1,6 +1,7 @@
 import type { CardPlace } from "@shared/cardPlace";
 import { type Card, isStoryNote } from "@shared/cards";
 import { currentCheckStatus } from "@shared/checkSnapshot";
+import { ownMerge } from "@shared/mergeHeld";
 import { currentChange, currentReceipt, mergingClose } from "../storage/changeProjection";
 import type { MergeAuthorization, TaskRecord } from "../storage/taskRecords";
 import { closeLineOf } from "../tasks/taskCloses";
@@ -111,6 +112,34 @@ export class StoryNoteReads {
     if (!directed && !(record.delivery?.presentation && this.host.taskAutonomy(record.id)))
       return false;
     return storyNoteMergeReceipt(record, card) === undefined;
+  }
+
+  /** Whether each card merges on its own, by the offer that was read for it (`mergesAlone`). */
+  private readonly alone = new Map<string, { offerId: string; alone: boolean }>();
+
+  /**
+   * Whether a card shows its task's own change with the app merging it, or
+   * having merged it: the app took that merge from this card
+   * (`CrewmateCardMerges.showMerging`), and its merge line has stood on every
+   * version since. The line alone does not say so, since a merge of a pull
+   * request the task only reviewed, a contribution and any note still up as
+   * its task merged carry it too.
+   */
+  mergesAlone(card: Card): boolean {
+    const { id, lifecycleId, offerId } = card;
+    if (card.actions.length > 0 || !lifecycleId || !offerId || !hasMergeLine(card.body))
+      return false;
+    const known = this.alone.get(id);
+    if (known?.offerId === offerId) return known.alone;
+    const offers = this.host.options.cardStore.offersUpTo(id, lifecycleId, offerId);
+    const taken = offers.findIndex((offer) => offer.actions.length > 0);
+    const from = offers[taken];
+    const alone =
+      from !== undefined &&
+      ownMerge(from) &&
+      offers.slice(0, taken).every((offer) => hasMergeLine(offer.body));
+    this.alone.set(id, { offerId, alone });
+    return alone;
   }
 
   /** The close each closed task recorded, by task and close time (`mergedLineOf`). */

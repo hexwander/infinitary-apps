@@ -537,6 +537,26 @@ export class CardEvidenceStore {
     return row?.at ?? undefined;
   }
 
+  /** What each version of a card up to `offerId` offered on this lifecycle, newest first. */
+  offersUpTo(
+    cardId: string,
+    lifecycleId: string,
+    offerId: string,
+  ): Pick<CardObservationPayload<"offer">, "body" | "actions">[] {
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT payload_json FROM card_observations
+         WHERE card_id = ? AND lifecycle_id = ? AND kind = 'offer'
+           AND seq <= (SELECT seq FROM card_observations WHERE id = ?)
+         ORDER BY seq DESC`,
+    ).all(cardId, lifecycleId, offerId) as { payload_json: string }[];
+    return rows.flatMap((row) => {
+      const payload = cardObservationPayloadSchemas.offer.safeParse(JSON.parse(row.payload_json));
+      return payload.success ? [payload.data] : [];
+    });
+  }
+
   lastAvailableOffer(cardId: string, lifecycleId: string): string | undefined {
     const row = this.db
       .prepare(
