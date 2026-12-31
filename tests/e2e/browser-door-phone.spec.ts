@@ -26,6 +26,7 @@ import { shownCard, shownEntry } from "./stack";
 
 const FIRST = "Choose the harbour for Friday";
 const SECOND = "Read the tide table";
+const THIRD = "Fuel the survey boat";
 const TASK = "Paint the harbour wall";
 
 /** Drags one finger sideways over the shown card's body, as a phone sends it. */
@@ -49,7 +50,7 @@ test("a paired phone shows the iPhone app's screens, and a finger on a card's bo
   const userDataDir = scratchDir("infinitary-browser-phone-");
   const db = openDatabase(userDataDir);
   const cards = new CardStore(db);
-  for (const [index, title] of [FIRST, SECOND].entries())
+  for (const [index, title] of [FIRST, SECOND, THIRD].entries())
     cards.upsert({
       id: `harbour-${index + 1}`,
       title,
@@ -112,6 +113,9 @@ test("a paired phone shows the iPhone app's screens, and a finger on a card's bo
     await expect(shownCard(tab, SECOND)).toBeVisible();
     const undo = tab.locator("[data-phone-undo] [data-card-undo]");
     await expect(undo).toBeVisible();
+    // The arrows stay beside Undo (card-undo.spec.ts, the maintainer's ruling).
+    await tab.locator("[data-phone-undo] [data-phone-page=next]").tap();
+    await expect(shownCard(tab, THIRD)).toBeVisible();
     await undo.tap();
     await expect(shownCard(tab, FIRST)).toBeVisible();
     await expect(tab.locator("[data-phone-undo]")).toHaveCount(0);

@@ -16,13 +16,15 @@ A replacement uses its final width immediately, with no width easing.
 
 ## Undo
 
-After a press that closes a card, Undo stands in the pager's place for 4 seconds (`undo`, `UndoPill`), and alone there after the last card.
+After a press that closes a card, Undo stands in the page number's place for 4 seconds (`undo`, `UndoPill`), between the two arrows, and alone in the pager's place once fewer than two cards are left.
 It is a 28 px pill on `--bg-2` with a `--line-1` hairline: the undo icon, "Undo Merge now" in `--text-sm` with the pressed button's own words, and a 16 px ring in `--accent` that empties until the choice is sent.
 A long choice ends in an ellipsis at 320 px, and its label says it whole with ⌘Z. The pointer moved onto it, or the keyboard on it, stops the ring and the time; coming up under a still pointer does not.
-The count and the arrows step out while it stands; their keys still page.
-Undo is wider than they are, so the view switch and the New badge beside it move outward while it stands, and back when it goes.
-In the card overlay it stands on its own ground alone, without the pager's pill around it.
-On a phone's screen it is 44 px high, says only "Undo" and stands in the row beside the message box.
+The arrows, their dots and their keys page on, since moving to another card is a likely next step; paging neither sends the choice nor ends the wait.
+On the resting list and the conversation, which show a count and no arrows, it stands in the count's place alone.
+Undo is wider than the number, so the arrows, the view switch and the New badge move outward while it stands, and back when it goes.
+While the pointer is on the pager they hold their places until it leaves, so an arrow never slides from under a pointer that pages with it.
+In the card overlay it stands inside the pager's pill without a hairline of its own, and on its own ground when it stands alone.
+On a phone's screen it is 44 px high, says only "Undo" and stands between the chevrons in the row beside the message box; "N new" waits until it goes, and the arrow's dot marks a new card after the shown one.
 Under reduced motion the ring stands still.
 Nothing else announces the wait: no toast, no dimmed card and no sound, and nothing moves before the press.
 

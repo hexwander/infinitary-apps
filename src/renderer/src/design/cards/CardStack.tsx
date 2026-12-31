@@ -238,7 +238,7 @@ export type CardStackProps = {
   viewSwitch?: CardViewSwitch | undefined;
   /** Whether the stack may draw its lane; the phone layout keeps its pager beside the message box. */
   lane?: boolean;
-  /** Undo for the press just made, in place of the count and the arrows while it stands. */
+  /** Undo for the press just made, in the count's place while it stands; the arrows stay on its two sides. */
   undo?: React.ReactNode;
   /** The view this pager sits under; in columns it sits under the stack. */
   pagerView?: CardStageView;
@@ -271,6 +271,9 @@ export function CardStack({
 }: CardStackProps) {
   const undoes = Boolean(undo);
   const showCardCount = pagerView !== "stack";
+  // Undo between the arrows; the resting list, the conversation and a lone card have none to keep.
+  const undoInArrows = undoes && !showCardCount && count > 1;
+  const [pointerOn, setPointerOn] = useState(false);
   const unread = unreadBefore + unreadAfter + Number(unreadCurrent);
   // Once "N new" has shown each new card besides the shown one it goes away,
   // as on the phone, rather than going round (INF-7399); the arrows' dots
@@ -308,6 +311,8 @@ export function CardStack({
           }}
         >
           <div
+            onPointerEnter={() => setPointerOn(true)}
+            onPointerLeave={() => setPointerOn(false)}
             style={{
               position: "relative",
               display: "flex",
@@ -332,11 +337,13 @@ export function CardStack({
               </span>
             )}
             {(count > 1 || undoes) && (
-              // Undo, the count and the arrows share one cell, those not in use
+              // The count and the arrows share one cell, the one not in use
               // hidden, so the switch and the badge stay put as the view changes.
-              // Undo names the choice and is wider: it moves both outward while it stands.
+              // Undo names the choice and is wider: it moves them outward while it stands.
               <div style={{ display: "grid", justifyItems: "center", alignItems: "center" }}>
-                {undoes && <span style={{ gridArea: "1 / 1", display: "flex" }}>{undo}</span>}
+                {undoes && !undoInArrows && (
+                  <span style={{ gridArea: "1 / 1", display: "flex" }}>{undo}</span>
+                )}
                 <span
                   data-card-list-count={showCardCount ? "" : undefined}
                   aria-hidden={showCardCount && !undoes ? undefined : true}
@@ -358,7 +365,7 @@ export function CardStack({
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    visibility: showCardCount || undoes ? "hidden" : "visible",
+                    visibility: showCardCount || (undoes && !undoInArrows) ? "hidden" : "visible",
                   }}
                 >
                   <PagerArrows
@@ -372,6 +379,8 @@ export function CardStack({
                     onNext={onNext}
                     prevKeys={prevKeys}
                     nextKeys={nextKeys}
+                    undo={undoInArrows ? undo : undefined}
+                    pointerOn={pointerOn}
                   />
                 </div>
               </div>
@@ -417,7 +426,7 @@ export function CardStack({
   );
 }
 
-/** The arrows and the page number between them. */
+/** The arrows and what stands between them: the page number, or Undo while a press can be taken back. */
 function PagerArrows({
   index,
   pendingPage,
@@ -429,13 +438,26 @@ function PagerArrows({
   onNext,
   prevKeys,
   nextKeys,
-}: Pick<CardStackProps, "onPrev" | "onNext" | "prevKeys" | "nextKeys" | "turn"> & {
+  undo,
+  pointerOn,
+}: Pick<CardStackProps, "onPrev" | "onNext" | "prevKeys" | "nextKeys" | "turn" | "undo"> & {
   index: number;
   pendingPage: boolean;
   count: number;
   unreadBefore: number;
   unreadAfter: number;
+  /** The pointer is on the pager. */
+  pointerOn: boolean;
 }) {
+  // Undo's width outlives it while the pointer is on the pager: closing up at once would
+  // put the New badge under a pointer that is paging with an arrow.
+  const between = useRef<HTMLSpanElement>(null);
+  const [held, setHeld] = useState<number | null>(null);
+  const undoes = Boolean(undo);
+  useLayoutEffect(() => {
+    if (undoes) setHeld(between.current?.offsetWidth ?? null);
+    else if (!pointerOn) setHeld(null);
+  });
   return (
     <>
       <span style={{ position: "relative", display: "inline-flex" }}>
@@ -447,16 +469,25 @@ function PagerArrows({
         {unreadBefore > 0 && <span data-unread-dot="before" style={unreadDot} />}
       </span>
       <span
+        ref={between}
         style={{
           fontFamily: "var(--font-mono)",
           fontSize: "var(--text-xs)",
           color: "var(--fg-3)",
+          ...(undoes ? { display: "inline-flex" } : {}),
+          ...(!undoes && held !== null && pointerOn
+            ? { display: "inline-block", minWidth: held, textAlign: "center" }
+            : {}),
         }}
       >
-        <span data-pager-number="" style={{ opacity: pendingPage ? 0.4 : undefined }}>
-          <PagerNumber value={index + 1} count={count} turn={turn} />
-        </span>{" "}
-        / {count}
+        {undo ?? (
+          <>
+            <span data-pager-number="" style={{ opacity: pendingPage ? 0.4 : undefined }}>
+              <PagerNumber value={index + 1} count={count} turn={turn} />
+            </span>{" "}
+            / {count}
+          </>
+        )}
       </span>
       <span style={{ position: "relative", display: "inline-flex" }}>
         <IconButton label={m.uiCardStackNext()} size={28} onClick={onNext} {...nextKeys}>

@@ -12,7 +12,7 @@ import { CHECK, CHEVRON } from "./icons";
  * The pager beside the message box (design skill PhoneView): two chevrons
  * around the count, which opens the current titles, and "N new". It drives
  * the card layer's own paging (`app/cardStage.ts`), as the window's keys do.
- * While a press can be taken back, Undo stands in its place, after the last card too.
+ * While a press can be taken back, Undo stands in the count's place, alone after the last card.
  */
 export function PhonePager() {
   const cards = useShellStore((s) => s.cards);
@@ -25,13 +25,12 @@ export function PhonePager() {
   useSyncExternalStore(subscribeCardStage, cardStageUnreadSnapshot);
   const undoes = useShellStore((s) => s.waitingPress !== null);
   const shown = stackOf({ cards, heldBackCardIds, records });
-  if (undoes)
-    return (
+  if (shown.length < 2)
+    return undoes ? (
       <div className="phone-pager" data-phone-undo="">
         <UndoPress short />
       </div>
-    );
-  if (shown.length < 2) return null;
+    ) : null;
   const index = Math.min(cardIndex, shown.length - 1);
   const visibleId = cardStage()?.visibleId;
   const visible = shown.findIndex((entry) => entry.id === visibleId);
@@ -40,7 +39,7 @@ export function PhonePager() {
   const count = unread.before + unread.after;
   const fresh = count > 0 && newCardIndex(shown, origin, unreadCardIds, newPass) >= 0;
   return (
-    <div className="phone-pager" data-phone-pager="">
+    <div className="phone-pager" data-phone-pager="" data-phone-undo={undoes ? "" : undefined}>
       <button
         type="button"
         className="phone-icon"
@@ -50,19 +49,23 @@ export function PhonePager() {
       >
         <span className="phone-back-mark">{CHEVRON}</span>
       </button>
-      <RowMenu
-        label={m.phoneCardsPagerPosition({
-          position: formatNumber(index + 1),
-          total: formatNumber(shown.length),
-        })}
-        word={`${index + 1}/${shown.length}`}
-        items={shown.map((entry, at) => ({
-          id: entry.id,
-          label: entry.title,
-          ...(at === index ? { trailing: CHECK } : {}),
-          onSelect: () => lightListRow(at),
-        }))}
-      />
+      {undoes ? (
+        <UndoPress short />
+      ) : (
+        <RowMenu
+          label={m.phoneCardsPagerPosition({
+            position: formatNumber(index + 1),
+            total: formatNumber(shown.length),
+          })}
+          word={`${index + 1}/${shown.length}`}
+          items={shown.map((entry, at) => ({
+            id: entry.id,
+            label: entry.title,
+            ...(at === index ? { trailing: CHECK } : {}),
+            onSelect: () => lightListRow(at),
+          }))}
+        />
+      )}
       <button
         type="button"
         className="phone-icon"
@@ -71,9 +74,10 @@ export function PhonePager() {
         onClick={() => cardStage()?.page(1)}
       >
         <span className="phone-next-mark">{CHEVRON}</span>
-        {unread.after > 0 && !fresh && <span className="phone-unread" />}
+        {unread.after > 0 && (undoes || !fresh) && <span className="phone-unread" />}
       </button>
-      {fresh && (
+      {/* Undo takes the badge's room; the arrow's dot marks the new cards meanwhile. */}
+      {fresh && !undoes && (
         <button
           type="button"
           className="phone-new"

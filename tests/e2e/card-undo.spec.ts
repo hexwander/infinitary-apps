@@ -152,8 +152,6 @@ test("a choice waits 4 seconds with Undo in the count's place, and Undo brings i
       await press(page, GO);
       await expect(undo(page)).toHaveAccessibleName(undoes(GO));
       await expect(shownCard(page, CREW.title)).toHaveCount(0);
-      // Undo stands where the arrows and the count stood.
-      await expect(nextCard(page)).toBeHidden();
       expect(recorded(userDataDir)).toEqual({});
       await expect.poll(() => recorded(userDataDir)).toEqual({ [CREW.id]: "go" });
       expect(Date.now() - before).toBeGreaterThanOrEqual(4_000);
@@ -238,6 +236,52 @@ test("a choice waits 4 seconds with Undo in the count's place, and Undo brings i
       await expect(page.locator("[data-card-undo]:hover")).toBeVisible();
       await expect.poll(() => Object.keys(recorded(userDataDir))).toContain("note");
     });
+  } finally {
+    await launched.close();
+  }
+});
+
+/**
+ * The maintainer's ruling on this change: "it's very possible the next thing
+ * people want to do after dismissing a card is to move to other cards. it
+ * would be annoying if the controls are gone". An arrow holds still under the
+ * pointer that pages with it (design skill CardStack, "Undo").
+ */
+test("the arrows stay beside Undo, page without ending the wait, and hold still under the pointer", async () => {
+  const userDataDir = seeded([
+    { ...HARBOUR, actions: choice(GO) },
+    { id: "note", title: NOTE, actions: [] },
+    { id: "fuel", title: FUEL, actions: [] },
+  ]);
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  const { page } = launched;
+  const arrowAt = async () => Math.round((await nextCard(page).boundingBox())?.x ?? Number.NaN);
+  const pageOn = async () => {
+    const noteShown = await shownCard(page, NOTE).isVisible();
+    await nextCard(page).click();
+    await expect(shownCard(page, noteShown ? FUEL : NOTE)).toBeVisible();
+  };
+  try {
+    await showCard(page, HARBOUR.title);
+    await press(page, GO);
+    await expect(shownCard(page, HARBOUR.title)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Previous card", exact: true })).toBeVisible();
+    await pageOn();
+    await expect(undo(page)).toHaveAccessibleName(undoes(GO));
+    expect(recorded(userDataDir)).toEqual({});
+    await undo(page).click();
+    await expect(shownCard(page, HARBOUR.title)).toBeVisible();
+
+    await press(page, GO);
+    await expect(shownCard(page, HARBOUR.title)).toHaveCount(0);
+    await pageOn();
+    const besideUndo = await arrowAt();
+    await expect.poll(() => recorded(userDataDir)).toEqual({ [HARBOUR.id]: "go" });
+    await expect(undo(page)).toHaveCount(0);
+    expect(await arrowAt()).toBe(besideUndo);
+    await pageOn();
+    await page.mouse.move(5, 5);
+    await expect.poll(arrowAt).toBeLessThan(besideUndo);
   } finally {
     await launched.close();
   }
