@@ -55,10 +55,10 @@ export async function markCopy(cwd: string, taskId: string): Promise<void> {
 }
 
 /**
- * Marks the copy at `cwd` as `taskId`'s, and as no other task's: a copy from
- * the pool still has the mark of the task before it. The first mark's commit
- * stays, so the mark never moves onto a commit the task made and hides it
- * from a reading of what no ref holds.
+ * Marks the copy at `cwd` as `taskId`'s, and as no other task's, whatever
+ * mark it came with. The first mark's commit stays, so the mark never moves
+ * onto a commit the task made and hides it from a reading of what no ref
+ * holds.
  */
 export async function markCheckout(cwd: string, taskId: string): Promise<void> {
   const mark = copyMarkFor(taskId);

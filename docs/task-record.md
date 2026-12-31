@@ -944,7 +944,13 @@ a working copy kept,
 a quiet crewmate,
 a failed install,
 what happened to the task's browser.
-Bookkeeping folds: where the working copy came from, dependencies installed, a working copy removed with its work saved, a closed task's leftover files removed, lint findings at a commit, a refused merge card.
+Bookkeeping folds:
+where the working copy came from,
+dependencies installed,
+a working copy cleared with its work saved,
+a closed task's leftover files removed,
+lint findings at a commit,
+a refused merge card.
 A note written before writers declared is news unless the host wrote it.
 
 A reply the captain typed under a card is recorded as the whole message its crewmate was sent.

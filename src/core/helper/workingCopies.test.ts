@@ -1113,6 +1113,28 @@ describe("the working copies a computer that runs work keeps", () => {
     expect(next.acquired?.source).toBe("pool");
   });
 
+  // Issue #3684: one rule on every computer. `worktreeRegistration.test.ts` holds every kind of leftover.
+  it("gives the next task none of the git settings a closed task gave its copy", async () => {
+    const { origin } = await project();
+    const { copies } = computer(true);
+    const closed = await copies.prepare("t-closed", { origin });
+    const elsewhere = join(scratchDir("infinitary-copies-gate-"), "gate.git");
+    const fresh = await git(closed.dir, ["remote", "get-url", "--push", "origin"]);
+    // Turns on settings of its own as git itself does, which moves the bare clone's `core.bare` out of the shared ones.
+    await git(closed.dir, ["sparse-checkout", "set", "--no-cone", "/*"]);
+    await git(closed.dir, ["config", "--worktree", "user.name", "Closed Task"]);
+    for (const remote of (await git(closed.dir, ["remote"])).split("\n"))
+      await git(closed.dir, ["config", "--worktree", `remote.${remote}.pushurl`, elsewhere]);
+    expect(await git(closed.dir, ["remote", "get-url", "--push", "origin"])).toBe(elsewhere);
+    await copies.retire("t-closed", null);
+    await copies.poolSettled();
+
+    const next = await copies.prepare("t-next", { origin });
+    expect(next.acquired?.source).toBe("pool");
+    expect(await git(next.dir, ["remote", "get-url", "--push", "origin"])).toBe(fresh);
+    expect(await git(next.dir, ["config", "--show-scope", "--list"])).not.toContain("worktree\t");
+  });
+
   it("does not mistake a returning pool directory for a warm copy while reset is paused", async () => {
     const { origin } = await project();
     const { dataDir, copies } = computer(true);

@@ -114,11 +114,12 @@ import {
   clearCutMarks,
   commonDir,
   copyToTakeBack,
-  dropHandoverMark,
+  finishHandover,
   finishIndex,
   WorktreePool,
   type WorktreePoolOptions,
 } from "./worktreePool";
+import { isRenewed } from "./worktreeRegistration";
 import { WorktreeSeeds, type WorktreeSeedsOptions } from "./worktreeSeeds";
 
 const execFileAsync = promisify(execFile);
@@ -748,15 +749,21 @@ export class WorkspaceService {
       await bindCloneRemote(cwd, remote, branch);
       await syncTaskClone(cwd);
       await markCopy(cwd, taskId);
-      // A quit between a warm copy's switch and the drop below leaves the pool's ref there.
-      if (own) await dropHandoverMark(cwd);
+      // A quit between a warm copy's switch and the drop below leaves the pool's ref there, and the log it clears.
+      if (own) await finishHandover(cwd);
       await markTaskBranch(repo, branch, taskId);
       await copyStands(cwd);
       return { taskId, cwd, branch, repoDir: repo };
     }
-    const leftover = place.place === "take" ? place.source : null;
+    let leftover = place.place === "take" ? place.source : null;
     const unindexed = place.place === "take" && place.unindexed;
     if (place.place === "clear") await removeInPlace(cwd);
+    if (leftover === "pool" && !(await isRenewed(cwd))) {
+      // Handed over by a version that kept the closed task's git settings; the switch it waits for would lose nothing, so neither does this.
+      await this.discardDir(cwd);
+      await git(repo, ["worktree", "prune"]);
+      leftover = null;
+    }
     await forgetTaskClone(cwd);
     const existing = await branchExists(repo, branch);
     if (existing && !mayExist)
@@ -826,7 +833,7 @@ export class WorkspaceService {
       }
       if (!switched && !cloned) await git(repo, ["worktree", "add", ...add]);
       await markCopy(cwd, taskId);
-      if (switched) await dropHandoverMark(cwd);
+      if (switched) await finishHandover(cwd);
       if (remote) await inheritWorktreeRemotes(repo, cwd, remote);
       await markTaskBranch(repo, branch, taskId);
       await copyStands(cwd);

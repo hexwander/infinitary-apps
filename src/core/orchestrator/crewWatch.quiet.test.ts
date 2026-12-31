@@ -439,7 +439,7 @@ describe("fleet hygiene (interaction P0, WI-7)", () => {
     // The line names no ref: the kept ref is never shown on a surface.
     expect(saved).toMatchObject({
       feed: false,
-      text: "working copy removed - its 2 commits not in yet and uncommitted edits saved first",
+      text: "working copy cleared - its 2 commits not in yet and uncommitted edits saved first",
       data: { saved: { ref: `refs/infinitary/kept/${taskId}` } },
     });
   });

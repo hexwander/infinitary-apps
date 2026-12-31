@@ -317,7 +317,7 @@ describe("a task that moves between computers that run work", () => {
     expect(home.tasks.get("t-gone")?.deviceId).toBe(at.deviceId);
     expect(home.tasks.get("t-gone")?.shape?.away_copies?.[0]?.kept?.removed).toBeDefined();
     expect(home.tasks.timeline("t-gone").map((event) => event.text)).toContain(
-      `The working copy this task left on Mac mini is removed there; what it held that never merged stays saved here at ${kept?.ref}`,
+      `The working copy this task left on Mac mini is cleared there; what it held that never merged stays saved here at ${kept?.ref}`,
     );
     const moved = at.folders("t-gone").work;
     expect(await git(moved, ["rev-parse", "HEAD"])).toBe(tip);
@@ -593,7 +593,7 @@ describe("a task that moves between computers that run work", () => {
     );
     expect(copied.slice(-tail.length)).toBe(tail);
     expect(home.tasks.timeline("t-closed").at(-1)?.text).toBe(
-      `The working copy this task left on Mac mini is removed there; what it held that never merged stays saved here at ${kept?.ref}`,
+      `The working copy this task left on Mac mini is cleared there; what it held that never merged stays saved here at ${kept?.ref}`,
     );
   });
 });
