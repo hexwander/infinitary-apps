@@ -1113,6 +1113,45 @@ saving its work and removing the copy can take minutes on a busy computer.
 A copy on another computer goes the same way (`docs/helper.md`, "Its working copies").
 There a failed save and a copy in use are told: any other removal that fails is tried again the next time that computer is back.
 
+### Only the task's own copy goes
+
+A person can move or remove a task's copy and put a folder of their own at its path, so the path alone never says whose a folder is.
+Every cleanup asks one rule, `folderAtCopy` (`src/core/workspace/ownCopy.ts`), before it saves from, moves or deletes the folder at a task's place:
+a close, a discard, a purge, the start's retries, the removal after a move between computers, the start's pass over folders no record explains, and a joined computer's keep, retire and discard.
+
+- **The mark.**
+  Each copy is marked as its task's when it is made or taken back (`markCopy`): a private ref, `refs/worktree/infinitary/copy-of/<task>`, in the copy's own git data.
+  It follows the copy through a rename and `git worktree move`, no other checkout of the repository lists it, and a copy the pool gives the next task loses the mark of the last.
+- **A folder with no mark** is judged by the note the app keeps of the task's copy, which names the copy's own `.git` (`docs/saved-data/own-copy-note.md`).
+  The folder is the task's when its `.git` is the noted one, and never when it is another, even on the task's own branch.
+  So a copy whose mark went with its project's folder still goes at a discard or a purge.
+- **A copy with neither mark nor note** was made before copies had them.
+  A copy that a computer's own service handed over has a mark and no note.
+  It is the task's while it has the task's own branch checked out in the task's repository; on any other branch, or detached, it is left.
+  In the place of either copy, a person's worktree on the task's own branch still counts as the task's.
+- **A folder that is not the task's** stays exactly as it was.
+  The task closes as with its copy missing: what its branch holds is saved, and the branch goes unless a working copy still has it checked out, as one the person moved does.
+  The record and the feed say "working copy not in its place - the folder there is not marked as this task's,
+  so it was left as it is",
+  and the record then names what the branch held as "saved from the task's branch".
+  Neither says that the folder's edits were saved or offers a discard.
+- **A folder with no `.git`, or one git cannot read,** is not the task's either, unless the note tells it as the task's; a copy that a mounted disk may hide is refused instead.
+  A close then says that the copy was not in its place and offers no discard, since a discard would leave that folder too.
+- **Commits a task's own clone made off its branch** are saved with the branch when another folder stands in the clone's place.
+  Its container stays, since it can hold the only copy of the task's latest work (`AnotherInClonesPlace`).
+  It goes with the task's cleanup once the clone is back in its place.
+  A discard keeps it at the home and lets it go on a computer that runs work.
+  On either computer it also goes at the first start that finds nothing in the clone's place.
+  Until then a computer that runs work keeps the task's data, which names the container, when the home asks to remove it.
+- **A move** to another computer or repository writes that line in place of the one that says the copy was removed.
+  When the task's copy had stayed through an earlier try, the note's data also names the ref that holds its work (`helper/working-copy-in-use.md`).
+- **A folder no record explains** stays with one feed line at each start that says why: it is not marked as a task's own copy, or its project's folder is not where it was.
+  "Its work could not be saved first" is said only of a copy whose save failed.
+- **A purge** names each folder it left in its answer.
+
+A task that works in its project's own folder has no copy, so nothing here removes that folder.
+`ownCopy.bounded.test.ts` checks the rule for every folder it names, at the home and on a computer that runs work.
+
 ## A question a close takes down
 
 A task's cards leave with it, so a close can take down a question nobody answered, such as a card still holding an action the captain asked for.
@@ -1309,9 +1348,11 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   WI-12) whose runnable ways ride the settle wake as a fenced JSON block the first mate carries as effect buttons (`proceed_with_open` lets a settle bypass the children-open gate,
   keeping children planned);
   every closed status stamps `closed_at` in `patch`,
-  a done/dropped close ALWAYS retires the worktree and branch (captain,
+  a done/dropped close ALWAYS retires the task's own worktree and branch (captain,
   2026-09-22:
-  "cleaned up period. no exceptions") - whatever never landed (uncommitted edits,
+  "cleaned up period. no exceptions";
+  a folder in its place that is not the task's stays,
+  "Only the task's own copy goes") - whatever never landed (uncommitted edits,
   tracked and untracked but not ignored,
   plus branch commits) is first saved as ONE commit on the hidden ref `refs/infinitary/kept/<task-id>` (`WorkspaceService.retireTaskWorktree`;
   outside refs/heads,
@@ -1331,7 +1372,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   and a working copy there whose task this Mac no longer records goes by the same rule,
   its work saved here first (`docs/helper.md`,
   "Leftovers");
-  boot hygiene applies the same rule to closed rows still holding a tree and to directories under `userData/worktrees` no record explains;
+  boot hygiene applies the same rule to closed rows still holding a tree and to directories under `userData/worktrees` no record explains that are a task's own copy;
   the first mate's own discard of unlanded work is refused without `confirm` (its ways:
   discard anyway,
   or land/merge instead only on work that has a merge,

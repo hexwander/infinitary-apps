@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -1029,11 +1030,48 @@ describe("the working copies a computer that runs work keeps", () => {
     const { copies } = computer();
     mkdirSync(copies.dir("t-plain"), { recursive: true });
     writeFileSync(join(copies.dir("t-plain"), "only-copy.txt"), "work");
-    await expect(copies.status("t-plain")).rejects.toThrow("cannot read the work history");
-    await expect(copies.retire("t-plain", null)).rejects.toThrow("cannot read the work history");
+    expect(await copies.status("t-plain")).toEqual({
+      present: true,
+      dirty: false,
+      unlandedCommits: 0,
+      folder: copies.dir("t-plain"),
+    });
+    // Outside report #3591: a folder that is not the task's own copy stands, and the answer says so.
+    expect(await copies.retire("t-plain", null)).toBe("folder-left");
     expect(readFileSync(join(copies.dir("t-plain"), "only-copy.txt"), "utf8")).toBe("work");
     expect(await copies.keep("t-absent")).toEqual({ kept: null });
     await copies.retire("t-absent", null);
+  });
+
+  // Outside report #3591: the home's cleanups read the status first, so a refusal there would
+  // leave them retrying and never saying that the folder stands.
+  it("answers for a person's clone in the place of a task's own clone, and leaves it", async () => {
+    const { origin } = await project();
+    const copies = new WorkingCopies(scratchDir("infinitary-copies-computer-"), {
+      pool: false,
+      runtimeFact: async (runtime) => ({ runtime, state: "ready" }),
+    });
+    const { dir } = await copies.prepare(
+      "t-clone",
+      { origin },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "podman",
+    );
+    renameSync(dir, join(scratchDir("infinitary-moved-copy-"), "clone"));
+    await git(scratchDir("infinitary-person-"), ["clone", "--quiet", origin, dir]);
+    writeFileSync(join(dir, "only-copy.txt"), "a person's work\n");
+    expect(await copies.status("t-clone")).toMatchObject({
+      present: true,
+      dirty: false,
+      unlandedCommits: 0,
+      folder: dir,
+    });
+    expect(await copies.retire("t-clone", null)).toBe("folder-left");
+    expect(readFileSync(join(dir, "only-copy.txt"), "utf8")).toBe("a person's work\n");
   });
 
   // An empty folder a task left goes on every computer, as the home's own

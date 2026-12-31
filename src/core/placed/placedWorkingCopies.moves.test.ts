@@ -1,9 +1,11 @@
 import {
   appendFileSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -480,6 +482,54 @@ describe("a task that moves between computers that run work", () => {
     expect(branchBundles[0]).toEqual([moved, project.main]);
     const branch = home.tasks.get("t-sha256")?.branch ?? "";
     expect(await git(project.home, ["rev-parse", `refs/heads/${branch}`])).toBe(tip);
+  });
+
+  // Outside report #3591: a cleanup leaves a folder that is not the task's own copy and says so.
+  it("leaves a person's folder in the place of the copy a task left on a computer out of reach, and never says it was removed", async () => {
+    const project = await gitProject();
+    const at = await world(() => project.forge(Buffer.from("")), {
+      runsHere: true,
+      signedInTo: [computerAccount("acct_placed_there", PROVIDER)],
+      served: [{ accountId: "acct_placed_there", models: [{ provider: PROVIDER, id: MODEL }] }],
+    });
+    const home = at.home();
+    const { repo } = await adoptHere(home.repos, project.home);
+    model([{ text: "Started on the footer." }]);
+    await at.start("t-swapped", "Make the footer blue.", repo.id);
+    const there = at.folders("t-swapped").work;
+    await expect.poll(() => home.tasks.get("t-swapped")?.activity).toBe("idle");
+    await expect
+      .poll(() => home.tasks.get("t-swapped")?.shape?.home_copy?.sha)
+      .toBe(await git(there, ["rev-parse", "HEAD"]));
+    await home.drop();
+    await expect.poll(() => home.devices.inReach(at.deviceId)).toBe(false);
+    await home.supervisor.moves.requestComputerMove(
+      "t-swapped",
+      RUNS_ON_THIS_MAC,
+      "captain",
+      [],
+      true,
+    );
+    await expect
+      .poll(() => home.tasks.get("t-swapped")?.shape?.computer_move, { timeout: 15_000 })
+      .toBeUndefined();
+    await home.supervisor.sessions.interruptCrewmate("t-swapped", "cancel");
+    renameSync(there, join(scratchDir("infinitary-moved-copy-"), "moved"));
+    mkdirSync(there);
+    writeFileSync(join(there, "plan.txt"), "typed by hand\n");
+
+    await home.listen();
+    await expect
+      .poll(() => home.tasks.get("t-swapped")?.shape?.away_copies?.[0]?.kept?.removed, {
+        timeout: 15_000,
+      })
+      .toBeDefined();
+
+    expect(readFileSync(join(there, "plan.txt"), "utf8")).toBe("typed by hand\n");
+    expect(home.tasks.timeline("t-swapped").at(-1)).toMatchObject({
+      feed: true,
+      text: "working copy on Mac mini not in its place - the folder there is not marked as this task's, so it was left as it is",
+    });
   });
 
   it("removes the copy a task left on a computer out of reach once the task closes, its work saved here first", async () => {
