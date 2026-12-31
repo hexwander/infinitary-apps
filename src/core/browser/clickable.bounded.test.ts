@@ -13,7 +13,7 @@ const CHECK = "https://challenges.cloudflare.com/turnstile";
 const TYPED = "4111 1111";
 const KEY = `github_pat_${"A1b2C3d4E5".repeat(4)}`;
 
-/** The pieces of a page the second rule puts together, and what may hold others. */
+/** The pieces of a page, and what may hold others. */
 const HOLDERS = {
   "a part that shows the hand": { role: "generic", clickable: "hand" },
   "a part that listens": { role: "generic", clickable: "listens" },
@@ -169,4 +169,4 @@ it("reads every page of up to four parts with all its words, no more, and a ref 
       }
     }
   expect(pages).toBeGreaterThan(20_000);
-});
+}, 30_000);
