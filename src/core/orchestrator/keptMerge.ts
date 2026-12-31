@@ -459,8 +459,19 @@ export class KeptMerge {
     const whose = approvalOwner(ended?.issuer, true);
     const back =
       ended && this.host.cards.get(ended.card.id)?.actions.some((action) => mergeEffectOf(action));
+    // A repair carried the approval past the version its card offers.
+    const repaired =
+      ended && candidateHead(ended) !== ended.approvedHead ? candidateHead(ended) : undefined;
+    const next = !back
+      ? // i18n-exempt: served to the first mate, never shown to a person
+        "A new merge card is the way to merge it."
+      : repaired
+        ? // i18n-exempt: served to the first mate, never shown to a person
+          `Its merge card has its buttons back and says why, but it offers ${ended?.approvedHead}, the version before the repair: a new merge card at ${repaired} is the way to merge it.`
+        : // i18n-exempt: served to the first mate, never shown to a person
+          "Its merge card has its buttons back and says why, so the captain can merge or discard it from there; no new card is needed for this version.";
     // i18n-exempt: served to the first mate, never shown to a person
-    const text = `${whose} kept merge approval for "${title}" ended: ${reason ?? "it no longer stands"}. ${back ? "Its merge card has its buttons back and says why, so the captain can merge or discard it from there; no new card is needed for this version." : "A new merge card is the way to merge it."}`;
+    const text = `${whose} kept merge approval for "${title}" ended: ${reason ?? "it no longer stands"}. ${next}`;
     this.settle.wakeOnSettle(
       taskId,
       title,

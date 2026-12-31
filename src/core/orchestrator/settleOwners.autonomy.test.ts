@@ -742,7 +742,12 @@ describe("a Careful task's merge of a pull request named by its number", () => {
     ]);
     await tick();
     expect(h.forge.merges).toEqual([]);
-    expect(h.card()?.body).toContain("live validation is not accepted at this version");
+    expect(h.card()?.body).toContain("the version it would merge has no accepted live validation");
+    // The card offers the version before the repair, so its buttons cannot merge the repaired one.
+    expect(merges(h.card())).toBe(true);
+    const told = h.ops.find((op) => op.includes("no accepted live validation"));
+    expect(told).toContain(`a new merge card at ${REPAIRED} is the way to merge it`);
+    expect(told).not.toContain("no new card is needed");
     // The other approval came to the front instead of ending with it.
     expect(h.authorization()?.id).toBe("other");
     await h.supervisor.disposeAll();

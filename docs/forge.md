@@ -2081,6 +2081,7 @@ At Careful, merging without asking counts for a pull request named by its number
 until then the merge card waits for the captain's click, and a first mate merge is refused (`mergeGate`), unless the captain's own words to merge are recorded as passing `asks-first`.
 The pull request is the one the card's offer or the approval names, and the version the one being sent, so a repair that carried an approval the app gave needs its own accepted proof.
 An approval the app gave that loses its proof ends alone, says so and gives its card the buttons back; the task's other approvals stand.
+When a repair had carried it past the version its card offers, the first mate hears that the repaired version needs a new merge card.
 `src/core/orchestrator/carefulMergeByNumber.bounded.test.ts` tries every care, setting, asker and state of the proof.
 Its gate and its click read the checks with the pull request's base branch,
 so a check that branch requires and that has not reported holds it as it holds the task's own change;

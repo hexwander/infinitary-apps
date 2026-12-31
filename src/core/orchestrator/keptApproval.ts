@@ -764,9 +764,10 @@ export class KeptApproval {
    * merge for the captain. `options.newerVersion` keeps that a version the
    * direction has not answered ended it (`MergeAuthorization.newerVersion`).
    * An approval the app gave itself that is revoked, or invalidated with
-   * `options.givesBack` while its version is still the one on offer, leaves
-   * the merge to the captain on the card it was taken from
-   * (`appApprovalEnded`); any other end brings a new card or none.
+   * `options.givesBack`, puts the buttons back on the card it was taken from
+   * (`appApprovalEnded`); any other end brings a new card or none. When a
+   * repair had carried it past the version that card offers, merging the
+   * repaired version still takes a new card (`KeptMerge.reportEnded`).
    * `options.directionRevision` is the revision read of the one direction `why` names.
    */
   endAuthorization(
