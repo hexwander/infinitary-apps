@@ -220,8 +220,7 @@ test("keeps its own first mate beside another computer's, switches by the top li
       await page
         .getByRole("button", { name: m.settingsControllingLeaveButton(), exact: true })
         .click();
-      await expect(page.locator("[data-first-mate-row]")).toHaveCount(1, { timeout: 30_000 });
-      await page.keyboard.press("Escape");
+      // The window starts over on its own first mate's stage, never back in Settings.
       await expect(ownLine).toBeVisible({ timeout: 30_000 });
       await expect(shownCard(page, "Paint the boathouse")).toBeVisible({ timeout: 30_000 });
       await expect
