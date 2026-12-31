@@ -2415,6 +2415,7 @@ Signing in, and making, changing or deleting, stay on the computer, and each pag
 
 Intelligence only shows.
 It lists every account in the computer's order, each with its status dot, provider, plan and identity, the marks for the crew's preferred account and the first mate's, every allowance window as the computer's micro meter (what is left, the reset clock's tick, when it resets) and the row's one verdict.
+A window's name wraps in its column and is never cut, on Android too, since a model group's name follows the window's: session (Gemini) and session (Claude, GPT).
 Where other computers run work, a segmented pick under the summary shows one computer's accounts at a time, as the computer's own tabs do (`docs/subscriptions-tab.md`): the first mate's computer first and chosen as the page opens, then each computer that runs work, named by its place label (`computers` and each group's `label` from `phonePages.ts`).
 A computer whose accounts wait for a sign-in, or that is out of reach, connecting or updating, carries the warn dot in its segment's corner, and VoiceOver reads that segment by its name and why, in the tab's own words (`marked`, from `computerTabWhy`; `PhoneSegment.named`).
 From a keyboard the pick is the page's first stop, and the left and right arrows step it, the ends holding.
