@@ -72,6 +72,8 @@ export type TaskReads = {
    * (`CombineInput.parentVersions`). Absent, none is known.
    */
   parentVersions?: CombineInput["parentVersions"];
+  /** Whether a task's merge approval stands at that version (`CombineInput.comes`). */
+  approvalStands?: (carried: { taskId: string; head: string }) => boolean;
   /**
    * For a change in line that names no task it was built on: the other task
    * whose version its branch holds, and that task's branch, read from git and

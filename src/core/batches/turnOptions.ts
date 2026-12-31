@@ -12,6 +12,7 @@ import {
 } from "./combine";
 import { resumed } from "./combineResume";
 import { removeLeftovers } from "./leftovers";
+import { lineWork } from "./lineWork";
 import { outsideTurn, turnEffect, turnGitRead, turnRead } from "./turns";
 
 type Call<T> = Extract<T, (...args: never[]) => Promise<unknown>>;
@@ -110,6 +111,7 @@ export function combineKey({ at: _at, changes, fixTasks, ...input }: CombineInpu
   const carriers = [
     ...(input.versions ?? []),
     ...changes.flatMap(({ onBatch }) => (onBatch ? [onBatch] : [])),
+    ...changes.map(({ work }) => ({ members: work?.approved ?? [] })),
   ];
   const carried = new Set(
     carriers.flatMap(({ members }) => members.map((member) => member.taskId)),
@@ -128,6 +130,7 @@ export function combineKey({ at: _at, changes, fixTasks, ...input }: CombineInpu
         .map((parent) => input.stackReplay?.(change, parent)),
     ]),
     [...carried].map((taskId) => input.mergedWith?.(taskId)),
+    changes.map(({ work }) => work?.approved?.map((each) => input.comes?.(each))),
   ]);
 }
 
@@ -141,6 +144,7 @@ export function turnOptions(options: BatchesOptions): BatchesOptions {
   const { unnamedBase, comments } = options;
   const combineNow = resumed(options.combine ?? combine, combineKey);
   const builtOnVersion = options.builtOnVersion ?? batchVersionIn;
+  const ownWork = options.ownWork ?? lineWork;
   const landed = options.landed ?? landedCommits;
   const creditLost = options.creditLost ?? missingCredit;
   const generated = options.generated ?? generatedOnTop;
@@ -167,6 +171,11 @@ export function turnOptions(options: BatchesOptions): BatchesOptions {
       turnGitRead(
         () => builtOnVersion(input),
         () => `built-on:${JSON.stringify(input)}`,
+      ),
+    ownWork: (input) =>
+      turnGitRead(
+        () => ownWork(input),
+        () => `own-work:${JSON.stringify(input)}`,
       ),
     landed: (input) =>
       turnGitRead(

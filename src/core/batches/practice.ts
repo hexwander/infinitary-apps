@@ -6,6 +6,7 @@ import {
   type BatchRecord,
   repairTrialOf,
 } from "@shared/batches";
+import type { OwnWork } from "@shared/ownWork";
 import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import type { BatchesOptions } from "./batches";
@@ -20,15 +21,14 @@ import {
   BASE_REF,
   type Combined,
   type CombineInput,
+  clashesOnto,
   combine as combineChanges,
   deleteRef,
   fetchDefault,
   LEFT_OUT_WORDS,
-  mergedBaseIn,
   PRACTICE_REF_PREFIX,
   pushRef,
   readable,
-  versionsClash,
 } from "./combine";
 import { failedRead } from "./failedRead";
 import { readingApprovals } from "./heldAnswers";
@@ -46,6 +46,7 @@ import {
 } from "./line";
 import { freeOf, goesBehind, waitingOn, without } from "./lineBehind";
 import { OwnEdits } from "./ownEdits";
+import { wholeWork } from "./ownWork";
 import { tellStackMain } from "./rebuild";
 import { trialStands } from "./repairSet";
 import { forgetAhead } from "./sentAhead";
@@ -63,6 +64,7 @@ import {
   membersOf,
   movedOnto,
   named,
+  recordedTip,
   reworded,
   shownTip,
   standingTip,
@@ -165,6 +167,7 @@ export type PracticeOwner = {
     | "rebuild"
     | "taskNote"
     | "unmergedBase"
+    | "approvalStands"
   >;
   approved?: BatchesOptions["approved"];
   record: (repoId: string) => BatchRecord;
@@ -752,7 +755,7 @@ export class BatchPractice {
     const state = this.state(repo);
     const at = this.host.options.now();
     const { tip: read, formed } = state;
-    const tip = read ?? (await keptTip(repo.path));
+    const tip = read ?? (await recordedTip(repo.path));
     const known = tip && (await movedOnto(repo.path, tip, ground.onto, at));
     const moved = known?.tip ?? { onto: ground.onto, members: [] };
     const stood = await standingTip(
@@ -792,10 +795,21 @@ export class BatchPractice {
     const base = change.after && owners.find((entry) => entry.taskId === change.after);
     return JSON.stringify([
       ...[state.epoch, ground.onto, ground.main, on ? on.member.head : null],
+      this.leftTo(state, change).map(({ head }) => head),
       change.admission?.parent && base
         ? this.host.options.stackReplay?.(plan.repo, change, base)
         : null,
     ]);
+  }
+
+  /** The versions `change` left to their own approval that are still to come and not on the tip yet. */
+  private leftTo(state: State, { work }: BatchChange) {
+    const on = state.tip?.members.map(({ member }) => member) ?? [];
+    return (work?.approved ?? []).filter(
+      ({ taskId, head }) =>
+        this.host.options.approvalStands?.({ taskId, head }) &&
+        !on.some((member) => member.taskId === taskId && member.head === head),
+    );
   }
 
   /** Whether `change` is owed a try on the tip as it is. */
@@ -928,6 +942,7 @@ export class BatchPractice {
       ...(options.unmergedBase ? { unmergedBase: options.unmergedBase } : {}),
       ...(options.mergedBase ? { mergedBase: options.mergedBase } : {}),
       ...(options.parentVersions ? { parentVersions: options.parentVersions } : {}),
+      ...(options.approvalStands ? { comes: options.approvalStands } : {}),
       mergedWith,
     };
   }
@@ -998,49 +1013,42 @@ export class BatchPractice {
     const outside = left.change.fork !== undefined && left.reason === LEFT_OUT_WORDS.conflict;
     if (left.ahead || left.holdsVersion || (plan.trial ? !outside : !left.clash && !outside))
       return {};
-    const from = await this.ownFrom(repo, left);
     const chain = [...plan.onMembers, ...membersOf(tip)];
-    const partner = await this.partnerIn(repo, plan, ground, left, from, chain, edits);
+    const partner = await this.partnerIn(repo, plan, ground, left, chain, edits);
     if (partner) return { partner: partner.taskId };
-    const regenerates = plan.record.regenerated !== undefined;
-    return (await versionsClash(repo.path, ground.main, left.change.head, from, regenerates))
-      ? { clashesBranch: true }
-      : {};
+    return (await this.clashesMain(repo, plan, ground, left)) ? { clashesBranch: true } : {};
   }
 
-  /** Tried as the combine carries it: a part whose base merged, as its own difference from it. */
-  private async ownFrom(
-    repo: RepoView,
-    { change, stackFrom }: Combined["leftOut"][number],
-  ): Promise<string | undefined> {
-    return (
-      stackFrom ??
-      (change.after
-        ? await mergedBaseIn(repo.path, change.head, this.merged(change.after))
-        : undefined)
-    );
+  /** The own work the combine read, or for an outside pull request the whole of it. */
+  private ownOf(repo: RepoView, ground: Ground, { head, work }: BatchChange): Promise<OwnWork> {
+    return work ? Promise.resolve(work) : wholeWork(repo.path, ground.main, head);
   }
 
-  private partnerIn(
+  /** Whether a change's own work no longer goes onto the branch work goes into. */
+  private async clashesMain(
     repo: RepoView,
     plan: Plan,
     ground: Ground,
-    left: Combined["leftOut"][number],
-    from: string | undefined,
+    { change }: Combined["leftOut"][number],
+  ): Promise<boolean> {
+    const own = await this.ownOf(repo, ground, change);
+    return clashesOnto(repo.path, ground.main, own, plan.record.regenerated !== undefined);
+  }
+
+  private async partnerIn(
+    repo: RepoView,
+    plan: Plan,
+    ground: Ground,
+    { change, stackFrom }: Combined["leftOut"][number],
     chain: readonly BatchMember[],
     edits: OwnEdits,
   ): Promise<BatchMember | undefined> {
-    // The combine marks a change built on a version no pass offered it.
-    const { head, onBatch } = left.change;
     return clashPartner({
       repoDir: repo.path,
-      head,
-      from,
-      carried: left.stackFrom ?? onBatch?.head ?? from,
-      holds: onBatch?.members ?? [],
+      work: await this.ownOf(repo, ground, change),
+      onBatch: change.onBatch !== undefined && stackFrom === undefined,
       chain,
       root: (plan.trial ?? plan.open)?.base ?? ground.main,
-      main: ground.main,
       regenerates: plan.record.regenerated !== undefined,
       edits,
     });
@@ -1157,8 +1165,6 @@ export class BatchPractice {
       practiceTold(record, change, this.stillComing(state, plan))
     )
       return settle("told");
-    const regenerates = record.regenerated !== undefined;
-    const from = await this.ownFrom(repo, left);
     const { onBatch } = left.change;
     // The version told is a commit of the tip, so it carries the changes up to the first that
     // would wait for this one.
@@ -1167,15 +1173,12 @@ export class BatchPractice {
     const bound = on.findIndex((m) => !free.some((one) => one.taskId === m.taskId));
     const fitting = bound < 0 ? on : on.slice(0, bound);
     const mainClash =
-      !left.stackFrom &&
-      !open &&
-      !onBatch &&
-      (await versionsClash(repo.path, ground.main, change.head, from, regenerates));
+      !left.stackFrom && !open && !onBatch && (await this.clashesMain(repo, plan, ground, left));
     const chain = [...plan.onMembers, ...fitting];
     const partner =
       fitting.find((member) => member.taskId === left.ahead) ??
       chain.find((member) => member.taskId === verdict.partner) ??
-      (await this.partnerIn(repo, plan, ground, left, from, chain, edits));
+      (await this.partnerIn(repo, plan, ground, left, chain, edits));
     // A change that clashes with the default branch and with no change that fits, with no batch to
     // build on, is brought up to date with that branch: it needs no version carrying others.
     const mainOnly = mainClash && !partner;
@@ -1298,10 +1301,10 @@ export class BatchPractice {
       ahead === undefined || this.baseMerged(plan, ahead)
         ? undefined
         : { taskId, head, state: "waiting-base" as const, ahead };
-    if (verdict && !left)
-      return change.after
-        ? { taskId, head, state: "waiting-base", ahead: change.after }
-        : undefined;
+    if (verdict && !left) {
+      const ahead = change.after ?? this.leftTo(state, change)[0]?.taskId;
+      return ahead ? { taskId, head, state: "waiting-base", ahead } : undefined;
+    }
     const clashing = left?.ahead ?? verdict?.partner;
     const ahead = clashing ? { ahead: clashing } : {};
     if (left) {
@@ -1525,7 +1528,7 @@ export class BatchPractice {
     const due = byItself ? state.due : undefined;
     const waits =
       due && started - due.tried < TRIES_STALL_MS && started - due.since < TRIES_MOST_MS;
-    const kept = state.tip ?? (await keptTip(repo.path));
+    const kept = state.tip ?? (await recordedTip(repo.path));
     const from = kept && (await this.formFrom(repo, plan, input).catch(unreadTip));
     const on = from ? from.tip.members : [];
     const known: Combined["leftOut"] = [];

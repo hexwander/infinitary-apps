@@ -22,6 +22,7 @@ import {
 } from "@shared/batches";
 import { checkSnapshotSummary, checksThatRan } from "@shared/checkSnapshot";
 import { englishOf, type Said, wordSaid } from "@shared/i18n/said";
+import type { OwnWork } from "@shared/ownWork";
 import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import {
@@ -104,6 +105,7 @@ import {
   withdraw,
 } from "./line";
 import { behindNoteWords } from "./lineBehind";
+import type { lineWork } from "./lineWork";
 import { BatchMerges, memberName } from "./merge";
 import { BATCH_NO_CHECKS_WAKE_MS, batchRunsNoChecks, noneStartedOn } from "./noChecks";
 import { BatchPractice, type BatchPracticeSnapshot } from "./practice";
@@ -312,6 +314,10 @@ export type BatchesOptions = TaskReads & {
   clashes?: typeof clashesWithBatch;
   /** Which open batch version a change's branch builds on; injectable for a test. */
   builtOnVersion?: typeof batchVersionIn;
+  /** A waiting change's own work (`lineWork`); injectable for a test. */
+  ownWork?: typeof lineWork;
+  /** Keeps the own work a pass worked out for a change that came without it, as its offer would. */
+  keepWork?: (change: BatchChange, repo: RepoView, work: OwnWork) => void;
   push?: typeof pushBatch;
   leftovers?: typeof removeLeftovers;
   landed?: typeof landedCommits;
@@ -1071,9 +1077,9 @@ export class Batches {
   /** Marks each waiting change that sits on a batch version or on another task's version. */
   private async readLine(repo: RepoView, given: BatchRecord): Promise<BatchRecord> {
     let record = given;
-    if (this.rebuilds.asks(record)) record = await this.rebuilds.markRebuilt(repo, record);
     if (this.unnamedBases.asks(repo, record, "pass"))
       record = await this.unnamedBases.mark(repo, record, "pass");
+    if (this.rebuilds.asks(repo, record)) record = await this.rebuilds.markRebuilt(repo, record);
     return record;
   }
 

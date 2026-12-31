@@ -10,10 +10,12 @@ import type { KnownForgeHost } from "@shared/forge";
 import * as m from "@shared/i18n/messages.generated";
 import { type SaidPart, saidLine, saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
+import type { OwnWork } from "@shared/ownWork";
 import type { ProjectFileChange, ProjectSettingChange } from "@shared/projectFiles";
 import { cutText } from "@shared/textCut";
 import { COMMITS_UNDER_READ, type SinceRead } from "@shared/work";
 import type { ChangeOnBatch, OwnEarlierAt } from "@shared/workCopies";
+import { countedWork } from "../batches/countedWork";
 import { retireCopy } from "../computers/copies";
 import { homeCopies } from "../computers/homeCopies";
 import { refuseMounts } from "../folderMounts";
@@ -23,7 +25,6 @@ import { processRoots } from "../placed/processRoots";
 import { projectFolderChanges } from "../projectFiles/readFolder";
 import { renameUnlocking } from "../removePastRefusals";
 import { atUtilityQos } from "../utilityQos";
-import { nearestAncestor } from "./ancestry";
 import { copyStands, guardIfStanding, letGoIfAway, letGoOf } from "./awayCopies";
 import {
   defaultBranchName,
@@ -45,7 +46,7 @@ import {
   taskRemoteName,
 } from "./git";
 import { saveKeptCommit } from "./keptSave";
-import { batchCountBase, countChangeLines, type LineTotals } from "./lineCount";
+import { countChangeLines, type LineTotals } from "./lineCount";
 import { linkOutOf, NODE_MODULES_LEADS_OUT } from "./linkOut";
 import {
   headLandedIn,
@@ -61,7 +62,7 @@ import { PNPM_NOT_FOUND, type PnpmCommand, pnpmCommand } from "./pnpmCommand";
 import { ReviewBases } from "./reviewBases";
 import { changedPaths, readBranchHead, readSince } from "./reviewRevision";
 import { MergeSigner } from "./signedMerge";
-import { type ApprovedVersion, stackedBase } from "./stackedBase";
+import type { ApprovedVersion } from "./stackedBase";
 import { type DispatchBase, type DispatchBaseOptions, StartBases } from "./startBases";
 import {
   branchForWorktree,
@@ -132,7 +133,7 @@ export type ChangeLineCount = {
   base: string;
   /**
    * `base` holds earlier work of this change that could not be taken out of
-   * the batch version under it (`batchCountBase`), so what it changed since
+   * the batch version under it (`countedWork`), so what it changed since
    * leaves that work out.
    */
   ownLeftIn?: true;
@@ -566,7 +567,7 @@ export class WorkspaceService {
   /**
    * The offered change's net text edits, from the default branch as it took
    * it. The batch it was rebuilt on and the approved versions under it are
-   * not part of the change (`stackedBase`).
+   * not part of the change (`countedWork`).
    */
   async changeLines(
     repoDir: string,
@@ -574,13 +575,13 @@ export class WorkspaceService {
     /**
      * The approved versions the change may be built on, by their own ids or
      * replayed by a rebase: those under it are left out of the count
-     * (`stackedBase`), and any other changes nothing.
+     * (`ownWorkOf`), and any other changes nothing.
      */
     builtOn: string | readonly ApprovedVersion[] = [],
     /** As `reviewChangedFiles`'s. */
     defaultBranch?: string,
     batchBases: readonly string[] = [],
-    /** Those of `batchBases` that carried the change's own earlier versions (`batchCountBase`). */
+    /** Those of `batchBases` that carried the change's own earlier versions (`countedWork`). */
     ownEarlier: readonly OwnEarlierAt[] = [],
   ): Promise<ChangeLineCount | null> {
     if (!(await resolveCommit(repoDir, headSha))) return null;
@@ -590,27 +591,39 @@ export class WorkspaceService {
         defaultBranch,
         this.options.workingBranch?.(repoDir),
       );
-      const batch = await nearestAncestor(repoDir, headSha, batchBases);
-      const under = batch
-        ? await batchCountBase(repoDir, { batch, head: headSha, main, ownEarlier })
-        : undefined;
-      const base = await stackedBase(repoDir, {
+      const { work, untold } = await countedWork({
+        repoDir,
         head: headSha,
         main,
-        fork: await git(repoDir, ["merge-base", main, headSha]),
-        ...(under ? { batch: under.base } : {}),
-        versions: typeof builtOn === "string" ? [{ head: builtOn }] : builtOn,
+        approved: typeof builtOn === "string" ? [{ head: builtOn }] : builtOn,
+        batchBases,
+        ownEarlier,
       });
-      const lines = await countChangeLines(repoDir, base, headSha);
       return {
-        base,
-        ...(under?.ownLeftIn ? { ownLeftIn: true } : {}),
-        ...lines,
-        ...(await projectFolderChanges(repoDir, base, headSha)),
+        ...(await this.linesBetween(repoDir, `${work.commit}^`, headSha)),
+        ...(untold ? { ownLeftIn: true } : {}),
       };
     } catch {
       return null;
     }
+  }
+
+  /**
+   * The same count read from the own work recorded for the version at its offer, on the base that
+   * record names; null where this folder does not hold it.
+   */
+  async ownWorkLines(repoDir: string, work: OwnWork): Promise<ChangeLineCount | null> {
+    if (!(await resolveCommit(repoDir, work.commit))) return null;
+    return this.linesBetween(repoDir, `${work.commit}^`, work.commit).catch(() => null);
+  }
+
+  private async linesBetween(repoDir: string, from: string, to: string): Promise<ChangeLineCount> {
+    const base = await git(repoDir, ["rev-parse", from]);
+    return {
+      base,
+      ...(await countChangeLines(repoDir, base, to)),
+      ...(await projectFolderChanges(repoDir, base, to)),
+    };
   }
 
   /** The ref a review measures from with a working branch set (`ReviewBases.workingReviewBase`). */

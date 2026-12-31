@@ -254,6 +254,7 @@ export const DESKTOP_SUITES = [
   "outside-work-items.spec.ts",
   "own-batch-stop.spec.ts",
   "own-batches.spec.ts",
+  "own-work.spec.ts",
   "paired-window-settings.spec.ts",
   "panel-capture-beside-command.spec.ts",
   "panel-integrations.spec.ts",

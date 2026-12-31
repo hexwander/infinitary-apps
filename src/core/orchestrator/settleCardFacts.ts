@@ -102,7 +102,7 @@ import { checkVerdicts } from "./checkVerdicts";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { draftApprovalWords, draftOnlyWords } from "./draftApprovalWords";
 import { currentHandoff } from "./draftHandoff";
-import { ownChangeLines } from "./ownChangeLines";
+import { linesThere, offeredLines, ownChangeLines } from "./ownChangeLines";
 import { offeredDraftReview, offeredPullReview, owedProjectReview } from "./pullReviews";
 import { reviewCoversHead, reviewPassesUnpushed, reviewSameFilesAt } from "./reviewCarry";
 import { reviewSlot, type TheirChange, type TheirStory, theirChangeOf } from "./theirChange";
@@ -1278,45 +1278,29 @@ export class SettleFacts {
       const { bases: batchBases, ownEarlier } = batch
         ? changeCountFrom(batch, record.id, record.delivery?.headSha)
         : { bases: [], ownEarlier: [] };
-      const { deviceId } = record;
-      const machines = this.options.machines;
-      const startedOn = this.options.tasks.graph.startedOn(record)?.head;
-      const offered = record.delivery?.headSha;
-      const ask = (machine: string) =>
-        ownEarlier.length
-          ? machines?.revision(
-              machine,
-              record.id,
-              offered,
-              startedOn,
-              batchBases,
-              undefined,
-              undefined,
-              undefined,
-              ownEarlier,
-            )
-          : batchBases.length
-            ? machines?.revision(machine, record.id, offered, startedOn, batchBases)
-            : machines?.revision(machine, record.id, offered, startedOn);
-      const there = deviceId
-        ? await ask(deviceId)?.then((reading) => ({ machine: deviceId, reading }))
-        : undefined;
-      const head = record.deviceId
-        ? there?.reading.headSha
-        : (record.delivery?.headSha ??
-          (await workspace.branchHead(record.repoDir, record.branch as string)));
+      const at = { offered: record.delivery?.headSha, batchBases, ownEarlier };
+      const recorded = await offeredLines(this.options, record, at.offered);
+      const there = recorded ? undefined : await linesThere(this.options, record, at);
+      const head = recorded
+        ? at.offered
+        : record.deviceId
+          ? there?.reading.headSha
+          : (record.delivery?.headSha ??
+            (await workspace.branchHead(record.repoDir, record.branch as string)));
       if (!head || (record.delivery?.headSha && record.delivery.headSha !== head)) return;
-      const reading = await ownChangeLines(this.options, record, {
-        head,
-        batchBases,
-        ownEarlier,
-        ...(there
-          ? { there }
-          : {
-              // A task's own branch is counted from, as its review reads it.
-              defaultBranch: await workspace.taskReviewBase(record.repoDir, record.id, false),
-            }),
-      });
+      const reading =
+        recorded ??
+        (await ownChangeLines(this.options, record, {
+          head,
+          batchBases,
+          ownEarlier,
+          ...(there
+            ? { there }
+            : {
+                // A task's own branch is counted from, as its review reads it.
+                defaultBranch: await workspace.taskReviewBase(record.repoDir, record.id, false),
+              }),
+        }));
       if (!reading) return;
       const current = this.options.tasks.get(record.id);
       // A read crossing the connection may finish after the offered version or placement moved.

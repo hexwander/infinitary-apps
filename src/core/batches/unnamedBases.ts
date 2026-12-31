@@ -8,6 +8,9 @@ export type UnnamedBase = Required<Pick<BatchChange, "after" | "base">>;
 
 const keyOf = (change: BatchChange) => `${change.taskId} ${change.head}`;
 
+const leavesTo = ({ head, work }: BatchChange, task: string) =>
+  work?.head === head && work.approved?.some(({ taskId }) => taskId === task);
+
 /**
  * The changes in line whose crewmate moved their branch onto another task's
  * version, which no record names (docs/forge.md, "Batches of your own"): each
@@ -90,7 +93,9 @@ export class UnnamedBases {
         ...next,
         line: next.line.map((entry) =>
           entry.taskId === change.taskId && entry.head === change.head
-            ? { ...entry, ...base }
+            ? // Worked out before anything said what it was built on, it held that task's work, but
+              // for a record that already left that work to that task's own approval.
+              { ...entry, ...base, work: leavesTo(entry, base.after) ? entry.work : undefined }
             : entry,
         ),
       });

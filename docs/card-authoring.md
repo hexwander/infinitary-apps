@@ -344,6 +344,7 @@ The strip is at most two parts: the status line, and under it what needs the cap
   The strip names no model and no computer, because the card's top line shows both; the branch is deliberately not shown.
   The host reads the lines from git at the offered version: the head the last check reading saw, else the task's branch.
   It counts a pushed version once as it first records that version's checks (`SettleFacts.countAhead`), so the lines are there when the card goes up, and reads them again as the card is drawn.
+  A version that was offered for merging is counted from the own work recorded then (`offeredLines`, `docs/forge.md`, "A change's own work"), and one that was not is read the same way:
   It counts from the merge base with the branch work goes into, the project's working branch when set,
   with the recorded batch version the change builds on and every approved version of another task's change under it merged in (`ownChangeLines`,
   `src/core/orchestrator/ownChangeLines.ts`,

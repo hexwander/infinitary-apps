@@ -1,6 +1,5 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
 import {
-  type BatchChange,
   type BatchesView,
   type BatchHoldRow,
   type BatchSendBack,
@@ -39,6 +38,7 @@ import {
   standingAuthorization,
 } from "./mergeAuthorization";
 import { approvalOwner, askedHead, NEW_MERGE_OFFER, offerHead } from "./mergeIssuerWords";
+import { keepWork, parentVersions } from "./ownWork";
 import type { PullComments } from "./pullComments";
 import { approvedWhere, stackReplayFor } from "./stackApproval";
 import { TICK_PERIOD_MS, type Ticker } from "./ticker";
@@ -169,19 +169,6 @@ export function createOwnBatches(owners: {
     // The answer no longer matches, as when the directions changed.
     return recheck(record, `${kept.id}:${kept.direction.row}`);
   };
-  /**
-   * Every version the task under a change pushed: the change may have been built on any of them.
-   * That task is the one the change's record names or, where it names none, the one its branch
-   * was found to sit on (`unnamedBase`).
-   */
-  const parentVersions = (change: BatchChange): string[] => {
-    const builtOn = tasks.graph.startedOn(tasks.get(change.taskId));
-    const under = builtOn?.task.id ?? change.after;
-    const pushed = (under && tasks.changeFor(under)?.versions) || [];
-    return [
-      ...new Set([...(builtOn ? [builtOn.head] : []), ...pushed.map((version) => version.head)]),
-    ];
-  };
   // A pass tells of the batch it read as it began; a repair filed since waits beside the record.
   const repairIdOf = (repo: RepoView, open: OpenBatch): string | undefined =>
     repairNow(open, owners.repos.get(repo.id)?.batchAsks);
@@ -304,12 +291,19 @@ export function createOwnBatches(owners: {
       const builtOn = tasks.graph.startedOn(tasks.get(change.taskId));
       const merged = builtOn ? TaskGraph.mergedAt(builtOn.task) : undefined;
       if (!builtOn || !merged) return undefined;
-      const versions = parentVersions(change).filter((head) => head !== merged);
+      const versions = parentVersions(tasks, change).filter((head) => head !== merged);
       const landed = builtOn.task.delivery?.mergeAuthorization?.receipt?.sha;
       const subject = owners.presentations.batchSubject(builtOn.task.id, builtOn.branch, merged);
       return { versions, landed, ...(subject ? { subject } : {}) };
     },
-    parentVersions,
+    parentVersions: (change) => parentVersions(tasks, change),
+    approvalStands: ({ taskId, head }) =>
+      standingApprovals(tasks.get(taskId)?.delivery).some((entry) => candidateHead(entry) === head),
+    keepWork: ({ taskId }, repo, work) => {
+      void keepWork(tasks, taskId, repo.path, work).catch((caught: unknown) => {
+        console.warn("[own-work] keeping a waiting change's own work:", caught);
+      });
+    },
     story: async (member, forge) => {
       const { story, region } = await owners.presentations.batchRegion(
         member.taskId,
