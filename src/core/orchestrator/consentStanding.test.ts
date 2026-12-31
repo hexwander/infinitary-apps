@@ -20,6 +20,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { queryTasks, type TaskQueryRow } from "../tasks/taskQuery";
+import { TIMELINE_CAP } from "../tasks/timelineCompaction";
 import type { CardRead } from "./cardThreads";
 import { mayWait } from "./routineWakes";
 
@@ -162,6 +163,18 @@ describe("#2906: a crewmate reads where its own consent card stands", () => {
     const h = await askedConsent();
     await clicks(h, "yes");
     h.supervisor.overrides.withdrawAllowance(h.taskId, h.cardId);
+    const { consent, allowed } = await standing(h);
+    expect(consent).toMatchObject({ state: "taken-back", by: "captain" });
+    expect(allowed).toBeUndefined();
+  });
+
+  it("still reads it as taken back once a long task folds its older lines", async () => {
+    const h = await askedConsent();
+    await clicks(h, "yes");
+    h.supervisor.overrides.withdrawAllowance(h.taskId, h.cardId);
+    for (let line = 0; line <= TIMELINE_CAP; line += 1)
+      h.tasks.noteProgress(h.taskId, `Read the tablet screens again, part ${line}.`);
+    expect(h.tasks.timeline(h.taskId).some((event) => event.kind === "compacted")).toBe(true);
     const { consent, allowed } = await standing(h);
     expect(consent).toMatchObject({ state: "taken-back", by: "captain" });
     expect(allowed).toBeUndefined();
