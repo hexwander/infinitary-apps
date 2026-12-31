@@ -877,6 +877,7 @@
         "!src/core/personal/panelKeptFiles.integration.test.ts",
         "!src/core/program/programRunner.test.ts",
         "!src/core/axi/appToolCommands.integration.test.ts",
+        "!src/core/axi/launcherTempFiles.integration.test.ts",
         "!src/core/axi/commandLine.integration.test.ts",
         "!src/core/axi/channel.test.ts",
         "!src/core/axi/crewCommandTool.integration.test.ts",
