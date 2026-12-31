@@ -1,5 +1,5 @@
 import { copyFileSync, type Dirent, existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { MachineLoginOutcome } from "@shared/accounts";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
@@ -339,12 +339,14 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
     await remove(join(dataDir, HOME_ADDRESSES_FILE));
     if (!finished()) joinedHome.setUnfinished(unremoved);
   }
+  const needed: string[] = [];
+  if (clonesNeeded)
+    for (const dir of CLONES.map((folder) => join(dataDir, folder)))
+      if (await isThere(dir)) needed.push(dir);
   const result = {
     kept,
     ...(left.length > 0 ? { left } : {}),
-    ...(clonesNeeded
-      ? { needed: CLONES.map((folder) => join(dataDir, folder)).filter((dir) => existsSync(dir)) }
-      : {}),
+    ...(clonesNeeded ? { needed } : {}),
     ...(unreadable.length > 0 ? { unreadable } : {}),
     ...(unremoved.length > 0 ? { unremoved } : {}),
     ...(claude.outcome ? { claude: claude.outcome } : {}),
@@ -355,6 +357,13 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
   if (installed.service && options.background)
     await stopInBackground(options.background, installed.service);
   return result;
+}
+
+async function isThere(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false,
+  );
 }
 
 /** What the folder holds; nothing when it is not there. One that cannot be listed throws. */
