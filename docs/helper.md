@@ -1672,7 +1672,7 @@ An explicit computer stays the captain's choice; Automatic chooses separately fo
   for an eligible project,
   once a computer that runs work is on the list or cloud sandboxes can be connected,
   with one select:
-  Automatic where there is another computer to pick,
+  Automatic where there is another computer to pick or a cloud sandbox account is connected,
   This computer,
   then "Your computers",
   then "As another user",
@@ -1893,6 +1893,8 @@ a task the captain started with Start now is never asked about one computer and 
 With the use off, nothing is asked and no kept answer counts: the ordinary rules choose alone, as below.
 The computers it may name are those a dry run of the comparison admits but for room or a better model elsewhere, and those out of reach whose last system the task allows; a computer that does not serve the model the captain named is never one of them.
 The question reads the task's title, goal, what it delivers and its kind, the standing directions that apply to its project, everywhere ones included (`StandingDirections.applying`), each whole or left out and counted, and one line per computer.
+While a cloud sandbox could take the task, it is one more place in the question,
+and a project Automatic may not send there is never told of one ([When Automatic picks it](helper/runs-on-a-cloud-sandbox.md#when-automatic-picks-it)).
 A chat model answers the signals (`cc19`,
 INF-10678,
 INF-14679,
@@ -1910,6 +1912,9 @@ then which direction decided,
 by the name the facts list it under,
 and whether those answers depend on someone using a computer.
 The signals also read the task's priority (urgent P0 to low P3), and on each computer's line whether someone is using it now, since the app reads room itself.
+With a sandbox listed it answers `cc22` instead,
+which adds whether a fresh Linux machine can do the whole task,
+and two answers on what the directions say, last, and after one computer, each also open to a computer.
 Whether someone is using a computer is what its own app reads for its presence (`src/main/presence.ts`): its screen lit and unlocked, no screen saver, and touched in the last five minutes; each computer that runs work sends it with its resource sample (`someoneUsing`), and Linux, an isolated run and an older computer send none, which the line says is unknown.
 A direction that allows a computer only while nobody uses it answers not now while someone does.
 No version of the question is given the time:
@@ -1935,7 +1940,21 @@ and a normal task then waits for another computer,
 or for that one to be free,
 instead of taking the kept one's room.
 Nothing parses hours out of a direction: the first mate sets a computer's hours from the person's words with `device-hours`.
-Which answerers get the signals is `QUESTION_FOR`, set from the scored gate (`docs/decision-models.md`, "Scoring it"); a native decision model such as Jev has not passed it and keeps the two questions (`cc13`), whose computer lines add its room, the best model it serves and whether the work this task continues ran there: which computer the task belongs on, or usual when no standing direction says which computer runs that kind of task, and, only when some computer cannot start it now, keep it there, wait for it, or use another computer, which is left to the ordinary rules.
+Which question an answerer gets is `QUESTION_FOR`, set from the scored gate (`docs/decision-models.md`, "Scoring it").
+A native decision model such as Jev weighs each question alone, so it is asked narrow ones (`cc21`, `src/core/placed/directionRules.ts`).
+Each standing direction goes in a call of its own, and its answers make one typed rule:
+the place it is about,
+whether that place gets tasks, is off limits, is left alone while someone uses it or has hours,
+which computer has to be busy first,
+and which tasks it is about.
+A call about the task reads a computer its words need and whether it is about documentation or Windows;
+a direction about one project, or about another kind of work, takes one more small question.
+The app then combines them as it does the signals, with two more answers:
+a computer a direction uses last takes the task only once no other computer it may use has room,
+and one that helps another only once that other has none.
+A direction's answers are kept while the app runs, since they are the same for every task;
+at most six calls run at once, and a failed one is asked once more.
+No other model answers in its place: a call that still fails leaves the ordinary rules to choose.
 A task whose own title or goal needs one computer, such as its files, settings or logs, or "on this MacBook", belongs on that computer whatever the directions say about its kind of work, and is kept there while it is busy or out of reach.
 The answer is kept per task for what it was asked about: the computers in reach, the task's priority and the directions that apply (`computerAskKey`), so a later comparison asks again only when one of those changes, such as a waiting task raised to P0 or a direction saved.
 An answer with a computer not now is asked again once the local quarter hour it was asked in ends,
@@ -1962,9 +1981,7 @@ the line goes once that direction is revised or retired,
 or,
 for an answer that keeps work off for now or depends on someone's use,
 once its quarter hour ends.
-A native decision model's two questions read no presence,
-so with it "not while I am using it" in a direction is not followed;
-with the use off,
+With the use off,
 the ordinary rules choose and a direction about where work runs reaches only the first mate (the `direction` action's line says both).
 
 Ordinary capacity waits are Activity lines, not cards or captain gates.

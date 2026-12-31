@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { jevReplies } from "../../../tests/helpers/jevComputerReadings";
 import { parseOption } from "../decisions/decisionModel";
 import {
   askComputerChoice,
@@ -43,6 +44,8 @@ const macMini: ComputerChoiceComputer = {
   model: "anthropic-claude/claude-opus-5-5",
   continued: true,
 };
+
+const LAST = "Use Kun’s Mac mini last.";
 
 describe("the computer question", () => {
   it("asks where the task belongs among every computer, and what to do only when one cannot start it now", () => {
@@ -442,14 +445,14 @@ describe("the computer signals", () => {
     try {
       const sent = async (native: boolean, at: number) => {
         vi.setSystemTime(at);
-        let asked = "";
+        const asked: string[] = [];
         const chooser = computerChooser(
           {
             allowsUse: () => true,
             active: () => ({ native }),
             decide: async (caller, state, questions) => {
-              asked = JSON.stringify({ caller, state, questions });
-              return {};
+              asked.push(JSON.stringify({ caller, state, questions }));
+              return native ? jevReplies(state, questions) : {};
             },
           },
           { applying: () => [{ text: "Use the Mac mini only from 9 PM to 7 AM." }] as never },
@@ -460,7 +463,7 @@ describe("the computer signals", () => {
           { kind: "fix" },
           [macBook, { ...macMini, using: false }],
         );
-        return asked;
+        return asked.join("\n");
       };
       // Every quarter hour of a week, which holds each weekday and hour a range could name.
       const start = Date.UTC(2026, 11, 14);
@@ -475,17 +478,19 @@ describe("the computer signals", () => {
     }
   });
 
-  it("asks chat models the signals in one call, and native models the two questions", async () => {
-    const asked: { together: boolean; versions: string[] }[] = [];
+  it("asks chat models the signals in one call, and native models each direction and the task alone", async () => {
+    const asked: { together: boolean; versions: string[]; direction?: string }[] = [];
     const models = (native: boolean): ComputerChoiceModels => ({
       allowsUse: () => true,
       active: () => ({ native }),
-      decide: async (caller, _state, questions) => {
+      decide: async (caller, state, questions) => {
+        const direction = state.facts.standing_instruction;
         asked.push({
           together: caller.together === true,
           versions: [...new Set(Object.values(questions).map((question) => question.version))],
+          ...(typeof direction === "string" ? { direction } : {}),
         });
-        return {};
+        return native ? jevReplies(state, questions) : {};
       },
     });
     const input = {
@@ -495,12 +500,12 @@ describe("the computer signals", () => {
         delivers: "change" as const,
         project: "ledger",
       },
-      directions: [],
+      directions: [LAST, "Commit messages stay under 72 characters."],
       computers: [macBook, macMini],
     };
     await askComputerChoice(models(false), "t1", input, new AbortController().signal);
     await askComputerChoice(models(true), "t2", input, new AbortController().signal);
-    // INF-14679 (3): one computer too, for the signals alone, which can keep a task off it now.
+    // INF-14679 (3): one computer too, since either answer can keep a task off it now.
     await askComputerChoice(
       models(false),
       "t3",
@@ -513,11 +518,25 @@ describe("the computer signals", () => {
       { ...input, computers: [macBook] },
       new AbortController().signal,
     );
-    expect(QUESTION_FOR).toEqual({ chat: "cc19", native: "cc13" });
+    expect(QUESTION_FOR).toEqual({
+      chat: "cc19",
+      chatWithSandbox: "cc22",
+      native: "cc21",
+    });
+    const alone = [
+      { together: false, versions: ["cc21"] },
+      { together: false, versions: ["cc21"], direction: LAST },
+      {
+        together: false,
+        versions: ["cc21"],
+        direction: "Commit messages stay under 72 characters.",
+      },
+    ];
     expect(asked).toEqual([
       { together: true, versions: ["cc19"] },
-      { together: false, versions: ["cc13"] },
+      ...alone,
       { together: true, versions: ["cc19"] },
+      ...alone,
     ]);
   });
 
