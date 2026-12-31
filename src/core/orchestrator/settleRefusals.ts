@@ -19,6 +19,7 @@ import {
   standingApprovals,
 } from "./mergeAuthorization";
 import { approvalOwner } from "./mergeIssuerWords";
+import { acceptedValidationOf } from "./reviewCarry";
 import type { OpenMergeAction, SettleServiceHost } from "./settleHost";
 import { unlandedWorkText } from "./settleWords";
 import { hasMerge, mergesInOwnBatch } from "./workShape";
@@ -187,6 +188,10 @@ export type MergeActor = "captain" | "firstmate" | "app";
  *   A decision to ask or the crewmate's asksFirst keeps the merge for a click;
  *   a stale grant cannot fall through to the project policy.
  *
+ * A Careful task's merge of a pull request named by its number, whoever
+ * asks but the captain, passes only once live proof is accepted at that
+ * version or the captain waived it (docs/forge.md, "A requested merge").
+ *
  * Sending an untracked draft for review never passes the first mate or the app.
  * The captain must make a separate merge decision after the handoff.
  *
@@ -283,7 +288,8 @@ export function mergeGate(
     scope?.decision === decision.row;
   const asks = asksFirst ?? open?.asksFirst ?? (ask ? `d:${ask}` : undefined);
   const permitted = typeof scope?.decision === "number" ? grant : host.taskAutonomy(record.id);
-  if (!hold && !asks && !open?.held && permitted) return undefined;
+  const unproved = byNumber(record, scope) && !proofPasses(host, record, at);
+  if (!hold && !asks && !open?.held && permitted && !unproved) return undefined;
   const task = { id: record.id, key: record.key || record.id, title: record.title };
   const verb = mode === "merge-pr" ? "Merging the pull request for" : "Merging";
   const repo = record.repoId ? host.repos.get(record.repoId) : undefined;
@@ -298,7 +304,10 @@ export function mergeGate(
     ? `${approvalOwner(record.delivery?.mergeAuthorization?.issuer)} merge approval ended because ${hold}, so the captain decides the merge`
     : asks
       ? `its crewmate asked the captain to decide this merge: ${asks}`
-      : `autonomy is off for this task (${standing})`;
+      : permitted && unproved
+        ? // i18n-exempt: part of a refusal served to the first mate, never shown to a person
+          "this Careful task merges a pull request named by its number, whose live proof is not accepted at this version"
+        : `autonomy is off for this task (${standing})`;
   // The captain's click already approved this merge (INF-4525): the host
   // runs it, so no card is owed, and the click passes no hold.
   const kept = !hold && !open && actor === "firstmate" ? keptByCaptain(record, scope) : undefined;
@@ -326,6 +335,23 @@ export function mergeGate(
     ways,
     text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${pointer} ${inSeatCommands(softHoldWords("asks-first", "firstmate"))}`,
   };
+}
+
+/**
+ * Whether the merge is of a pull request named by its number: the one `scope`
+ * names, else the one the task selected, which a merge naming none sends.
+ */
+function byNumber(record: TaskRecord, scope?: { review?: string }): boolean {
+  return Boolean(scope && "review" in scope ? scope.review : record.delivery?.checkTarget);
+}
+
+/** Whether the task's care asks for no proof at `at`, its proof is accepted there, or the captain waived it. */
+function proofPasses(host: RefusalHost, record: TaskRecord, at: string | undefined): boolean {
+  return (
+    host.tasks.policiesOf(record)?.rigor.value !== "reviewed" ||
+    overridePasses(record.delivery, "proof", at) ||
+    (at !== undefined && acceptedValidationOf(record.delivery, at).ready)
+  );
 }
 
 /**
