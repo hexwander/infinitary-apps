@@ -596,10 +596,16 @@ and they rest at the card's end once the top bar and the bottom row are back aft
 a fold opened, a body still growing or a scroll leaves what the captain reads where it is, as on Android (`docs/android/swipe-changed-card.md`).
 A button that discards the task is an exception: picking its menu row opens the same inline question as tapping its button instead of holding a choice for Undo.
 Cancel takes focus; Enter never confirms, and only a separate Discard press sends the choice.
-In the deck, Undo flies the card back in from the side it was thrown to; a held card dropped because it changed, closed or lost reach comes back the same way once no finger or flight holds the deck. In the row and the deck alike, the count's place says for 4 seconds that it was not sent and why.
+In the deck, Undo flies the card back in from the side it was thrown to; a held card dropped because it changed, closed or lost reach comes back the same way once no finger or flight holds the deck.
+In the row and the deck alike, the count's place says for 4 seconds that it was not sent and why.
 A card whose choice went to be sent stays out of the deck (`PhoneSwipeHold.leaving`) until the stack drops it or its send settles, so it never shows again for a frame; a refusal brings it back with the session's notice.
 A tapped button in deck mode sends the card off the same way before removing it: main choice toward the main side, non-danger no toward the other side, and any other choice or corner put-aside downward.
-Each throw and tapped fly-off carries a token (`PhoneSwipeFlights`): Undo, a chevron, the count's menu, turning the switch off and the shown card closing cancel it, and a flight that lands cancelled neither holds nor sends its choice.
+Each throw and tapped fly-off carries a token (`PhoneSwipeFlights`):
+Undo,
+a chevron,
+the count's menu,
+turning the switch off and the shown card closing cancel it,
+and a flight that lands cancelled neither holds nor sends its choice.
 A throw on a card that cannot take a press right now resists with words in the reason pill (`PhoneSwipeWait`): still loading, sending, or out of reach; an undrawn note still takes the throw that puts it aside, as its minus does.
 Critique on a ready plan card (#426) and Advise on a Review finding card answer nothing,
 as on the Mac:
