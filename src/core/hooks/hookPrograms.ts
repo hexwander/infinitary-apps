@@ -24,6 +24,10 @@ export type Reading = {
   role?: RunsAs | undefined;
   /** Code that a program the tables here do not hold may run, here or somewhere else. */
   maybe?: InlineCode;
+  /** The program is a full path that holds a space, which cmd.exe reads as code of this kind where no such file is. */
+  orLine?: InlineCode;
+  /** False once a later argument went on with this code: that argument's reading holds all of it. */
+  ends?: () => boolean;
   /** What the role is for, when that is only a part of the argument, as in `-mjson.tool`. */
   text?: string;
   /** The folder an option has the program run in. */
@@ -196,7 +200,8 @@ function knownName(program: string): string {
 /** Whether a program's argument names another one that the tables here hold; `.` and `source` are a shell's own words, and no program's. */
 function isKnown(program: string): boolean {
   const name = knownName(program);
-  return name !== "." && name !== "source" && (RUNS_SCRIPT.has(name) || LAUNCHERS.has(name));
+  if (name === "." || name === "source") return false;
+  return RUNS_SCRIPT.has(name) || LAUNCHERS.has(name) || /^(?:cmd|powershell|pwsh)$/.test(name);
 }
 
 const PYTHON_VALUE = new RegExp(`^(?:${FLAGS.python}[WX]|--check-hash-based-pycs)$`);
@@ -415,31 +420,34 @@ function chained(first: (text: string, word: string) => Reading | ArgumentReader
 }
 
 /** What cmd.exe makes of the code after `/c`: it takes off the first and last quote of a line that starts with one. */
-const cmdLine = (line: string) =>
-  line.startsWith('"') ? line.slice(1).replace(/"([^"]*)$/, "$1") : line;
+function cmdLine(line: string): string {
+  if (!line.startsWith('"')) return line;
+  const last = line.lastIndexOf('"');
+  return last > 0 ? line.slice(1, last) + line.slice(last + 1) : line.slice(1);
+}
 
 /**
- * Whether cmd.exe takes a text in quotes that holds a space whole, as a
- * file's path. It looks the file up; here a text that starts with the name
- * of a program, or ends as no program or script does, is a line instead.
+ * Whether cmd.exe may take a text in quotes that holds a space whole, as a
+ * file's path, or as a line where no such file is, which `orLine` leaves open
+ * for a full path. A text that ends as no program or script does is a line, as
+ * is one that starts with a program named with no folder.
  */
 function isSpacedPath(text: string): boolean {
   const [first = ""] = text.split(/\s/);
-  const inFolder = /[\\/]/.test(first);
   const isFile = (word: string) => /\.(?:bat|cmd|com|exe)$/i.test(word);
-  const isRead = (word: string) =>
-    isKnown(word) || /^(?:cmd|powershell|pwsh)$/.test(knownName(word));
   if (isFile(first) || !/^(?:[A-Za-z]:)?[^":&<>()@^|]*[\\/][^":&<>()@^|]*$/.test(text))
     return false;
-  if (inFolder && isFile(text)) return true;
-  const program =
-    isRead(first) || (!inFolder && (SHELL_WORD.test(first) || ONLY_READS.test(knownName(first))));
-  const script = inFolder && SCRIPT_NAME.test(`guard${win32.extname(text)}`);
-  return !program && (isFile(text) || isRead(text) || script);
+  const program = isFile(text) || isKnown(text);
+  if (/[\\/]/.test(first)) return program || SCRIPT_NAME.test(`guard${win32.extname(text)}`);
+  const started = isKnown(first) || SHELL_WORD.test(first) || ONLY_READS.test(knownName(first));
+  return program && !started;
 }
 
 /** A full path as Windows writes it. */
 const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/;
+
+/** A path from a root or a variable, but for the two variables that name the working copy. */
+const LEADS_ELSEWHERE = /^(?:(?:[A-Za-z]:)?[\\/]|%(?!(?:CLAUDE_PROJECT_DIR|CD)%))/i;
 
 /**
  * Reads arguments that together are one more command line: a program with its
@@ -458,6 +466,8 @@ function lineReader(
   let again: Pick<Reading, "reread"> = reread ? { reread } : {};
   /** The arguments are a hook's `args`, each in quotes on the line when it holds a space. */
   let listed = false;
+  /** How often its arguments were read as code. */
+  let codes = 0;
   const read = (text: string, word = text): Reading => {
     const spaced = /\s/.test(text);
     const quoted = spaced && word === text;
@@ -470,12 +480,15 @@ function lineReader(
     if (inline) {
       // A copy's path can still take the place of a full path among them.
       if (listed && goesOn && WINDOWS_PATH.test(text)) return {};
-      return { role: code, by, text: lead ? cmdLine(line) : line };
+      codes += 1;
+      const now = codes;
+      return { role: code, by, text: lead ? cmdLine(line) : line, ends: () => codes === now };
     }
     if (own) return { ...own.read(text, word), ...again };
     if (SHELL_WORD.test(text)) return {};
     own = argumentReader(text);
-    const program: Reading = { role: "program", ...(lead ? { lead } : {}), ...again };
+    const orLine = spaced && LEADS_ELSEWHERE.test(text) ? { orLine: code, by } : {};
+    const program: Reading = { role: "program", ...(lead ? { lead } : {}), ...orLine, ...again };
     // A copy's path with a space too would be more quotes than cmd.exe leaves on.
     if (quoted) again = { reread: true };
     return program;
@@ -677,7 +690,9 @@ function unreadReader(program: string, label: string): ArgumentReader {
           ? !each.data && !each.packaged
           : each.role === "program" && /[\\/]/.test(text);
       if (each.mayRun) return { ...mayRun, ...(each.mayRunIf ? { mayRunIf: each.mayRunIf } : {}) };
-      if (isCode(each.role)) return { maybe: each.role, by: label, text: each.text ?? text };
+      const code = isCode(each.role) ? each.role : (each.orLine ?? each.maybe);
+      if (code)
+        return { ...each, role: undefined, maybe: code, by: label, text: each.text ?? text };
       return runs && fromHere(text) ? mayRun : {};
     }
     if (text.startsWith("-")) return {};

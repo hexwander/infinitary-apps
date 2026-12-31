@@ -308,6 +308,7 @@ describe("a script behind a program that starts another", () => {
     ['eval "python3 -u" guard.py'],
     ['cmd /c "python -u" guard.py'],
     ['cmd /c ""C:\\Program Files\\nodejs\\node.exe" guard.js"'],
+    ['cmd /c "C:\\Windows\\System32\\cmd /c hooks\\guard.cmd"'],
     ['powershell -Command "python -u" guard.py'],
     ['powershell -Command python "-u guard.py"'],
     ["pwsh -c \"& 'C:\\Program Files\\nodejs\\node.exe'\" guard.js"],
@@ -388,6 +389,27 @@ describe("a script behind a program that starts another", () => {
     const { hook: found } = await only(hooksWith(person, "user", hook(person.home)));
     expect([found.notRun, found.mayRun]).toEqual([undefined, undefined]);
     expect(found.files.map((each) => each.path)).toEqual([path]);
+  });
+
+  // cmd.exe looks a full path with a space up, and reads a line where no such file is.
+  it("is a full path with a space only where that file is", async () => {
+    const person = withScripts();
+    const path = join(person.home, "tools/run hooks/guard.cmd");
+    const hooks = hooksWith(person, "user", { command: `cmd /c "${path}"` });
+    const { hook } = await only(hooks);
+    expect([hook.notRun, hook.files, hook.mayRun]).toEqual([undefined, [], "cmd"]);
+    person.file(path, "exit 0\n");
+    const { hook: found } = await only(hooks);
+    expect([found.files.map((each) => each.path), found.mayRun]).toEqual([[path], undefined]);
+  });
+
+  it("runs from its kept copy once the file is gone, where its folder starts with a program's name", async () => {
+    const person = withScripts();
+    const path = person.file(join(person.home, "node tools/guard.cmd"), "exit 0\n");
+    const hooks = hooksWith(person, "user", { command: `cmd /c "${path}"` });
+    await turnOnAll(hooks);
+    rmSync(path);
+    expect((await hooks.view()).rows).toEqual([expect.not.objectContaining({ stops: true })]);
   });
 
   // The copy's own quotes would else make cmd.exe take off the first and the last of them.
@@ -490,6 +512,10 @@ describe("a program whose files Infinitary cannot tell", () => {
     ["$(which python3) guard.py", "$(which python3)"],
     ["`which python3` guard.py", "`which python3`"],
     ["poetry run bash -c 'python3 guard.py'", "poetry"],
+    ['poetry run cmd /c "python guard.py"', "poetry"],
+    // A full path with a space is a line where no such file is.
+    ['cmd /c "C:\\nvm4w\\nodejs\\npx tsx hooks\\guard.ts"', "cmd"],
+    ['cmd /c "%APPDATA%\\npm\\npx tsx hooks\\guard.ts"', "cmd"],
     ["bash -c 'cd hooks && python3 guard.py'", "bash"],
     ["make lint; bash -c 'make && ./guard.sh'", "bash"],
     ['eval "make &&" python3 guard.py', "eval"],
@@ -531,6 +557,7 @@ describe("a program whose files Infinitary cannot tell", () => {
     ['eval "$(direnv export bash)"'],
     ["ls | xargs python3 ~/hooks/guard.py"],
     ["ls | npx xargs python3 ~/hooks/guard.py"],
+    ['eval "ls | xargs python3" ~/hooks/guard.py'],
     ["ls | xargs grep -l guard.py"],
     ["ls | xargs -I{} python3 ~/hooks/guard.py {}"],
     ["ls | xargs -I{} sh -c 'wc -l {}'"],
@@ -541,6 +568,19 @@ describe("a program whose files Infinitary cannot tell", () => {
     ["black . tests/"],
     ["ruff check . src/guard"],
   ])("is not made of a command that starts no such file: %s", async (command) => {
+    const { hook } = await only(hooksWith(withScripts(), "user", { command }));
+    expect([hook.notRun, hook.mayRun]).toEqual([undefined, undefined]);
+  });
+
+  // A project's settings may come from anyone, so no line keeps the app busy.
+  it("is named where a line holds more code in code than a person writes", async () => {
+    const command = `${'cmd /c "'.repeat(12)}python guard.py${'"'.repeat(12)}`;
+    const { hook } = await only(hooksWith(withScripts(), "user", { command }));
+    expect([hook.notRun, hook.mayRun]).toEqual([undefined, "cmd"]);
+  });
+
+  it("is looked for once in code that goes on over thousands of arguments", async () => {
+    const command = `eval "make lint" ${"x ".repeat(4000)}`;
     const { hook } = await only(hooksWith(withScripts(), "user", { command }));
     expect([hook.notRun, hook.mayRun]).toEqual([undefined, undefined]);
   });

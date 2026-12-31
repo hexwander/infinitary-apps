@@ -48,6 +48,8 @@ type Form = {
 const POWERSHELL = "powershell -NoProfile -ExecutionPolicy Bypass";
 /** A program whose path holds a space, where Node's own installer puts it. */
 const NODE = "C:\\Program Files\\nodejs\\node.exe";
+/** Windows' own cmd.exe, named as a person may, with no `.exe`. */
+const CMD = "C:\\Windows\\System32\\cmd";
 const FORMS: Form[] = [
   { script: "guard.cmd", line: (path) => `call ${path}` },
   { script: "guard.cmd", line: (path) => `@CALL "${path}" --check "a b"`, quoted: true },
@@ -127,6 +129,8 @@ const FORMS: Form[] = [
   { script: "guard.py", line: (path) => `cmd /c "python" ${path}`, bare: true },
   { script: "guard.py", line: (path) => `cmd /c"python" ${path}`, bare: true },
   { script: "guard.js", line: (path) => `cmd /c "${NODE}" ${path}`, bare: true },
+  // No file has that path, so its first word is the program.
+  { script: "guard.cmd", line: (path) => `cmd /c "${CMD} /c ${path}"`, neverKept: true },
 ];
 const FOLDERS = ["scripts\\", "scripts/", "%CLAUDE_PROJECT_DIR%\\scripts\\"];
 const SPACED = ["my scripts\\", "%CLAUDE_PROJECT_DIR%\\my scripts\\"];
@@ -155,6 +159,12 @@ const LISTED: Case[] = [
     script: "guard.js" as const,
     written,
     hook: { command: "cmd", args: ["/c", NODE, `${written}guard.js`] },
+    neverKept: true as const,
+  })),
+  ...FOLDERS.map((written) => ({
+    script: "guard.cmd" as const,
+    written,
+    hook: { command: "cmd", args: ["/c", `${CMD} /c ${written}guard.cmd`] },
     neverKept: true as const,
   })),
 ];
@@ -215,7 +225,7 @@ describe.runIf(process.platform === "win32")("a hook's script behind a Windows p
   });
 
   it("is tried in every form and folder", () => {
-    expect([LINES.length, LISTED.length]).toEqual([34 * 3 + 7 * 2 + 20, 12]);
+    expect([LINES.length, LISTED.length]).toEqual([35 * 3 + 7 * 2 + 20, 15]);
   });
 
   it.concurrent.each(CASES)(
@@ -281,6 +291,25 @@ describe.runIf(process.platform === "win32")("a hook's script behind a Windows p
       expect(whose(person)).toBe("");
     },
   );
+
+  // `run` starts what it is given, and Infinitary does not know it.
+  it("is named on the row behind a full path with a space, unless that file is there", async () => {
+    const person = personHooks();
+    person.file(join(person.home, "tools", "run.cmd"), "@call %*\r\n");
+    person.file(join(person.work, "scripts", "guard.cmd"), TEXTS["guard.cmd"]("task"));
+    const path = join(person.home, "tools", "run scripts", "guard.cmd");
+    const listed = { command: "cmd", args: ["/c", path] };
+    for (const hook of [{ command: `cmd /c "${path}"` }, listed]) {
+      expect(await alone(person, hook)).toBe("task");
+      expect((await only(hooksWith(person, "user", hook))).mayRun).toBe("cmd");
+    }
+    person.file(path, TEXTS["guard.cmd"]("home"));
+    for (const hook of [{ command: `cmd /c "${path}"` }, listed]) {
+      expect(await alone(person, hook)).toBe("home");
+      const found = await only(hooksWith(person, "user", hook));
+      expect([found.mayRun, found.files.map((each) => each.path)]).toEqual([undefined, [path]]);
+    }
+  });
 
   it("runs a script under the home folder's variable where it is", async () => {
     const person = personHooks();

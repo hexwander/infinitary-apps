@@ -15,7 +15,7 @@ import {
   type RunsAs,
   SHELL_WORD,
 } from "./hookPrograms";
-import { fileThere } from "./windowsProgram";
+import { fileThere, pathThere } from "./windowsProgram";
 
 /**
  * The files a hook's command line names, and the line with each replaced by
@@ -179,6 +179,14 @@ type LineWord = Reading & {
 const CMD_CONDITION =
   /^if\s+(?:\/i\s+)?(?:not\s+)?(?:(?:cmdextversion|defined|errorlevel|exist)\s+(?:"[^"]*"|[^\s"])+|(?:"[^"]*"|[^\s"=])+(?:\s*==\s*|\s+(?:equ|geq|gtr|leq|lss|neq)\s+)(?:"[^"]*"|[^\s"])+)/i;
 
+/**
+ * How many more pieces of code inside others are read for one word of a
+ * hook's line. A person's line holds a few; past that nothing says what runs,
+ * so a line made to hold thousands cannot keep the app busy.
+ */
+type Left = { lines: number };
+const linesLeft = (): Left => ({ lines: 10 });
+
 /** What parts one command from the next: `&&`, `||`, `|`, `|&`, `&`, `;` or a line break, and no redirection such as `>&` or `>|`. */
 const JOINT = /(?<![<>|&])(?:&&|\|\||\|&?|&(?!>)|[;\n])/y;
 
@@ -204,7 +212,11 @@ const CLOSES = /^(?:\}|fi|done|esac)$/;
  * are never commands. `sh` is whether a shell other than cmd.exe and
  * PowerShell reads it, whose `&` starts what stands before it on its own.
  */
-function* lineWords(command: string, sh = hostPlatform() !== "win32"): Generator<LineWord> {
+function* lineWords(
+  command: string,
+  sh = hostPlatform() !== "win32",
+  left = linesLeft(),
+): Generator<LineWord> {
   let end = 0;
   let plainly = NOTHING;
   /** The quote, `#` or `<<` whose text the words are in, and the word that ends a `<<`. */
@@ -360,9 +372,12 @@ function* lineWords(command: string, sh = hostPlatform() !== "win32"): Generator
         reading = args.read(text, word);
         const code = isCode(reading.role) ? reading.role : reading.maybe;
         if (code && code !== "other") {
-          const line = reading.text ?? text;
-          const waits = () =>
-            [...lineWords(joinedLines(line), code === "shell")].some((each) => each.waits());
+          const { text: line = text } = reading;
+          let known: boolean | undefined;
+          const waits = () => {
+            known ??= codeWaits(line, code, left);
+            return known;
+          };
           args = { ...args, waits };
         }
         if (moves && !/^(?:-[A-Za-z@]+|--|\/d)$/i.test(text)) {
@@ -399,9 +414,22 @@ function* lineWords(command: string, sh = hostPlatform() !== "win32"): Generator
   }
 }
 
-/** Every word, each `mayRun` left out that the words after it settle. */
-const settled = <Word extends Reading>(words: Iterable<Word>): Word[] =>
-  [...words].map((each) => (each.mayRunIf?.() === false ? { ...each, mayRun: undefined } : each));
+/**
+ * Every word as the words after it leave it: no `mayRun` that they settle, and
+ * no text for code that goes on with them.
+ */
+const settled = <Word extends Reading & { text: string }>(words: Iterable<Word>): Word[] =>
+  [...words].map((each) => {
+    if (each.mayRunIf?.() === false) return { ...each, mayRun: undefined };
+    return each.ends?.() === false ? { ...each, text: "" } : each;
+  });
+
+/** Whether a program that code starts runs what it reads from standard input, or may, where no more is read. */
+function codeWaits(line: string, code: InlineCode, left: Left): boolean {
+  if (left.lines <= 0) return true;
+  left.lines -= 1;
+  return settled(lineWords(joinedLines(line), code === "shell", left)).some((each) => each.waits());
+}
 
 /**
  * Whether the line runs a word from the working copy, unless a kept copy
@@ -445,34 +473,45 @@ function codeRunsFile(
  * Whether code a program is given inline runs a file from the project's
  * folder: `first` when its first command does, and `later` when a later one
  * would, which a `cd` before it may have moved, or when nothing in the code
- * says whether it does, as where an argument after it names what runs (`$1`).
+ * says whether it does, as where an argument after it names what runs (`$1`)
+ * or the code holds too much more code to read.
  */
 function codeRuns(
   line: string,
   code: InlineCode | undefined,
   platform: NodeJS.Platform,
+  left = linesLeft(),
 ): "first" | "later" | undefined {
-  if (code === undefined || code === "other") return undefined;
+  if (code === undefined || code === "other" || line === "") return undefined;
+  if (left.lines <= 0) return "later";
+  left.lines -= 1;
   let commands = 0;
   let later = false;
-  for (const each of settled(lineWords(joinedLines(line), code === "shell"))) {
+  for (const each of settled(lineWords(joinedLines(line), code === "shell", left))) {
     if (each.starts) commands += 1;
-    const inner = isCode(each.role) ? codeRuns(each.text, each.role, platform) : undefined;
-    const runs = inner === "first" || codeRunsFile(each, code, platform);
+    const own = isCode(each.role) ? each.role : each.orLine;
+    const inner = codeRuns(each.text, own ?? each.maybe, platform, left);
+    const runs = (own && inner === "first") || codeRunsFile(each, code, platform);
     if (runs && commands <= 1) return "first";
     const given = each.runs && /^\$\{?[\d@*]/.test(each.text);
-    later ||= runs || Boolean(given) || mayRunOf(each, platform) !== undefined;
+    later ||= runs || Boolean(given) || (each.mayRun ?? inner) !== undefined;
   }
   return later ? "later" : undefined;
 }
 
+/** Whether a full path that holds a space starts, read as a line, a file from the project's folder. */
+const lineRuns = (
+  { text, orLine }: Reading & { text: string },
+  platform: NodeJS.Platform = hostPlatform(),
+) => codeRuns(text, orLine, platform) === "first";
+
 /** The program that may run a file from the working copy which neither a kept copy nor Not run covers. */
 function mayRunOf(
-  { role, maybe, text, by, mayRun }: Reading & { text: string },
+  { role, orLine, maybe, text, by, mayRun }: Reading & { text: string },
   platform: NodeJS.Platform,
 ): string | undefined {
   if (mayRun !== undefined) return mayRun;
-  const runs = codeRuns(text, isCode(role) ? role : maybe, platform);
+  const runs = codeRuns(text, isCode(role) ? role : (orLine ?? maybe), platform);
   return runs === "later" || (maybe && runs) ? by : undefined;
 }
 
@@ -582,6 +621,10 @@ async function fileAt(
   return read === undefined || read === "large" ? read : files.push(read) - 1;
 }
 
+/** Whether a full path that holds a space is a file's, so cmd.exe reads no line in it. */
+const isThere = async ({ orLine, text }: Reading & { text: string }) =>
+  orLine !== undefined && (await pathThere(text));
+
 /** Where the quotes of a program that cmd.exe's `/c` is given open, in a word that may hold `/c` too. */
 const QUOTED_PROGRAM = /^(?:\/[a-z](?::\w+)?)*(?=")/i;
 
@@ -606,12 +649,13 @@ export async function hookCommandFiles(
     const named = each.whole && !isCode(role) && !(each.reread && fromHere);
     const index = named ? await fileAt(wordPath(each, places), files, places) : undefined;
     // A file with a kept copy is not one the program finds in the working copy.
-    if (role || typeof index !== "number") mayRun ??= mayRunOf(each, hostPlatform());
+    const told = typeof index === "number" ? !role || each.orLine : await isThere(each);
+    if (!told) mayRun ??= mayRunOf(each, hostPlatform());
     if (index === "large") large = true;
     const quotes = typeof index === "number" ? 0 : QUOTED_PROGRAM.exec(word)?.[0].length;
     if (each.lead && quotes !== undefined) leads.push({ place: start + quotes, lead: each.lead });
     if (index === undefined || index === "large") {
-      if (fromHere) unkept = true;
+      if (fromHere || lineRuns(each)) unkept = true;
       continue;
     }
     let before = "";
@@ -734,9 +778,10 @@ export async function hookArgsFiles(
             ? resolve(places.project, placed)
             : undefined;
     const file = await fileAt(path, files, places);
-    if (role || typeof file !== "number") mayRun ??= mayRunOf(each, platform);
+    const told = typeof file === "number" ? !role || each.orLine : await isThere(each);
+    if (!told) mayRun ??= mayRunOf(each, platform);
     if (file === "large") large = true;
-    if (typeof file !== "number" && fromHere) unkept = true;
+    if (typeof file !== "number" && (fromHere || lineRuns(each))) unkept = true;
     kept.push({ text: whole, ...(typeof file === "number" ? { file } : {}) });
   }
   const [program, ...rest] = kept;
@@ -764,7 +809,8 @@ function execWorkingCopyWord(
   at: (index: number) => string | undefined,
   platform: NodeJS.Platform,
 ): string | undefined {
-  for (const each of execTexts(parts, at)) if (execFromProject(each, platform)) return each.text;
+  for (const each of settled(execTexts(parts, at)))
+    if (execFromProject(each, platform) || lineRuns(each, platform)) return each.text;
   return undefined;
 }
 
@@ -792,6 +838,9 @@ export function organizationCommandProblem(
   return any ? undefined : "not-absolute";
 }
 
+/** A kept file's path or name as a hook is read again: a copy runs whole, and no space makes a line of it. */
+const inOneWord = (path: string) => path.replace(/\s/g, "_");
+
 /**
  * The first word of a hook's line, or of a hook with `args`, that a Windows
  * computer would read from the crewmate's working copy, its kept copies set
@@ -804,15 +853,15 @@ export function windowsWorkingCopyWord(hook: {
   files: readonly { name: string }[];
   organization?: true | undefined;
 }): string | undefined {
-  const copy = (index: number) => win32.join("C:\\", hook.files[index]?.name ?? "");
+  const copy = (index: number) => win32.join("C:\\", inOneWord(hook.files[index]?.name ?? ""));
   if (hook.args) return execWorkingCopyWord([...hook.parts, ...hook.args], copy, "win32");
-  for (const each of lineWords(runLine(hook.parts, copy, "win32") ?? "", false)) {
+  for (const each of settled(lineWords(runLine(hook.parts, copy, "win32") ?? "", false))) {
     const { word, text, plain, role } = each;
     const organizations = isCode(role) || role === "module" ? role : plain;
     if (
       hook.organization
         ? fromProject(unquoted(word), organizations, "win32")
-        : runsWorkingCopy(each, "win32")
+        : runsWorkingCopy(each, "win32") || lineRuns(each, "win32")
     )
       return text;
   }
@@ -863,10 +912,13 @@ export function unkeptScript(hook: {
   args?: readonly HookArg[] | undefined;
   files: readonly Pick<HookFile, "path">[];
 }): string | undefined {
-  const at = (index: number) => hook.files[index]?.path;
+  const at = (index: number) => {
+    const path = hook.files[index]?.path;
+    return path === undefined ? undefined : inOneWord(path);
+  };
   if (hook.args)
     return execWorkingCopyWord([...hook.parts, ...argParts(hook.args)], at, hostPlatform());
-  for (const each of lineWords(joinedLines(runLine(hook.parts, at) ?? "")))
-    if (runsWorkingCopy(each)) return each.text;
+  for (const each of settled(lineWords(joinedLines(runLine(hook.parts, at) ?? ""))))
+    if (runsWorkingCopy(each) || lineRuns(each)) return each.text;
   return undefined;
 }
