@@ -27,7 +27,6 @@ import type { InboxRow } from "../storage/inboxStore";
 import { verifyHandoverFiles } from "../tasks/handoverFiles";
 import { TaskService } from "../tasks/taskService";
 import type { ReportDeclaration } from "../tasks/taskTurns";
-import { installSaid } from "../workspace/installText";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import { AccountRefusals } from "./accountRefusals";
 import { AccountTurnStops } from "./accountTurnStops";
@@ -45,6 +44,7 @@ import { CrewServing } from "./crewServing";
 import { isSignInFailure } from "./crewTurnSignIn";
 import { updatePauseLine } from "./crewUpdates";
 import { HeldWords } from "./heldWords";
+import { recordInstall } from "./installRecord";
 import { type BriefPart, briefText } from "./intentBrief";
 import { checkBackAskOnce } from "./jobWakes";
 import { noteQuestionsRead } from "./keepsOpen";
@@ -165,17 +165,7 @@ export class CrewTurns {
           error: caught instanceof Error ? caught.message : String(caught),
         }),
       );
-      if (install.outcome !== "skipped" && this.core.options.tasks.get(task.id)) {
-        // A failed install is news: the crewmate's first turn runs without it.
-        this.core.options.tasks.note(task.id, installSaid(install), {
-          news: install.outcome === "failed",
-          data: {
-            install: install.outcome,
-            ms: install.ms,
-            ...(install.outcome === "failed" ? { error: install.error } : {}),
-          },
-        });
-      }
+      task.installLeft = await recordInstall(this.core, task.id, install);
     }
     // Settled while installing: the close already retired the runtime and
     // the brief row. Cancelled while installing: no turn is running to end,
@@ -247,7 +237,9 @@ export class CrewTurns {
     // after a renewed conversation's reason, so the crewmate checks and
     // reports again instead of redoing the work.
     const kept = this.keptReportToTell(task);
-    const told: ToldPrompt = { kept: kept !== undefined };
+    const installLeft = task.installLeft;
+    task.installLeft = undefined;
+    const told: ToldPrompt = { kept: kept !== undefined, installLeft };
     // A fold since the last input is told ahead of the words that came after it.
     const fold = this.core.sessions.foldToTell(task);
     // A retry leaves out the words its conversation already holds from the
@@ -292,6 +284,7 @@ export class CrewTurns {
         timeZone,
         folders,
         timeBudget,
+        installLeft,
         assignment,
         holdsPending: (snapshot) =>
           !servesDirections(task.heldPending, task.session?.sessionId, snapshot, foldsHeard),
