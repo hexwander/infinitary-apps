@@ -764,6 +764,33 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
+    // These journeys reach dispatcher.ts by import but not the owners only it
+    // imports (docs/testing/dispatcher-owners.md).
+    paths: [
+      "src/core/dispatcher/deviceSignInHandlers.ts",
+      "src/core/dispatcher/modelHandlers.ts",
+      "src/core/dispatcher/presenceHandlers.ts",
+      "src/core/dispatcher/repoHandlers.ts",
+      "src/core/dispatcher/retentionHandlers.ts",
+      "src/core/dispatcher/signInPrompts.ts",
+    ],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "home-move-existing-work.spec.ts",
+      "memory-limit.spec.ts",
+      "project-setup-card.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "silence-guard.spec.ts",
+      "work-joins-first-mate.spec.ts",
+    ],
+    request: true,
+  },
+  {
     // These journeys reach githubForge.ts by import but not the owners only it
     // imports: through tests/helpers/placedHome.ts, and the two deliveries
     // through src/core/forge/index.ts.
