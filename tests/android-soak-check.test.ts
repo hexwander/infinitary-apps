@@ -7,6 +7,8 @@ import { look, print, readPhones, soleBuild } from "../scripts/android-soak-chec
 // INF-23272's approved plan, parts soak-check and build start (docs/android/soak-check.md): the hourly look follows a
 // build from testers to everyone, halts a public one that must stop, wakes the crew once for each thing, and starts an
 // Android build "whenever we submit an ios app review" unless one is on its way.
+// INF-24857: once Google shows a rate, one person's crash only tells the crew, a second person halts the build, and a
+// build put back is halted again when the rate goes higher.
 // INF-24258: phone counts come from Diagnostics' token reader; anything but its 200 answer is a missing reading, a
 // version counts only while Play names one build for it, and phones that never told are not phones without a crash.
 const HOUR = 3_600_000;
@@ -46,6 +48,8 @@ function setUp(publicName = "18 (0.2.3)") {
     now: START,
     /** Google's crash list: a build that had the crash and its people there, one entry for each build. */
     issues: [] as { build: string; id: string; people: number }[],
+    /** Google's crash rate for build 19 and the people it counted with a crash that day, once it shows them. */
+    day: null as { rate: string; people: string } | null,
     phones: {
       used: 31,
       toldApi: 29,
@@ -60,7 +64,7 @@ function setUp(publicName = "18 (0.2.3)") {
     submissions: [] as number[],
     runs: [] as { step: string; at: number }[],
   };
-  const google = (path: string, query: URLSearchParams) => {
+  const google = (path: string, query: URLSearchParams, body: string) => {
     const day = new Date(world.now - 14 * HOUR);
     const latestEndTime = {
       year: day.getUTCFullYear(),
@@ -83,7 +87,29 @@ function setUp(publicName = "18 (0.2.3)") {
           })),
       };
     }
-    if (path.endsWith(":query")) return {};
+    if (path.endsWith(":query")) {
+      const { dimensions, metrics, filter } = JSON.parse(body) as Record<string, string[]>;
+      if (path.endsWith("/errorCountMetricSet:query") && !dimensions!.includes("reportType")) {
+        throw new Error("Google refuses a count of errors that names no reportType.");
+      }
+      const value = { userPerceivedCrashRate: world.day?.rate, distinctUsers: world.day?.people }[
+        metrics![0]!
+      ];
+      if (value === undefined) return {};
+      const named = {
+        versionCode: { int64Value: /\d+/.exec(String(filter))![0] },
+        reportType: { stringValue: "CRASH" },
+      };
+      const row = {
+        startTime: latestEndTime,
+        dimensions: dimensions!.map((dimension) => ({
+          dimension,
+          ...named[dimension as keyof typeof named],
+        })),
+        metrics: [{ metric: metrics![0], decimalValue: { value } }],
+      };
+      return { rows: [row] };
+    }
     return { freshnessInfo: { freshnesses: [{ aggregationPeriod: "DAILY", latestEndTime }] } };
   };
   /** The counts-only reader: its token, and a window that may start at most seven days before its own clock. */
@@ -144,7 +170,7 @@ function setUp(publicName = "18 (0.2.3)") {
     const body = String(init?.body ?? "");
     if (hostname === "oauth2.googleapis.com") return Response.json({ access_token: "g" });
     if (hostname === "playdeveloperreporting.googleapis.com") {
-      return Response.json(google(pathname, searchParams));
+      return Response.json(google(pathname, searchParams, body));
     }
     if (hostname === "diagnostics.getinfinitary.com") {
       return diagnostics(pathname, searchParams, new Headers(init?.headers));
@@ -235,6 +261,56 @@ describe("the hourly look", () => {
     for (const track of ["alpha", "production"] as const) give(track, "halted");
     expect(await lookIn(1)).toEqual([]);
     expect(world.halts).toHaveLength(1);
+  });
+
+  it("tells of one person over Google's rate, halts for a second, and halts again once it is put back and gets worse", async () => {
+    const { world, give, lookIn, testersGetIt, request } = setUp();
+    await lookIn(0);
+    testersGetIt();
+    await lookIn(24, { BUILD: "19", REPORTS: "none" });
+    give("production");
+    await lookIn(1);
+    world.issues.push({ build: "19", id: "b7", people: 1 });
+    world.day = { rate: "0.0161", people: "1" };
+    expect(await lookIn(22)).toEqual([
+      "Android 0.3.0, build 19: Google's rate is over its limit and no second person is known, so it was not halted: tell the captain",
+    ]);
+    expect(await lookIn(1)).toEqual([]);
+    expect(world.halts).toEqual([]);
+    // One person's share would tell the public how many people there are.
+    expect(JSON.stringify(world.records)).not.toMatch(/1\.[67]/);
+    const printed = await print(
+      { ...ENV, BUILD: "19" },
+      { request, now: world.now, log: () => undefined },
+    );
+    expect(printed).toContain(
+      "People known to be affected, new or not: 1 by a crash; 0 by a freeze",
+    );
+    expect(printed).toContain("Tells and does not stop for: rate:crash\n");
+
+    // Someone else has another crash, so no one crash has two people.
+    const halted =
+      "Android 0.3.0, build 19: stop: it was halted for everyone, tell the captain and fix it";
+    const manual = { GITHUB_EVENT_NAME: "workflow_dispatch" };
+    world.issues.push({ build: "19", id: "c2", people: 1 });
+    world.day = { rate: "0.032", people: "2" };
+    expect(await lookIn(1, manual)).toEqual([halted]);
+    const move = (step: "halted" | "resumed", status: string) => {
+      world.runs.push({ step, at: world.now });
+      for (const track of ["alpha", "production"] as const) give(track, status);
+    };
+    move("halted", "halted");
+    expect(await lookIn(1, manual)).toEqual([]);
+    world.now += HOUR;
+    move("resumed", "completed");
+    for (let hour = 0; hour < 5; hour++) expect(await lookIn(1, manual)).toEqual([]);
+    expect(world.halts).toHaveLength(1);
+    world.issues[0]!.people = 11;
+    world.day = { rate: "0.2", people: "12" };
+    expect((await lookIn(1, manual))[0]).toContain(halted);
+    expect(world.halts).toHaveLength(2);
+    // The records are public.
+    expect(JSON.stringify(world.records)).not.toMatch(/"people"|0\.0161|0\.032/);
   });
 
   it("never passes while Diagnostics does not answer, and wakes the crew after three hours of it", async () => {

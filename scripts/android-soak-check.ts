@@ -17,7 +17,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { ANDROID_PACKAGE, type PlayCall, playCaller, playToken } from "./android-release.ts";
 import { APPROVED, githubRecords, listedStates, onTheWay, type PlayView, publishedOn, REJECTED, readPlay, stageOn } from "./android-release-steps.ts";
-import { advance, type Fault, HOUR, judge, type Look, type PlayStage, type Readings, readsNow, type Wake, WAKES, type Watch } from "./android-soak.ts";
+import { advance, affected, type Fault, HOUR, judge, type Look, type PlayStage, type Readings, readsNow, type Wake, WAKES, type Watch } from "./android-soak.ts";
 
 type Environment = Record<string, string | undefined>;
 type World = { request?: typeof fetch; now?: number; log?: (line: string) => void };
@@ -68,12 +68,14 @@ type Asked = { build: string; since: number; now: number };
 /** How far back a crash of the public build counts as one it already had. */
 const HISTORY_HOURS = 60 * 24;
 
-/** Crashes and freezes Google lists for one build that the public build it goes out over did not have. */
+/** Google's names for what this check calls a crash or a freeze. */
+const KINDS: Record<string, Fault["kind"]> = { CRASH: "crash", APPLICATION_NOT_RESPONDING: "freeze", ANR: "freeze" };
+
+/** Crashes and freezes Google lists for one build, each with whether the public build it goes out over had it before. */
 export async function readFaults(token: string, { build, since, now, over }: Asked & { over: string | null }, request: typeof fetch = fetch): Promise<Readings["play"]> {
   const read = <T>(path: string) => answer<T>(request, "Google's reporting service", `${REPORTING}${path}`, json(token));
   const end = freshest(await read<Freshness>("/errorCountMetricSet"));
   if (!end) throw new Error("Google does not say how recent its crash list is.");
-  const kinds: Record<string, Fault["kind"]> = { CRASH: "crash", APPLICATION_NOT_RESPONDING: "freeze", ANR: "freeze" };
   const faultsOf = async (code: string, from: number): Promise<Fault[]> => {
     const query = new URLSearchParams({ filter: `versionCode = ${code}`, pageSize: "100" });
     // Google takes whole hours only.
@@ -88,7 +90,7 @@ export async function readFaults(token: string, { build, since, now, over }: Ask
     do {
       const listed = await read<{ errorIssues?: { name?: string; type?: string; distinctUsers?: string }[]; nextPageToken?: string } | null>(`/errorIssues:search?${query}${page && `&pageToken=${encodeURIComponent(page)}`}`);
       for (const { name = "", type = "", distinctUsers } of listed?.errorIssues ?? []) {
-        const kind = kinds[type];
+        const kind = KINDS[type];
         // Google's estimate can say 0 for an issue it lists.
         if (kind) faults.push({ id: name.split("/").at(-1)!, kind, people: Math.max(1, Number(distinctUsers ?? 1)) });
       }
@@ -100,36 +102,52 @@ export async function readFaults(token: string, { build, since, now, over }: Ask
   // that build. What the public build already had takes a search of its own.
   const [mine, before] = await Promise.all([faultsOf(build, since), over === null ? [] : faultsOf(over, now - HISTORY_HOURS * HOUR)]);
   const had = new Set(before.map(({ id }) => id));
-  return { at: Math.min(now, moment(end)), value: mine.filter(({ id }) => !had.has(id)) };
+  return { at: Math.min(now, moment(end)), value: mine.map((fault) => (had.has(fault.id) ? { ...fault, before: true } : fault)) };
+}
+
+type Row = { startTime?: GoogleTime; dimensions?: { dimension?: string; stringValue?: string; int64Value?: string }[]; metrics?: { decimalValue?: { value?: string } }[] };
+
+/** One of Google's daily numbers for the build, a row for each day it closed since `since` and how far those days reach. */
+async function readDays(token: string, [set, metric, ...dimensions]: [string, string, ...string[]], { build, since }: Asked, request: typeof fetch): Promise<{ at: number; rows: Row[] }> {
+  const what = "Google's reporting service";
+  const end = freshest(await answer<Freshness>(request, what, `${REPORTING}/${set}`, json(token)), "DAILY");
+  if (!end) throw new Error("Google does not say how recent its daily numbers are.");
+  const at = moment(end);
+  if (at <= since) return { at, rows: [] };
+  const zone = { timeZone: { id: "America/Los_Angeles" } };
+  const day = ({ year, month, day }: GoogleTime) => ({ year, month, day, ...zone });
+  const first = new Date(since - 8 * HOUR);
+  const { rows = [] } = await answer<{ rows?: Row[] }>(request, what, `${REPORTING}/${set}:query`, json(token, {
+    timelineSpec: { aggregationPeriod: "DAILY", startTime: day({ year: first.getUTCFullYear(), month: first.getUTCMonth() + 1, day: first.getUTCDate() }), endTime: day(end) },
+    dimensions: ["versionCode", ...dimensions],
+    metrics: [metric],
+    filter: `versionCode = ${build}`,
+    pageSize: 100,
+  }));
+  return { at, rows: rows.filter(({ dimensions }) => dimensions?.some(({ stringValue, int64Value }) => (stringValue ?? int64Value) === build)) };
 }
 
 /** The newest daily share of the build's people with a crash and with a freeze, null while Google shows none. */
-export async function readRates(token: string, { build, since, now }: Asked, request: typeof fetch = fetch): Promise<Readings["rates"]> {
-  type Row = { startTime?: GoogleTime; dimensions?: { dimension?: string; stringValue?: string; int64Value?: string }[]; metrics?: { decimalValue?: { value?: string } }[] };
+export async function readRates(token: string, asked: Asked, request: typeof fetch = fetch): Promise<Readings["rates"]> {
   const one = async (set: string, metric: string) => {
-    const what = "Google's reporting service";
-    const end = freshest(await answer<Freshness>(request, what, `${REPORTING}/${set}`, json(token)), "DAILY");
-    if (!end) throw new Error("Google does not say how recent its rates are.");
-    const at = moment(end);
-    if (at <= since) return { at, value: null };
-    const zone = { timeZone: { id: "America/Los_Angeles" } };
-    const day = ({ year, month, day }: GoogleTime) => ({ year, month, day, ...zone });
-    const first = new Date(since - 8 * HOUR);
-    const { rows = [] } = await answer<{ rows?: Row[] }>(request, what, `${REPORTING}/${set}:query`, json(token, {
-      timelineSpec: { aggregationPeriod: "DAILY", startTime: day({ year: first.getUTCFullYear(), month: first.getUTCMonth() + 1, day: first.getUTCDate() }), endTime: day(end) },
-      dimensions: ["versionCode"],
-      metrics: [metric],
-      filter: `versionCode = ${build}`,
-      pageSize: 100,
-    }));
-    const newest = rows
-      .filter(({ dimensions }) => dimensions?.some(({ stringValue, int64Value }) => (stringValue ?? int64Value) === build))
-      .sort((a, b) => moment(b.startTime ?? {}) - moment(a.startTime ?? {}))[0];
+    const { at, rows } = await readDays(token, [set, metric], asked, request);
+    const newest = rows.sort((a, b) => moment(b.startTime ?? {}) - moment(a.startTime ?? {}))[0];
     const value = newest?.metrics?.[0]?.decimalValue?.value;
     return { at, value: value === undefined ? null : Number(value) };
   };
   const [crash, freeze] = await Promise.all([one("crashRateMetricSet", "userPerceivedCrashRate"), one("anrRateMetricSet", "userPerceivedAnrRate")]);
-  return { at: Math.min(now, crash.at, freeze.at), value: { crash: crash.value, freeze: freeze.value } };
+  return { at: Math.min(asked.now, crash.at, freeze.at), value: { crash: crash.value, freeze: freeze.value } };
+}
+
+/** The most people Google counted on one day with a crash of the build, and with a freeze. Its days cannot be added up: a person can be in two. */
+export async function readPeople(token: string, asked: Asked, request: typeof fetch = fetch): Promise<Readings["people"]> {
+  const { at, rows } = await readDays(token, ["errorCountMetricSet", "distinctUsers", "reportType"], asked, request);
+  const value = { crash: 0, freeze: 0 };
+  for (const { dimensions, metrics } of rows) {
+    const kind = KINDS[dimensions?.find(({ dimension }) => dimension === "reportType")?.stringValue ?? ""];
+    if (kind) value[kind] = Math.max(value[kind], Number(metrics?.[0]?.decimalValue?.value ?? 0));
+  }
+  return { at: Math.min(asked.now, at), value };
 }
 
 // ---- Diagnostics ----
@@ -191,16 +209,17 @@ async function readAll(env: Environment, asked: Asked & { version: string; over:
     }
   };
   const token = await tried("Google's reporting service", () => playToken(env.ANDROID_PUBLISHER_CREDENTIALS ?? "", request, Date.now, "playdeveloperreporting"));
-  const [play, rates, phones] = await Promise.all([
+  const [play, rates, people, phones] = await Promise.all([
     token ? tried("Google's crash list", () => readFaults(token, asked, request)) : null,
     token && asked.everyone ? tried("Google's rates", () => readRates(token, asked, request)) : null,
+    token && asked.everyone ? tried("Google's count of people with a crash or a freeze", () => readPeople(token, asked, request)) : null,
     tried("Diagnostics", async () => {
       if (!env.ANDROID_COUNTS_TOKEN) throw new Error("ANDROID_COUNTS_TOKEN is not set.");
       await soleBuild(await call(), asked.version, asked.build);
       return readPhones(env.ANDROID_COUNTS_TOKEN, asked, request);
     }),
   ]);
-  return { play, rates, phones };
+  return { play, rates, people, phones };
 }
 
 // ---- The records on GitHub ----
@@ -378,11 +397,11 @@ export async function print(env: Environment, { request = fetch, now = Date.now(
   const since = watch.publicSince ?? watch.testersSince;
   const call = async () => playCaller(await playToken(env.ANDROID_PUBLISHER_CREDENTIALS ?? "", request), request);
   const readings = { ...(await readAll(env, { build: watch.build, version: watch.version, since: (since ?? now) - HOUR, now, over: watch.over, everyone }, call, request, log)), reports: watch.reports };
-  const { verdict, missing, causes } = judge({ audience: everyone ? "everyone" : "testers", since, hours: watch.hours, readings, known: watch.known, now });
+  const { verdict, missing, causes, look: toldOf } = judge({ audience: everyone ? "everyone" : "testers", since, hours: watch.hours, readings, known: watch.known, now });
   const phones = readings.phones?.value;
   // A zero from phones none of which could tell says nothing.
   const known = (count: number) => (count === 0 && phones?.toldLastRun === 0 ? "not known" : String(count));
-  const people = (kind: Fault["kind"]) => readings.play?.value.filter((fault) => fault.kind === kind).map(({ id, people: count }) => `${id} (${count})`).join(", ") || "none";
+  const people = (kind: Fault["kind"]) => readings.play?.value.filter((fault) => fault.kind === kind && !fault.before).map(({ id, people: count }) => `${id} (${count})`).join(", ") || "none";
   return [
     `Android ${watch.version}, build ${watch.build}: ${verdict}`,
     `Hours with ${everyone ? "everyone" : "testers"}: ${since === null ? "not started" : ((now - since) / HOUR).toFixed(1)}`,
@@ -394,9 +413,15 @@ export async function print(env: Environment, { request = fetch, now = Date.now(
         ]
       : ["Phones: not read"]),
     readings.play ? `New crashes on Google Play (people): ${people("crash")}; new freezes: ${people("freeze")}; as of ${new Date(readings.play.at).toISOString()}` : "New crashes on Google Play: not read",
-    ...(everyone ? [`Google's rates: ${JSON.stringify(readings.rates?.value ?? "not read")}`] : []),
+    ...(everyone
+      ? [
+          `Google's rates: ${JSON.stringify(readings.rates?.value ?? "not read")}`,
+          `People known to be affected, new or not: ${affected("crash", readings)} by a crash; ${affected("freeze", readings)} by a freeze`,
+        ]
+      : []),
     `Testers' reports: ${watch.reports?.value ?? "not read"}`,
     ...(causes.length > 0 ? [`Stops for: ${causes.join(", ")}`] : []),
+    ...(toldOf.length > 0 ? [`Tells and does not stop for: ${toldOf.join(", ")}`] : []),
     ...(missing.length > 0 ? [`Missing: ${missing.join("; ")}`] : []),
   ].join("\n");
 }
