@@ -1,4 +1,4 @@
-import { exec } from "node:child_process";
+import { exec, execFile } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { ApprovedHook } from "@shared/hooks";
@@ -17,6 +17,7 @@ import { searchPathOnly } from "./windowsProgram";
 
 type Person = ReturnType<typeof personHooks>;
 type Source = "user" | "project";
+type Hook = { command: string; args?: string[] };
 
 const RAN = "ran.txt";
 
@@ -38,6 +39,8 @@ type Form = {
   line: (path: string) => string;
   /** The program finds a script named with no folder in the folder it runs in. */
   bare?: true;
+  /** The line quotes the path, so a folder's name may hold a space. */
+  quoted?: true;
   /** A copy's path cannot stand here, so the project's own hook is Not run too. */
   neverKept?: true;
 };
@@ -47,24 +50,39 @@ const POWERSHELL = "powershell -NoProfile -ExecutionPolicy Bypass";
 const NODE = "C:\\Program Files\\nodejs\\node.exe";
 const FORMS: Form[] = [
   { script: "guard.cmd", line: (path) => `call ${path}` },
-  { script: "guard.cmd", line: (path) => `@CALL "${path}" --check "a b"` },
+  { script: "guard.cmd", line: (path) => `@CALL "${path}" --check "a b"`, quoted: true },
   { script: "guard.cmd", line: (path) => `cmd /c ${path}` },
   { script: "guard.cmd", line: (path) => `cmd.exe /d /c ${path} --check "a b"` },
   { script: "guard.cmd", line: (path) => `%ComSpec% /c call ${path} --check` },
   { script: "guard.cmd", line: (path) => `if exist README.md call ${path}` },
   { script: "guard.cmd", line: (path) => `for %i in (1) do call ${path} %i` },
   { script: "guard.ps1", line: (path) => `${POWERSHELL} -File ${path}`, bare: true },
-  { script: "guard.ps1", line: (path) => `pwsh -NoProfile -f "${path}" --check`, bare: true },
+  {
+    script: "guard.ps1",
+    line: (path) => `pwsh -NoProfile -f "${path}" --check`,
+    bare: true,
+    quoted: true,
+  },
   { script: "guard.js", line: (path) => `Node.exe ${path}`, bare: true },
-  { script: "guard.js", line: (path) => `cmd /c NODE "${path}"`, bare: true },
+  { script: "guard.js", line: (path) => `cmd /c NODE "${path}"`, bare: true, quoted: true },
   { script: "guard.py", line: (path) => `PYTHON ${path}`, bare: true },
   { script: "guard.py", line: (path) => `call Python.exe -u ${path}`, bare: true },
   { script: "guard.cmd", line: (path) => `cmd /c "${path} --check"`, neverKept: true },
   // cmd.exe takes off the first and the last quote after `/s`.
-  { script: "guard.cmd", line: (path) => `cmd /d /s /c ""${path}" --check"`, neverKept: true },
+  {
+    script: "guard.cmd",
+    line: (path) => `cmd /d /s /c ""${path}" --check"`,
+    quoted: true,
+    neverKept: true,
+  },
   { script: "guard.cmd", line: (path) => `start "" /b /wait cmd /c ${path}`, neverKept: true },
   { script: "guard.ps1", line: (path) => `${POWERSHELL} ${path}`, neverKept: true },
-  { script: "guard.ps1", line: (path) => `${POWERSHELL} -Command "& '${path}'"`, neverKept: true },
+  {
+    script: "guard.ps1",
+    line: (path) => `${POWERSHELL} -Command "& '${path}'"`,
+    quoted: true,
+    neverKept: true,
+  },
   { script: "guard.py", line: (path) => `cmd /c "python ${path}"`, bare: true, neverKept: true },
   // PowerShell takes an option after a slash, one dash or two.
   { script: "guard.ps1", line: (path) => `pwsh /NoProfile /File ${path}`, bare: true },
@@ -84,7 +102,12 @@ const FORMS: Form[] = [
   { script: "guard.py", line: (path) => `cmd /c cd /d C:\\Windows && python ${path}`, bare: true },
   // The line goes on after quotes that hold only its start.
   { script: "guard.py", line: (path) => `cmd /c "python -u" ${path}`, bare: true, neverKept: true },
-  { script: "guard.js", line: (path) => `cmd /c "${NODE}" ${path}`, bare: true, neverKept: true },
+  {
+    script: "guard.py",
+    line: (path) => `${POWERSHELL} -Command python "-u ${path}"`,
+    bare: true,
+    neverKept: true,
+  },
   { script: "guard.js", line: (path) => `cmd /c ""${NODE}" ${path}"`, bare: true, neverKept: true },
   {
     script: "guard.py",
@@ -98,11 +121,50 @@ const FORMS: Form[] = [
     bare: true,
     neverKept: true,
   },
+  // cmd.exe takes one path in quotes whole, and else takes the first and the last quote off.
+  { script: "guard.cmd", line: (path) => `cmd /c "${path}"`, quoted: true },
+  { script: "guard.cmd", line: (path) => `cmd /d /c "${path}" --check`, quoted: true },
+  { script: "guard.py", line: (path) => `cmd /c "python" ${path}`, bare: true },
+  { script: "guard.py", line: (path) => `cmd /c"python" ${path}`, bare: true },
+  { script: "guard.js", line: (path) => `cmd /c "${NODE}" ${path}`, bare: true },
 ];
 const FOLDERS = ["scripts\\", "scripts/", "%CLAUDE_PROJECT_DIR%\\scripts\\"];
+const SPACED = ["my scripts\\", "%CLAUDE_PROJECT_DIR%\\my scripts\\"];
 
-function hooksWith(person: Person, source: Source, command: string): HomeHooks {
-  const key = { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command }] }] };
+type Case = { script: Script; written: string; hook: Hook; neverKept?: true | undefined };
+const LINES: Case[] = FORMS.flatMap(({ script, line, bare, quoted, neverKept }) =>
+  [...FOLDERS, ...(quoted ? SPACED : []), ...(bare ? [""] : [])].map((written) => ({
+    script,
+    written,
+    hook: { command: line(`${written}${script}`) },
+    neverKept,
+  })),
+);
+/** Hooks with args, where no copy's path can stand after cmd.exe's own option. */
+const LISTED: Case[] = [
+  // cmd.exe looks a path with a space up before it puts in what a variable holds.
+  ...[...FOLDERS, "my scripts\\"].flatMap((written) =>
+    [["/c"], ["/d", "/c"]].map((options) => ({
+      script: "guard.cmd" as const,
+      written,
+      hook: { command: "cmd", args: [...options, `${written}guard.cmd`] },
+      neverKept: true as const,
+    })),
+  ),
+  ...[...FOLDERS, ""].map((written) => ({
+    script: "guard.js" as const,
+    written,
+    hook: { command: "cmd", args: ["/c", NODE, `${written}guard.js`] },
+    neverKept: true as const,
+  })),
+];
+const CASES = [...LINES, ...LISTED].map((each): [string, Case] => [
+  [each.hook.command, ...(each.hook.args ?? []).map((arg) => `[${arg}]`)].join(" "),
+  each,
+]);
+
+function hooksWith(person: Person, source: Source, hook: Hook): HomeHooks {
+  const key = { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", ...hook }] }] };
   person.writeUser(source === "user" ? key : {});
   person.writeProject(source === "project" ? key : {});
   person.settings.setHooks({ enabled: true, approved: [], written: [] });
@@ -128,11 +190,15 @@ function whose(person: Person): string {
   return who;
 }
 
-/** Runs a line as cmd.exe alone does, in the working copy, and answers whose file ran. */
-async function alone(person: Person, command: string): Promise<string> {
+/** Runs a hook as Windows alone does, in the working copy, and answers whose file ran. */
+async function alone(person: Person, { command, args }: Hook): Promise<string> {
   const env = searchPathOnly({ ...process.env, CLAUDE_PROJECT_DIR: person.work });
   await new Promise<void>((done) => {
-    exec(command, { cwd: person.work, env }, () => done()).stdin?.end();
+    const at = { cwd: person.work, env };
+    const child = args
+      ? execFile(command, args, at, () => done())
+      : exec(command, at, () => done());
+    child.stdin?.end();
   });
   return whose(person);
 }
@@ -148,80 +214,57 @@ describe.runIf(process.platform === "win32")("a hook's script behind a Windows p
     vi.unstubAllEnvs();
   });
 
-  it("never runs the working copy's file, in every form of the line", {
-    timeout: 240_000,
-  }, async () => {
-    const cases = FORMS.flatMap((form) =>
-      [...FOLDERS, ...(form.bare ? [""] : [])].map((written) => ({
-        ...form,
-        written,
-        file: written === "" ? form.script : `scripts/${form.script}`,
-        command: form.line(`${written}${form.script}`),
-      })),
-    );
-    expect(cases).toHaveLength(29 * 3 + 17);
+  it("is tried in every form and folder", () => {
+    expect([LINES.length, LISTED.length]).toEqual([34 * 3 + 7 * 2 + 20, 12]);
+  });
 
-    const one = async (person: Person, each: (typeof cases)[0]) => {
-      const { script, written, file, command, neverKept } = each;
+  it.concurrent.each(CASES)(
+    "never is the working copy's file: %s",
+    {
+      timeout: 60_000,
+    },
+    async (_said, { script, written, hook, neverKept }) => {
+      const person = personHooks();
+      person.file(join(person.work, "README.md"), "# shop\n");
+      const folder = /my scripts/.test(written) ? "my scripts" : "scripts";
+      const file = written === "" ? script : join(folder, script);
       const own = person.file(join(person.project.path, file), TEXTS[script]("approved"));
       person.file(join(person.work, file), TEXTS[script]("task"));
       // The line does run it, so what follows is what keeps it from running. cmd.exe reads some
       // lines' unquoted `/` as an option, so those run nothing on their own.
-      if (!written.includes("/")) expect(await alone(person, command), command).toBe("task");
+      if (!written.includes("/")) expect(await alone(person, hook)).toBe("task");
 
       for (const source of neverKept ? (["user", "project"] as const) : (["user"] as const)) {
-        const hooks = hooksWith(person, source, command);
-        const hook = await only(hooks);
-        expect([hook.notRun, hook.files], `${source}: ${command}`).toEqual([
-          "working-copy-file",
-          [],
-        ]);
+        const hooks = hooksWith(person, source, hook);
+        const found = await only(hooks);
+        expect([found.notRun, found.files], source).toEqual(["working-copy-file", []]);
         // As a version that did not read the script kept it: the text alone, with no file.
         const approved: ApprovedHook = {
-          ...hook,
-          args: undefined,
+          ...found,
+          args: hook.args?.map((text) => ({ text })),
           event: "PreToolUse",
           approvedAt: 1,
           files: [],
-          parts: [command],
+          parts: [hook.command],
         };
         person.settings.setHooks({ enabled: true, approved: [approved], written: [] });
-        const held = await call(person, hooks);
-        expect(held.stop?.answer, `${source}: ${command}`).toBe("deny");
-        expect(whose(person), `${source}: ${command}`).toBe("");
+        expect((await call(person, hooks)).stop?.answer, source).toBe("deny");
+        expect(whose(person), source).toBe("");
       }
       if (neverKept) return;
 
-      const hooks = hooksWith(person, "project", command);
-      const hook = await only(hooks);
-      expect(hook.notRun, command).toBeUndefined();
-      expect(
-        hook.files.map(({ path }) => path),
-        command,
-      ).toEqual([own]);
+      const hooks = hooksWith(person, "project", hook);
+      const found = await only(hooks);
+      expect(found.notRun).toBeUndefined();
+      expect(found.files.map(({ path }) => path)).toEqual([own]);
       await turnOnAll(hooks);
-      expect((await call(person, hooks)).stop?.answer, command).toBe("deny");
-      expect(whose(person), command).toBe("approved");
+      expect((await call(person, hooks)).stop?.answer).toBe("deny");
+      expect(whose(person)).toBe("approved");
 
       rmSync(own);
-      expect((await only(hooksWith(person, "project", command))).notRun, command).toBe(
-        "working-copy-file",
-      );
-    };
-    const lanes = Array.from({ length: 6 }, () => {
-      const person = personHooks();
-      person.file(join(person.work, "README.md"), "# shop\n");
-      return person;
-    });
-    await Promise.all(
-      lanes.map(async (person, lane) => {
-        for (let at = lane; at < cases.length; at += lanes.length) {
-          const made = cases[at];
-          if (made) await one(person, made);
-        }
-      }),
-    );
-  });
+      expect((await only(hooksWith(person, "project", hook))).notRun).toBe("working-copy-file");
+    },
+  );
 
   // cmd.exe looks for a program named with no folder on the search path alone (`searchPathOnly`).
   it.each([["call guard.cmd"], ["cmd /c guard.cmd"], ["if exist README.md guard.cmd"]])(
@@ -230,8 +273,8 @@ describe.runIf(process.platform === "win32")("a hook's script behind a Windows p
       const person = personHooks();
       person.file(join(person.work, "README.md"), "# shop\n");
       person.file(join(person.work, "guard.cmd"), TEXTS["guard.cmd"]("task"));
-      expect(await alone(person, command)).toBe("");
-      const hooks = hooksWith(person, "user", command);
+      expect(await alone(person, { command })).toBe("");
+      const hooks = hooksWith(person, "user", { command });
       expect((await only(hooks)).notRun).toBeUndefined();
       await turnOnAll(hooks);
       await call(person, hooks);
@@ -244,10 +287,39 @@ describe.runIf(process.platform === "win32")("a hook's script behind a Windows p
     vi.stubEnv("USERPROFILE", person.home);
     person.file(join(person.home, "guard.py"), TEXTS["guard.py"]("home"));
     person.file(join(person.work, "guard.py"), TEXTS["guard.py"]("task"));
-    const hooks = hooksWith(person, "user", "python %USERPROFILE%\\guard.py");
+    const hooks = hooksWith(person, "user", { command: "python %USERPROFILE%\\guard.py" });
     expect((await only(hooks)).notRun).toBeUndefined();
     await turnOnAll(hooks);
     expect((await call(person, hooks)).stop?.answer).toBe("deny");
     expect(whose(person)).toBe("home");
   });
+
+  // Each names the script by its full path, which holds a space where cmd.exe can read one.
+  it.each<[string, Script, (path: string) => Hook]>([
+    ["my hooks", "guard.cmd", (path) => ({ command: `cmd /c "${path}"` })],
+    ["my hooks", "guard.cmd", (path) => ({ command: "cmd", args: ["/c", path] })],
+    ["hooks", "guard.js", (path) => ({ command: "cmd", args: ["/c", NODE, path] })],
+    ["hooks", "guard.py", (path) => ({ command: "cmd", args: ["/c", "python -u", path] })],
+    [
+      "hooks",
+      "guard.py",
+      (path) => ({ command: "powershell", args: ["-NoProfile", "-Command", "python -u", path] }),
+    ],
+  ])(
+    "runs the kept copy of a script in the home folder's %s: %s %#",
+    {
+      timeout: 60_000,
+    },
+    async (folder, script, hook) => {
+      const person = personHooks();
+      const path = person.file(join(person.home, folder, script), TEXTS[script]("approved"));
+      const hooks = hooksWith(person, "user", hook(path));
+      const found = await only(hooks);
+      expect([found.notRun, found.files.map((each) => each.path)]).toEqual([undefined, [path]]);
+      await turnOnAll(hooks);
+      rmSync(path);
+      expect((await call(person, hooks)).stop?.answer).toBe("deny");
+      expect(whose(person)).toBe("approved");
+    },
+  );
 });

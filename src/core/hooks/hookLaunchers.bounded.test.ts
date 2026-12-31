@@ -105,11 +105,28 @@ const AS_ROOT = [
 ];
 /** A shell's own words that start a program, which a hook with args has none of. */
 const WORDS = [["command"], ["exec"], ["GUARD=on", "command", "nice"]];
-/** Lines a shell reads twice, where no copy's path can stand, the first part in quotes of its own. */
+/** Lines a shell reads twice, where no copy's path can stand, a part of each in quotes of its own. */
 const TWICE = [
   { command: 'eval "python3 -u" guard.py', file: "guard.py", text: PYTHON },
   { command: 'eval "GUARD=on nice" python3 "-u guard.py"', file: "guard.py", text: PYTHON },
   { command: 'eval "sh -e" hooks/guard.sh --strict', file: "hooks/guard.sh", text: SHELL },
+  { command: 'eval python3 "-u guard.py"', file: "guard.py", text: PYTHON },
+  { command: 'eval nice "python3 guard.py"', file: "guard.py", text: PYTHON },
+];
+/** Lines whose `cd` moves only a process of its own, or that give the script from standard input. */
+const ONCE = [
+  { command: "cd / & python3 guard.py", file: "guard.py", text: PYTHON },
+  { command: "cd / && true & python3 guard.py", file: "guard.py", text: PYTHON },
+  { command: "cd / | true; python3 guard.py", file: "guard.py", text: PYTHON },
+  { command: "{ cd /; } & python3 guard.py", file: "guard.py", text: PYTHON },
+  {
+    command: "for at in /; do cd $at; done | cat; python3 guard.py",
+    file: "guard.py",
+    text: PYTHON,
+  },
+  { command: "true | cd / && sh hooks/guard.sh", file: "hooks/guard.sh", text: SHELL },
+  { command: "bash -c 'python3 -u' < guard.py", file: "guard.py", text: PYTHON },
+  { command: 'eval "sh -e" < hooks/guard.sh', file: "hooks/guard.sh", text: SHELL },
 ];
 
 /**
@@ -124,10 +141,11 @@ describe.each([
     programs: PROGRAMS,
     words: WORDS,
     twice: TWICE,
+    once: ONCE,
     here: true,
   },
-  { through: "sudo", programs: AS_ROOT, words: [], twice: [], here: ROOT },
-])("a script started through $through", ({ programs, words, twice, here }) => {
+  { through: "sudo", programs: AS_ROOT, words: [], twice: [], once: [], here: ROOT },
+])("a script started through $through", ({ programs, words, twice, once, here }) => {
   it.skipIf(process.platform === "win32" || !here)(
     "never runs from the working copy",
     { timeout: 120_000 },
@@ -143,25 +161,32 @@ describe.each([
         })),
       ]);
       const cases = [
-        ...kept.map((each) => ({ ...each, neverKept: false })),
-        ...twice.map(({ command, ...each }) => ({ ...each, hook: { command }, neverKept: true })),
+        ...kept.map((each) => ({ ...each, neverKept: false, alone: false })),
+        ...[...twice, ...once].map(({ command, ...each }) => ({
+          ...each,
+          hook: { command } as Hook,
+          neverKept: twice.some((line) => line.command === command),
+          alone: true,
+        })),
       ];
-      expect(cases).toHaveLength(4 * (2 * programs.length + words.length) + twice.length);
+      expect(cases).toHaveLength(
+        4 * (2 * programs.length + words.length) + twice.length + once.length,
+      );
 
       const one = async (person: Person, each: (typeof cases)[number]) => {
-        const { hook, file, text, neverKept } = each;
+        const { hook, file, text, neverKept, alone } = each;
         const said = JSON.stringify(hook);
         const ran = join(person.work, RAN);
         const own = join(person.project.path, file);
         for (const path of [ran, own]) rmSync(path, { force: true });
         person.file(join(person.work, file), text("task"), 0o755);
-        if (neverKept) {
+        if (alone) {
           // The line does run it, so what follows is what keeps it from running.
           spawnSync("/bin/sh", ["-c", hook.command], runsIn(person));
           expect(readFileSync(ran, "utf8"), said).toBe("task");
           rmSync(ran);
-          person.file(own, text("approved"), 0o755);
         }
+        if (neverKept) person.file(own, text("approved"), 0o755);
 
         for (const source of ["user", "project"] as const) {
           const hooks = hooksWith(person, source, hook);
@@ -206,7 +231,10 @@ describe.each([
 function withScripts() {
   const person = personHooks();
   for (const folder of [person.project.path, person.work, join(person.home, "hooks")])
-    for (const file of ["guard.py", "guard.sh", "guard.ts", "guard.js", "hooks/guard.py"])
+    for (const file of [
+      ...["guard.py", "guard.sh", "guard.ts", "guard.js", "guard.ps1", "hooks/guard.py"],
+      "my hooks/guard.cmd",
+    ])
       person.file(join(folder, file), "exit 0\n");
   return person;
 }
@@ -245,6 +273,18 @@ describe("a script behind a program that starts another", () => {
     ["sudo cd ~/hooks; python3 guard.py", "guard.py"],
     ["env pushd ~/hooks && python3 guard.py", "guard.py"],
     ["cmd /c cd /d C:\\tools && python guard.py", "guard.py"],
+    // So does a `cd` in a pipeline.
+    ["cd ~/hooks | true; python3 guard.py", "guard.py"],
+    ["true | cd ~/hooks; python3 guard.py", "guard.py"],
+    ["if true; then cd ~/hooks; fi & python3 guard.py", "guard.py"],
+    ["poetry run python < guard.py", "guard.py"],
+    // cmd.exe takes one path in quotes whole, and else takes the first and the last quote off.
+    ['cmd /c "my hooks/guard.cmd"', "my hooks/guard.cmd"],
+    ['cmd /c "my hooks/guard.cmd" --check', "my hooks/guard.cmd"],
+    ['cmd /c "python" guard.py', "guard.py"],
+    ['cmd /c"python" guard.py', "guard.py"],
+    ['cmd /c "C:\\Program Files\\nodejs\\node.exe" guard.js', "guard.js"],
+    ['cmd /c "C:\\Program Files\\PowerShell\\7\\pwsh.exe" -File guard.ps1', "guard.ps1"],
   ])("is kept in a project's hook, and Not run in the person's own: %s", async (command, file) => {
     const person = withScripts();
     expect((await only(hooksWith(person, "user", { command }))).hook.notRun).toBe(
@@ -267,11 +307,11 @@ describe("a script behind a program that starts another", () => {
     ["timeout 5 sh -c './guard.sh --strict'"],
     ['eval "python3 -u" guard.py'],
     ['cmd /c "python -u" guard.py'],
-    ['cmd /c "C:\\Program Files\\nodejs\\node.exe" guard.js'],
     ['cmd /c ""C:\\Program Files\\nodejs\\node.exe" guard.js"'],
-    ['cmd /c "C:\\Program Files\\PowerShell\\7\\pwsh.exe" -File guard.ps1'],
     ['powershell -Command "python -u" guard.py'],
+    ['powershell -Command python "-u guard.py"'],
     ["pwsh -c \"& 'C:\\Program Files\\nodejs\\node.exe'\" guard.js"],
+    ["ls hooks | xargs -I{} python3 hooks/{}"],
   ])("is Not run where no copy can take its place: %s", async (command) => {
     const person = withScripts();
     for (const source of ["user", "project"] as const) {
@@ -287,7 +327,9 @@ describe("a script behind a program that starts another", () => {
   it.each<[string, string[]]>([
     ["cmd", ["/c", "python -u", "guard.py"]],
     ["cmd", ["/d", "/c", "C:\\Program Files\\nodejs\\node.exe", "guard.js"]],
+    ["cmd", ["/c", "my hooks/guard.cmd"]],
     ["powershell", ["-Command", "python -u", "guard.py"]],
+    ["powershell", ["-Command", "python", "-u guard.py"]],
     ["pwsh", ["-NoProfile", "-co", "python", "guard.py"]],
   ])("with args is Not run where no copy can take its place: %s %j", async (command, args) => {
     const { hook } = await only(hooksWith(withScripts(), "project", { command, args }));
@@ -300,6 +342,11 @@ describe("a script behind a program that starts another", () => {
     ["eval cd ~/hooks && python3 guard.py"],
     ["call cd ~/hooks && python3 guard.py"],
     ["sudo -D /opt/guards python3 guard.py"],
+    ["cd ~/hooks; true & python3 guard.py"],
+    ["{ cd ~/hooks; }; python3 guard.py"],
+    ["if cd ~/hooks; then python3 guard.py & wait; fi"],
+    ["cd ~/hooks && cat | python3 guard.py"],
+    ["(cd / & true) | cat; cd ~/hooks; python3 guard.py"],
   ])("is no file of the project where the line runs it in another folder: %s", async (command) => {
     const { hook } = await only(hooksWith(withScripts(), "project", { command }));
     expect([hook.notRun, hook.files]).toEqual([undefined, []]);
@@ -321,12 +368,37 @@ describe("a script behind a program that starts another", () => {
     expect(hook.notRun).toBe("working-copy-file");
   });
 
-  it("runs from the home folder's kept copy, by its full path", async () => {
+  it.each<[string, (home: string) => Hook]>([
+    ["hooks/guard.py", () => ({ command: "timeout 5 python3 ~/hooks/guard.py" })],
+    ["my hooks/guard.cmd", () => ({ command: 'cmd /c "$HOME/my hooks/guard.cmd"' })],
+    [
+      "my hooks/guard.cmd",
+      (home) => ({ command: "cmd", args: ["/c", `${home}/my hooks/guard.cmd`] }),
+    ],
+    [
+      "guard.js",
+      (home) => ({
+        command: "cmd",
+        args: ["/c", "C:\\Program Files\\nodejs\\node.exe", `${home}/guard.js`],
+      }),
+    ],
+  ])("runs from the home folder's kept copy, by its full path: %s %#", async (file, hook) => {
     const person = withScripts();
-    const command = "timeout 5 python3 ~/hooks/guard.py";
-    const { hook } = await only(hooksWith(person, "user", { command }));
-    expect(hook.notRun).toBeUndefined();
-    expect(hook.files.map(({ path }) => path)).toEqual([join(person.home, "hooks", "guard.py")]);
+    const path = person.file(join(person.home, file), "exit 0\n");
+    const { hook: found } = await only(hooksWith(person, "user", hook(person.home)));
+    expect([found.notRun, found.mayRun]).toEqual([undefined, undefined]);
+    expect(found.files.map((each) => each.path)).toEqual([path]);
+  });
+
+  // The copy's own quotes would else make cmd.exe take off the first and the last of them.
+  it("has cmd.exe's program in quotes read whole before a copy", async () => {
+    const command = 'cmd /c "python" -u guard.py && cmd /c "python" -V';
+    const hooks = hooksWith(withScripts(), "project", { command });
+    expect((await only(hooks)).hook.parts).toEqual([
+      'cmd /c @ "python" -u ',
+      { file: 0 },
+      ' && cmd /c "python" -V',
+    ]);
   });
 });
 
@@ -417,15 +489,24 @@ describe("a program whose files Infinitary cannot tell", () => {
     ["$PYTHON guard.py", "$PYTHON"],
     ["$(which python3) guard.py", "$(which python3)"],
     ["`which python3` guard.py", "`which python3`"],
+    ["poetry run bash -c 'python3 guard.py'", "poetry"],
     ["bash -c 'cd hooks && python3 guard.py'", "bash"],
     ["make lint; bash -c 'make && ./guard.sh'", "bash"],
     ['eval "make &&" python3 guard.py', "eval"],
+    ['eval cd hooks "&& python3 guard.py"', "eval"],
+    // An argument after the code names the script.
+    ["sh -c 'python3 \"$1\"' _ guard.py", "sh"],
+    ["sh -c 'exec \"$@\"' _ python3 guard.py", "sh"],
     // What `xargs` reads from its input names the script.
     ["ls hooks/*.sh | xargs -n1 bash", "xargs"],
     ["ls hooks/*.py | xargs env python3 -u", "xargs"],
     ["ls hooks/* | xargs -n1 nice", "xargs"],
     ["ls hooks/*.py | npx xargs python3", "npx"],
     ["ls hooks/* | xargs -I {} {} --strict", "xargs"],
+    ["git diff --name-only | xargs -I{} node --check {}", "xargs"],
+    ["ls hooks/*.sh | xargs -0I % sh -c 'bash -n %'", "xargs"],
+    ["ls hooks/*.py | xargs --replace nice python3 {}", "xargs"],
+    ["xargs -n1 bash < hooks/list.txt", "xargs"],
     ["awk -f hooks/guard.awk", "awk"],
     ["gawk --file=hooks/guard.awk", "gawk"],
     ["sed -nf hooks/guard.sed", "sed"],
@@ -444,11 +525,15 @@ describe("a program whose files Infinitary cannot tell", () => {
     ["python3 ~/hooks/guard.py guard.js"],
     ["poetry run python ~/hooks/guard.py"],
     ["bash -c 'cd src/ && make lint'"],
+    ["poetry run bash -c 'make lint'"],
+    ["sh -c 'wc -l \"$1\"' _ guard.py"],
     ["cd ~/hooks && uv run guard.py"],
     ['eval "$(direnv export bash)"'],
     ["ls | xargs python3 ~/hooks/guard.py"],
     ["ls | npx xargs python3 ~/hooks/guard.py"],
     ["ls | xargs grep -l guard.py"],
+    ["ls | xargs -I{} python3 ~/hooks/guard.py {}"],
+    ["ls | xargs -I{} sh -c 'wc -l {}'"],
     ["cd ~/hooks && ls *.sh | xargs -n1 bash"],
     ["awk '{ print $1 }' guard.py"],
     ["awk -f ~/hooks/guard.awk guard.py"],

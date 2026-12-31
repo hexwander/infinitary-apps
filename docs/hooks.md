@@ -207,7 +207,8 @@ A word with no folder in it, such as `guard.py`, counts as a file only where the
   or after a shell's own `.` or `source`,
   or the file that program reads with `<`,
   as in `python3 guard.py`,
-  `bash -e "guard"` and `bash < guard.sh`.
+  `bash -e "guard"` and `bash < guard.sh`,
+  also where code given inline starts that program, as in `bash -c 'python3 -u' < guard.py`.
   The program may be named by its path, with a version (`python3.12`), in any case (`Node.exe`), or as `nodejs` or `py`.
   It may stand behind a redirection (`2>/dev/null python3 guard.py`),
   a variable (`LINT=1 python3 guard.py`),
@@ -231,6 +232,7 @@ or for one program with `env -C`,
 `ruby -C` or `bun --cwd`.
 Infinitary reads the change as made, and undoes it after `popd` or the closing parenthesis it was made in.
 A `cd` that another program starts, as in `sudo cd /opt/guards` or `cmd /c cd C:\tools`, moves that program alone, so the line stays where it was.
+So does a `cd` in a pipeline, as in `cd /opt/guards | true`, or, but on `cmd.exe`, among commands that `&` starts in the background.
 There a relative path or a name alone is never looked up in the project's top folder,
 where another file may have that name:
 
@@ -292,13 +294,15 @@ that Infinitary cannot tell which and that it keeps no copy of them (`mayRun`,
 - a module the project's folder does not hold, as in `python3 -m pytest`, named as `python3 -m`;
 - every `uv run`, whose Python and packages come from the working copy's `.venv` when it has one;
 - PowerShell's `-EncodedCommand`;
-- code given a shell inline that runs such a file after its first command, as in `bash -c 'make && ./guard.sh'`;
-- `xargs` whose input names what runs, as in `ls hooks/*.sh | xargs -n1 bash`;
+- code given a shell inline that runs such a file after its first command, as in `bash -c 'make && ./guard.sh'`,
+  or one that an argument after the code names, as in `sh -c 'python3 "$1"' _ guard.py`;
+- `xargs` whose input names what runs, as in `ls hooks/*.sh | xargs -n1 bash`,
+  also in place of a sign, as in `git diff --name-only | xargs -I{} node --check {}`;
 - the program `awk`, `sed` or `jq` reads from a file with no full path and no kept copy, as in `awk -f hooks/guard.awk`;
 - a program Infinitary does not know, or one named by a variable or a substitution,
-  that is given a script's name with no full path,
-  or a shell or interpreter with one,
-  as in `npx tsx guard.ts`, `poetry run python guard.py` and `$PYTHON guard.py`.
+  that is given a script's name with no full path and no kept copy,
+  or a shell or interpreter with one, or with code that runs one,
+  as in `npx tsx guard.ts`, `poetry run python guard.py`, `poetry run bash -c 'python3 guard.py'` and `$PYTHON guard.py`.
 
 Any other program that only reads files or prints them, such as `cat`, `grep` or `echo`, is not named (`ONLY_READS`).
 The row says nothing about a tool that runs the project's own code with no script named, such as `make lint` or `npm test`.
@@ -385,7 +389,10 @@ On Windows `cmd.exe` runs a hook's line, so Infinitary reads a path in it as `cm
   so `call scripts\guard.cmd` and `powershell -File guard.ps1` run the kept copy.
 - PowerShell's options count after a slash or two dashes too, as in `pwsh /File guard.ps1`,
   and it looks for that script in the folder the line is in, whatever `-WorkingDirectory` says.
-- A line after `cmd /c` whose first quotes hold more than a path with no space, as in `cmd /c "python -u" guard.py`,
+- After `cmd /c`, quotes around one path, as in `cmd /c "my hooks\guard.cmd"` and `cmd /c "python" guard.py`, are read as that path, spaces included.
+  The line that runs has `@` before them, since `cmd.exe` takes the first and the last quote off a line that starts with one and holds more than two.
+- A hook with `args` has no place for that `@`, so a file from the project's folder is Not run right after its `/c`, or after a program there whose path holds a space.
+- A line after `cmd /c` whose first quotes hold more than a path, as in `cmd /c "python -u" guard.py`,
   what PowerShell takes as a command (`-Command`),
   and what `start` starts cannot hold a kept copy's path,
   so one that names a file from the project's folder is Not run.

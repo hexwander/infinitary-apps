@@ -22,6 +22,8 @@ export const isCode = (role: RunsAs | undefined): role is InlineCode =>
 
 export type Reading = {
   role?: RunsAs | undefined;
+  /** Code that a program the tables here do not hold may run, here or somewhere else. */
+  maybe?: InlineCode;
   /** What the role is for, when that is only a part of the argument, as in `-mjson.tool`. */
   text?: string;
   /** The folder an option has the program run in. */
@@ -143,8 +145,8 @@ const oneOf = (words: string) => new RegExp(`^(?:${words.trim().split(/\s+/).joi
 /** Programs, and a shell's own words, that read or change the files they are given and never run one. */
 // i18n-exempt: names of programs, never shown
 const ONLY_READS = oneOf(`
-  \\[\\[? awk basename cat cd chmod cmp copy cp curl cut date del diff dir dirname echo egrep exit
-  export false fgrep file findstr git grep head jq ls mkdir move mv printf pwd read readlink
+  \\[\\[? awk basename cat cd chdir chmod cmp copy cp curl cut date del diff dir dirname echo egrep exit
+  export false fgrep file findstr git grep head jq ls mkdir move mv popd printf pushd pwd read readlink
   realpath rem return rg rm sed set shift sleep sort stat tail tee test touch tr true type uniq
   unset wc where which yq
   case done esac fi for function select \\}
@@ -299,6 +301,9 @@ const OPTION_FOLDER = new Map<string, RegExp>([
   ["start", /^\/d(.*)$/is],
 ]);
 
+/** The options of `xargs` that name the sign its input takes the place of, in the same word or the next, else `{}`. */
+const XARGS_SIGN = new RegExp(`^(?:${FLAGS.xargs}[IJi]|--replace(?:=|$))(.*)$`, "s");
+
 /** The option of `env` that holds a line of arguments, in the same word or the next. */
 const ENV_LINE = /^(?:-[0iv]*S|--split-string(?:=|$))(.*)$/s;
 
@@ -409,61 +414,88 @@ function chained(first: (text: string, word: string) => Reading | ArgumentReader
   return { reader, then };
 }
 
+/** What cmd.exe makes of the code after `/c`: it takes off the first and last quote of a line that starts with one. */
+const cmdLine = (line: string) =>
+  line.startsWith('"') ? line.slice(1).replace(/"([^"]*)$/, "$1") : line;
+
 /**
- * What cmd.exe makes of the line after `/c`: it takes off the first and last
- * quote of one that starts with a quote, but for a program's path that holds
- * a space and is all that stands in quotes.
+ * Whether cmd.exe takes a text in quotes that holds a space whole, as a
+ * file's path. It looks the file up; here a text that starts with the name
+ * of a program, or ends as no program or script does, is a line instead.
  */
-function cmdLine(line: string): string {
-  const path = /^"([^"]*\s[^"]*)"[^"]*$/.exec(line)?.[1] ?? "";
-  if (!line.startsWith('"') || isKnown(path) || /^(?:powershell|pwsh)$/.test(knownName(path)))
-    return line;
-  return line.slice(1).replace(/"([^"]*)$/, "$1");
+function isSpacedPath(text: string): boolean {
+  const [first = ""] = text.split(/\s/);
+  const inFolder = /[\\/]/.test(first);
+  const isFile = (word: string) => /\.(?:bat|cmd|com|exe)$/i.test(word);
+  const isRead = (word: string) =>
+    isKnown(word) || /^(?:cmd|powershell|pwsh)$/.test(knownName(word));
+  if (isFile(first) || !/^(?:[A-Za-z]:)?[^":&<>()@^|]*[\\/][^":&<>()@^|]*$/.test(text))
+    return false;
+  if (inFolder && isFile(text)) return true;
+  const program =
+    isRead(first) || (!inFolder && (SHELL_WORD.test(first) || ONLY_READS.test(knownName(first))));
+  const script = inFolder && SCRIPT_NAME.test(`guard${win32.extname(text)}`);
+  return !program && (isFile(text) || isRead(text) || script);
 }
 
-/** Reads code, whose line goes on with every argument after it: cmd.exe's with their quotes. */
-function codeReader(code: "shell" | "windows", by: string, cmd: boolean): ArgumentReader {
-  let line = "";
-  const read = (text: string, word = text): Reading => {
-    // An argument of a hook with args stands in quotes on the line when it holds a space.
-    const quoted = /\s/.test(word) && !word.includes('"') ? `"${word}"` : word;
-    const next = cmd ? quoted : text;
-    line = line ? `${line} ${next}` : next;
-    return { role: code, by, text: cmd ? cmdLine(line) : line };
-  };
-  return { ...NOTHING, read };
-}
+/** A full path as Windows writes it. */
+const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 
 /**
- * Reads arguments that together are one more command line: code when the
- * first holds more than a program, else a program with its own. `lead` holds
- * for the program alone, `reread` for each argument.
+ * Reads arguments that together are one more command line: a program with its
+ * own, or code once one of them holds more than one word of that line. cmd.exe
+ * reads it with its quotes, and `lead` holds for its program alone; `reread`
+ * holds for each argument, which the line is made of without its quotes.
  */
 function lineReader(
   code: "shell" | "windows",
   by: string,
   { lead, reread }: Pick<Reading, "lead" | "reread">,
 ): ArgumentReader {
-  const { reader, then } = chained((text, word) => {
-    if (/\s/.test(text) || (lead && /^""./.test(word)))
-      return codeReader(code, by, lead !== undefined);
+  let line = "";
+  let own: ArgumentReader | undefined;
+  let inline = false;
+  let again: Pick<Reading, "reread"> = reread ? { reread } : {};
+  /** The arguments are a hook's `args`, each in quotes on the line when it holds a space. */
+  let listed = false;
+  const read = (text: string, word = text): Reading => {
+    const spaced = /\s/.test(text);
+    const quoted = spaced && word === text;
+    listed ||= quoted;
+    const goesOn = line !== "";
+    const next = !lead ? text : quoted ? `"${text}"` : word;
+    line = goesOn ? `${line} ${next}` : next;
+    if (own) inline ||= spaced && reread === true;
+    else inline ||= lead ? /^""./.test(word) || (spaced && !isSpacedPath(text)) : spaced;
+    if (inline) {
+      // A copy's path can still take the place of a full path among them.
+      if (listed && goesOn && WINDOWS_PATH.test(text)) return {};
+      return { role: code, by, text: lead ? cmdLine(line) : line };
+    }
+    if (own) return { ...own.read(text, word), ...again };
     if (SHELL_WORD.test(text)) return {};
-    const own = argumentReader(text);
-    then(reread ? { ...own, read: (...each) => ({ ...own.read(...each), reread }) } : own);
-    return { role: "program", ...(lead ? { lead } : {}), ...(reread ? { reread } : {}) };
-  });
-  return reader;
+    own = argumentReader(text);
+    const program: Reading = { role: "program", ...(lead ? { lead } : {}), ...again };
+    // A copy's path with a space too would be more quotes than cmd.exe leaves on.
+    if (quoted) again = { reread: true };
+    return program;
+  };
+  return {
+    read,
+    waits: () => !inline && (own?.waits() ?? false),
+    starts: () => !inline && (own?.starts() ?? true),
+  };
 }
 
 /** cmd.exe's arguments: everything after `/c`, `/k` or `/r` is its line, in the same word too. */
 function cmdReader(label: string): ArgumentReader {
-  const { reader, then } = chained((text) => {
+  const { reader, then } = chained((text, word) => {
     const line = /^(?:\/[a-z](?::\w+)?)*?\/[ckr](.*)$/is.exec(text)?.[1];
     if (line === undefined) return {};
     // Without the lead, a quote that starts the line goes, and the last one with it (`cmdLine`).
     const own = lineReader("windows", label, { lead: "@ " });
     then(own);
-    return line ? { ...own.read(line), text: line } : {};
+    return line ? { text: line, ...own.read(line, word.slice(text.length - line.length)) } : {};
   });
   return { ...reader, starts: () => false };
 }
@@ -519,9 +551,24 @@ function powershellReader(name: string, label: string): ArgumentReader {
   return { ...reader, starts: () => false };
 }
 
+/** Reads the arguments of what `xargs` starts, where its input takes the place of `sign`: what runs there is not told. */
+function signReader(own: ArgumentReader, sign: string, label: string): ArgumentReader {
+  const read = (text: string, word = text): Reading => {
+    const each = own.read(text, word);
+    const code = each.text ?? text;
+    if ((each.maybe || isCode(each.role)) && code.includes(sign))
+      return { ...each, by: label, text: code.replaceAll(sign, () => "$1") };
+    const runs = each.role === "program" || (each.role === "script" && !each.data);
+    return runs && text.startsWith(sign) ? { mayRun: label } : each;
+  };
+  return { ...own, read };
+}
+
 /** Reads the arguments of a program that starts another, up to that one, and then that one's own. */
 function launcherReader(name: string, label: string): ArgumentReader {
-  let value: "" | "value" | "folder" | "line" = "";
+  let value: "" | "value" | "folder" | "line" | "sign" = "";
+  /** The sign that what `xargs` reads from its input takes the place of; with none it goes last. */
+  let sign = "";
   // i18n-exempt: uv's own command
   const uvRun = `${label} run`;
   /** What `uv run` is told its target is, once `run` has been read. */
@@ -539,6 +586,7 @@ function launcherReader(name: string, label: string): ArgumentReader {
       const was = value;
       value = "";
       if (was === "line") return split(text);
+      if (was === "sign") sign = text;
       return was === "folder" ? { folder: text } : {};
     }
     if (name === "uv" && !uv && !text.startsWith("-")) {
@@ -558,6 +606,9 @@ function launcherReader(name: string, label: string): ArgumentReader {
       if (line) return split(line);
       const takes = optionTakes(name, text);
       value = line === "" ? "line" : takes.next;
+      const signed = name === "xargs" ? XARGS_SIGN.exec(text) : null;
+      if (signed) sign = signed[1] || "{}";
+      if (signed && value) value = "sign";
       return takes.folder === undefined ? {} : { folder: takes.folder };
     }
     if (skip > 0) {
@@ -576,12 +627,14 @@ function launcherReader(name: string, label: string): ArgumentReader {
     }
     if (name !== "start") {
       const own = argumentReader(text);
-      then(own);
-      if (name === "xargs") {
-        // What it reads from its input goes last, or where a sign such as `{}` stands.
-        const mayRunIf = () => own.waits() || own.starts() || /^\W+$/.test(text);
-        return { role: "program", mayRun: label, mayRunIf };
-      }
+      then(sign ? signReader(own, sign, label) : own);
+      if (sign && text.startsWith(sign)) return { mayRun: label };
+      if (name === "xargs")
+        return {
+          role: "program",
+          mayRun: label,
+          mayRunIf: () => own.waits() || own.starts(),
+        };
       // A folder by that name is a package it runs before any program.
       return { role: "program", ...(uv ? { runsIfThere: [`${text}/__main__.py`] } : {}) };
     }
@@ -595,7 +648,8 @@ function launcherReader(name: string, label: string): ArgumentReader {
     // Windows looks for it in the folder it runs in first, so a script's name is a file there.
     return { role: SCRIPT_NAME.test(text) ? "script" : "program", reread: true };
   });
-  return reader;
+  // What `xargs` is given with `<` is a list, and no script.
+  return name === "xargs" ? { ...reader, waits: () => false } : reader;
 }
 
 /**
@@ -615,14 +669,15 @@ function unreadReader(program: string, label: string): ArgumentReader {
     return { ...NOTHING, read: readsOnly };
   }
   let inner: ArgumentReader | undefined;
-  const read = (text: string): Reading => {
+  const read = (text: string, word = text): Reading => {
     if (inner) {
-      const each = inner.read(text);
+      const each = inner.read(text, word);
       const runs =
         each.role === "script"
           ? !each.data && !each.packaged
           : each.role === "program" && /[\\/]/.test(text);
       if (each.mayRun) return { ...mayRun, ...(each.mayRunIf ? { mayRunIf: each.mayRunIf } : {}) };
+      if (isCode(each.role)) return { maybe: each.role, by: label, text: each.text ?? text };
       return runs && fromHere(text) ? mayRun : {};
     }
     if (text.startsWith("-")) return {};
@@ -632,7 +687,7 @@ function unreadReader(program: string, label: string): ArgumentReader {
     }
     return SCRIPT_NAME.test(text) && fromHere(text) ? mayRun : {};
   };
-  return { read, waits: () => false, starts: () => false };
+  return { read, waits: () => inner?.waits() ?? false, starts: () => false };
 }
 
 /** What `program`, as a line or a hook with args names it, does with each argument given to it in turn. */
