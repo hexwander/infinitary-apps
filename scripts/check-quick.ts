@@ -34,7 +34,7 @@ export function fixSteps(files: readonly string[]): Step[] {
  * their generator records rather than whole folders.
  */
 const PHONE_GENERATORS: Record<string, RegExp> = {
-  "generate-phone-contract": /^(?:docs\/contract\.json$|scripts\/generated-phone-requests\.ts$|src\/(?:core|shared|renderer|panels)\/|ios\/Infinitary\/InfinitaryKit\/|android\/kit\/)/,
+  "generate-phone-contract": /^(?:docs\/contract\.json$|src\/(?:core|shared|renderer|panels)\/|ios\/Infinitary\/InfinitaryKit\/|android\/kit\/)/,
   "generate-phone-theme": /^(?:\.claude\/skills\/infinitary-design\/tokens\/|src\/shared\/|android\/app\/src\/main\/res\/|ios\/Infinitary\/InfinitaryApp\/Assets\.xcassets\/)/,
   "generate-phone-scene": /^(?:src\/(?:renderer|shared|panels)\/|tests\/helpers\/phoneScene|resources\/runbooks\/)/,
   "generate-phone-conversation": /^(?:src\/(?:core|shared)\/|tests\/helpers\/|resources\/runbooks\/|packaging\/release-)/,

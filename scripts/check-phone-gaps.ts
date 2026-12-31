@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cardRequests, diagnosticsRequest, panelRequestChannels, reads, requests } from "./generated-phone-requests.ts";
+import { cardRequests, diagnosticsRequest, panelRequestChannels, reads, requests } from "./phone-requests.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 
 const ledger = "docs/phone-request-gaps.json";
@@ -12,7 +12,7 @@ export function phoneGapProblems(contract: Requests, phone: ReadonlySet<string>,
   for (const [channel, request] of Object.entries(contract)) {
     if (request.reach !== "views" || phone.has(channel)) continue;
     if (!Object.hasOwn(reasons, channel)) {
-      problems.push(`${channel}: no reason; add one to ${ledger} or give the request to the phones`);
+      problems.push(`${channel}: no reason; add one to ${ledger} or give the request to the phones in scripts/phone-requests.ts`);
       continue;
     }
     const reason = reasons[channel];

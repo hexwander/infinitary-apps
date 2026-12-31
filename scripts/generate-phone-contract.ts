@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 import { isMarked, kotlinWords, openMarkingRunner, swiftWords } from "./phone-word-marks.ts";
 import { ANDROID_APP, ANDROID_KIT, keepGenerated, kt, ktChar, ktDouble, ktEnum, ktHeader, ktName, ktStrings, ktTable } from "./phone-android.ts";
-import { cardRequests, diagnosticsRequest, panelRequestChannels, reads, requests } from "./generated-phone-requests.ts";
+import { cardRequests, diagnosticsRequest, panelRequestChannels, reads, requests } from "./phone-requests.ts";
 import { assertPhoneReaderShapes } from "./phone-contract-shapes.ts";
 
 /** Wire constants come from their Mac owners, not native copies. */
