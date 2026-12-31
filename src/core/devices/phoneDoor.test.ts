@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { PAIRING_LINK_TTL_MS, parsePairingLink } from "../../shared/devices";
+import { REMOTE_KIND_NOT_ALLOWED } from "../../shared/managedPolicy";
 import {
   COMPUTER_LINK_COMMAND,
   LINK_COMMAND_PATH,
   linkCommandAnswerSchema,
+  PHONE_DOOR_CLOSED,
   PHONE_DOOR_FILES,
   PHONE_DOOR_FOLDER,
   PHONE_DOOR_KEY_HEADER,
@@ -19,8 +21,9 @@ import {
   PHONE_PLACE_KEY_COMMAND,
   readComputerLinkAnswer,
 } from "../../shared/phoneLink";
+import { RETIRED_PROFILE_MARKER } from "../../shared/userDataFolders";
 import { DevicePairing } from "./pairing";
-import { PhoneDoor } from "./phoneDoor";
+import { PhoneDoor, sayDoorClosed } from "./phoneDoor";
 import { shellWord } from "./shellWord";
 
 /**
@@ -380,6 +383,71 @@ describe("the computer link command", () => {
         await run("/bin/sh", LINE, { HOME: home, INFINITARY_USER_DATA_DIR: refusing }),
       ),
     ).toEqual({ none: "refused" });
+  });
+
+  // "Connect to an existing first mate" says what the address found: a rule that closes all
+  // remote access read as too old, and one that allows only phones as a link not made.
+  it.each(SHELLS)(
+    "names the organization's rule that keeps the door closed, under %s",
+    async (shell) => {
+      const home = scratchDir("infinitary-computer-door-home-");
+      const data = join(home, "data");
+      const door = join(data, PHONE_DOOR_FOLDER);
+      mkdirSync(data);
+      symlinkSync(`a-mac-${process.pid}`, join(data, "SingletonLock"));
+      const ask = async () =>
+        readComputerLinkAnswer(
+          await run(shell, LINE, { HOME: home, INFINITARY_USER_DATA_DIR: data }),
+        );
+      await sayDoorClosed(door, true);
+      expect(await ask()).toEqual({ none: "organization" });
+      // One a crashed run left says nothing.
+      writeFileSync(join(data, PHONE_DOOR_CLOSED), "999999999\n");
+      expect(await ask()).toEqual({ none: "too-old" });
+      await sayDoorClosed(door, false);
+      expect(existsSync(join(data, PHONE_DOOR_CLOSED))).toBe(false);
+    },
+  );
+
+  it("names the organization's rule when it allows only phones", async () => {
+    const data = join(scratchDir("infinitary-computer-door-home-"), "data");
+    doors.push(
+      await PhoneDoor.open({
+        dir: join(data, PHONE_DOOR_FOLDER),
+        invite: () => {
+          throw new Error(REMOTE_KIND_NOT_ALLOWED);
+        },
+        listening: NO_CONNECTION,
+      }),
+    );
+    expect(
+      readComputerLinkAnswer(
+        await run("/bin/sh", LINE, { HOME: data, INFINITARY_USER_DATA_DIR: data }),
+      ),
+    ).toEqual({ none: "organization" });
+  });
+
+  it.each(SHELLS)("names the first mate the account there works for, under %s", async (shell) => {
+    const home = scratchDir("infinitary-computer-door-home-");
+    const data = join(home, "data");
+    mkdirSync(join(data, "work"), { recursive: true });
+    const grant = { homeKey: "a_Public-pin9", deviceId: "d1", key: "PRIVATE-KEY" };
+    writeFileSync(join(data, "work", "home.json"), JSON.stringify(grant, null, 2));
+    const ask = async () => {
+      const said = await run(shell, LINE, { HOME: home, INFINITARY_USER_DATA_DIR: data });
+      expect(said).not.toContain("PRIVATE-KEY");
+      return readComputerLinkAnswer(said);
+    };
+    expect(await ask()).toEqual({ none: "works-for", home: "a_Public-pin9" });
+    // A first mate of its own lives there, so the address found that one, not open now.
+    writeFileSync(join(data, "firstmate.db"), "");
+    expect(await ask()).toEqual({ none: "not-open" });
+    // A window's grant beside the record says the first mate it shows lives elsewhere.
+    mkdirSync(join(data, "joined"));
+    writeFileSync(join(data, "joined", "home.json"), "{}");
+    expect(await ask()).toEqual({ none: "works-for", home: "a_Public-pin9" });
+    writeFileSync(join(data, RETIRED_PROFILE_MARKER), "");
+    expect(await ask()).toEqual({ none: "not-open" });
   });
 });
 

@@ -70,8 +70,13 @@ test("the organization's list keeps each kind of remote connection open or close
     await expect(add("mac")).toBeVisible();
     await expect(add("phone")).toHaveCount(0);
     await expect(add("user")).toHaveCount(0);
-    // Another first mate would be reached as its window, so this app offers none.
+    // Another first mate would be reached as its window, so this app offers none and says why.
     await expect(page.locator("[data-first-mates-add]")).toHaveCount(0);
+    const closed = page.locator("[data-first-mates-closed]");
+    await expect(closed).toContainText(
+      m.settingsPolicyListAllowedOnly({ items: m.settingsPolicyRemoteKindWork() }),
+    );
+    await expect(closed).toContainText(m.settingsFirstMatesOrganization());
     await page.locator(`[data-device-select="${mac.deviceId}"]`).click();
     const control = page.locator(
       `[data-device-abilities="${mac.deviceId}"] [data-ability="control"]`,
@@ -139,6 +144,7 @@ test("the organization's list keeps each kind of remote connection open or close
       JSON.stringify({ disableRemoteAccess: true, allowRemoteAccess: ["phones"] }),
     );
     await expect(add("phone")).toHaveCount(0);
+    await expect(closed).toContainText(m.settingsPolicyRemoteOff());
     await expect(connectClient(mac, { as: "work" })).rejects.toThrow();
 
     rmSync(file);

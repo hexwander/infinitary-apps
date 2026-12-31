@@ -140,8 +140,12 @@ test("keeps its own first mate beside another computer's, switches by the top li
   try {
     const { page } = mini;
     await expect(shownCard(page, "Paint the boathouse")).toBeVisible({ timeout: 30_000 });
-    // With one first mate kept there is no switcher.
-    await expect(page.locator("[data-first-mate-switcher]")).toHaveCount(0);
+    // With one first mate kept, the top line names it and opens the same menu.
+    const ownLine = page.getByRole("button", {
+      name: m.devicesFirstMatesMenuNamed({ name: "Mac mini" }),
+      exact: true,
+    });
+    await expect(ownLine).toBeVisible();
 
     await test.step("joins another first mate and keeps its own running", async () => {
       const invite = await pro.page.evaluate(() =>
@@ -212,8 +216,9 @@ test("keeps its own first mate beside another computer's, switches by the top li
       await page
         .getByRole("button", { name: m.settingsControllingLeaveButton(), exact: true })
         .click();
-      await expect(page.locator("[data-first-mate-switcher]")).toHaveCount(0, { timeout: 30_000 });
+      await expect(page.locator("[data-first-mate-row]")).toHaveCount(1, { timeout: 30_000 });
       await page.keyboard.press("Escape");
+      await expect(ownLine).toBeVisible({ timeout: 30_000 });
       await expect(shownCard(page, "Paint the boathouse")).toBeVisible({ timeout: 30_000 });
       await expect
         .poll(() => pro.page.evaluate(() => window.infinitary.devices.list()))
@@ -232,7 +237,7 @@ test("keeps its own first mate beside another computer's, switches by the top li
       expect(device?.name).toBe("Mac mini");
       await pro.page.evaluate((id) => window.infinitary.devices.remove(id), device?.id ?? "");
       // Mac mini forgets MacBook Pro alone and keeps showing its own first mate.
-      await expect(page.locator("[data-first-mate-switcher]")).toHaveCount(0, { timeout: 30_000 });
+      await expect(ownLine).toBeVisible({ timeout: 30_000 });
       await expect(shownCard(page, "Paint the boathouse")).toBeVisible();
     });
   } finally {

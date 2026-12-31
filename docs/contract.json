@@ -44239,6 +44239,10 @@
               "reach": {
                 "type": "boolean",
                 "const": true
+              },
+              "finds": {
+                "type": "boolean",
+                "const": true
               }
             },
             "additionalProperties": false
@@ -44397,7 +44401,9 @@
                       "no-curl",
                       "controls",
                       "no-link",
-                      "self"
+                      "self",
+                      "organization",
+                      "works-for"
                     ]
                   }
                 ]
@@ -44455,6 +44461,15 @@
                     ]
                   }
                 ]
+              },
+              "home": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "own": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
