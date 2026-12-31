@@ -548,13 +548,13 @@ which may be half done,
 unless the look opens a new conversation (`conversation-restart`),
 which has read no assignment.
 A reviewer that answers a look with a plain report settles nothing and wakes nobody,
-while a verdict it types, a `needs_firstmate` it declares or a high follow-up it files counts as in any turn.
+while a verdict it types, a `needs_firstmate` it declares, a high follow-up it files or a consent card of its own it closes unanswered counts as in any turn.
 The builder's idle ladder reads a reviewer in a quiet turn as idle (`IdleLadder.reviewOpen`),
 so a look never holds back the builder's own nudge.
 A look its provider failed,
 or that an update or a stop cut,
 is dropped rather than sent again past the hour,
-and wakes nobody,
+and wakes nobody unless it closed a consent card of its own unanswered ("A consent card closed unanswered", below),
 while what rode beside it,
 such as the reason its conversation is new,
 stays on the lane for the next turn:
@@ -983,7 +983,8 @@ a review's report that already wakes them lists its filings in that wake instead
 Ongoing work in the personal workspace, whose reports are quiet, is sorted when its turn filed one.
 A normal filing alone never wakes the first mate: the report is sorted as if it filed nothing, a relay already made sends no second wake, and a fix returned to its reviewer sends none.
 Any wake the report makes lists every filing of the turn with its priority and whether it blocks the task (`filedText`).
-A turn that ends with no report, or whose provider failed it, sends no wake; the check below brings such a filing back.
+A turn that ends with no report, or whose provider failed it, sends no wake for what it filed; the check below brings such a filing back.
+A consent card it closed unanswered still wakes them then (the next section).
 
 ### A consent card closed unanswered
 
@@ -996,9 +997,10 @@ The report's sort wakes past every quiet row (`consentClosed`, row 2d) and names
 a program still reads its part's answer,
 and that wake outlives the part's close.
 A turn whose report never reaches the sort tells it on its own (`ReportSorting.wakeUnsorted`):
-one that ended with no report,
-was interrupted or failed,
-and one whose report the app takes itself.
+one that ended with no report, a quiet look included,
+was interrupted, cut by an update or failed,
+one whose report the app takes itself,
+and one whose commit to the personal workspace failed.
 A relay of the same turn that already named the card is not repeated.
 Ongoing work in the personal workspace is sorted when its turn closed one.
 The wake names each card as the crewmate's own withdrawal, and never waits with routine reports (`docs/inbox.md`, "Routine reports ride along").

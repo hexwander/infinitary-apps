@@ -392,7 +392,8 @@ or that an update or a stop of its computer cut,
 acknowledges its own row,
 returns any row that rode beside it to the lane unspent,
 withdraws the `turn-resumed` row an update's pause left to carry it on,
-and wakes nobody,
+and wakes nobody unless it closed its crewmate's own unanswered consent card (`docs/report-sort.md`,
+"A consent card closed unanswered"),
 and the next timed wake meets any failure that still stands.
 A new conversation's reason (`conversation-restart`) rides the look's turn as it rides any other and leaves the task as it was,
 so the look stays quiet,
@@ -1142,7 +1143,9 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   the client's final assistant text,
   never what its earlier messages streamed),
   never an earlier turn's text re-sent - so an empty-text end (job result,
-  card click) wakes nobody and the quiet watchdog covers a stuck turn;
+  card click) wakes nobody and the quiet watchdog covers a stuck turn,
+  unless that turn closed its crewmate's own unanswered consent card (`docs/report-sort.md`,
+  "A consent card closed unanswered");
   a report failing `reportPlausibility.ts` is a failed turn,
   never an outcome.
   Closing a task purges its lane and every wake whose `ref` names it (`InboxStore.purgeTask`, in the close's own transaction via `closeAndPurge`), a wake already in flight for a closed task is acked into a feed line, and a job outliving its task is a feed line; the replays in `tests/fixtures/replay/` pin the counts.

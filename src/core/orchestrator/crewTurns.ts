@@ -761,7 +761,7 @@ export class CrewTurns {
       );
     // A turn the app stopped for its computer's update ends as a pause
     // (`pauseForUpdate`): whatever cut it there is the update, never the
-    // provider, so it fails nothing and wakes nobody.
+    // provider, so it fails nothing and the cut itself wakes nobody.
     const paused = task.turn.takePause();
     // Another computer's update cut the turn there, or this one's own
     // stopped it before its model took it: its words go again. A turn this
