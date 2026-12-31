@@ -762,7 +762,7 @@ extension PhoneJourney {
         waitUntilEnabled(useSaved)
         picture("saved-sign-in-choice"); tapOnPhone(useSaved)
         XCTAssertTrue(cardHeading(saved).waitForAbsence(timeout: 10))
-        undoRunsOut()
+        try await undoRunsOut(closing: saved)
         let accepted = try await home("card-state", method: "GET")
         let savedPast = try XCTUnwrap(accepted["saved"] as? [String: Any])
         XCTAssertEqual((savedPast["ending"] as? [String: Any])?["actionId"] as? String, "saved")
@@ -791,7 +791,7 @@ extension PhoneJourney {
         let keep = app.buttons["card-action-keep"]
         reveal(keep); tapOnPhone(keep)
         XCTAssertTrue(cardHeading(fallback).waitForAbsence(timeout: 10))
-        undoRunsOut()
+        try await undoRunsOut(closing: fallback)
         let result = try await home("card-state", method: "GET")
         let past = try XCTUnwrap(result["fallback"] as? [String: Any])
         let answers = try XCTUnwrap(past["answers"] as? [[String: Any]])

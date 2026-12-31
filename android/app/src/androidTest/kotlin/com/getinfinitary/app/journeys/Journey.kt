@@ -314,10 +314,13 @@ abstract class Journey {
     protected fun exists(selector: BySelector): Boolean = device.hasObject(selector)
 
     /**
-     * Waits out Undo after a tapped choice, Got it or Done has taken its card away: the computer hears the press only as Undo
-     * leaves, 4 seconds on, so what it holds is read after this.
+     * Waits out Undo after a tapped choice, Got it or Done has taken its card away: the press is sent only as Undo
+     * leaves, 4 seconds on. A test that then reads the computer names the card, and this waits until it closed there too.
      */
-    protected fun undoRunsOut() = assertTrue("Undo never ran out\n${dump()}", waitForGone(By.res("swipe-undo")))
+    protected fun undoRunsOut(closing: String? = null) {
+        assertTrue("Undo never ran out\n${dump()}", waitForGone(By.res("swipe-undo")))
+        closing?.let { home("closed-wait", body = it) }
+    }
 
     protected fun tap(selector: BySelector, timeout: Long = WAIT_MS): UiObject2 = tapRedrawn(selector, timeout)
 

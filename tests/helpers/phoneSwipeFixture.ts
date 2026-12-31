@@ -836,6 +836,22 @@ async function seedSwipeDiscardFixture(
 }
 
 /**
+ * Waits until no open or ended card has the title. A tapped choice is sent as Undo leaves, so a phone that reads the home
+ * right then can be a moment early.
+ */
+export async function cardClosed(
+  core: Core,
+  until: (predicate: () => boolean) => Promise<void>,
+  title: string,
+): Promise<{ ok: true }> {
+  const { cards } = core.services.supervisor;
+  await until(
+    () => ![...cards.snapshot(), ...cards.ended.values()].some((card) => card.title === title),
+  );
+  return { ok: true };
+}
+
+/**
  * Handles `POST swipe-decide-fixture`, `POST swipe-deck-order-fixture`, `POST swipe-held-deck-fixture`,
  * `POST swipe-held-arrival`, `POST swipe-held-change`, `POST swipe-plan-fixture`, `GET swipe-plan-critique`,
  * `POST swipe-finding-fixture`, `GET swipe-finding-advice`, `POST swipe-careful-fixture`, `GET swipe-review-presses`,
