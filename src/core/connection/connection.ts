@@ -1064,6 +1064,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       };
       clients.add(client);
       if (!viaDoor && !known.holds(device.id)) cut(client, CONNECTION_CLOSE.unpaired, "unpaired");
+      // Times the round trip while the link is empty (docs/connection.md, "Pacing and liveness").
+      if (ws.extensions) client.out.mark();
       ws.on("close", () => {
         clients.delete(client);
         client.catchUp?.gone();

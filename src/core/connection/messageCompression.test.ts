@@ -119,6 +119,23 @@ describe("what the two sides agree", () => {
     }
   });
 
+  // INF-24860: without it, a click behind the first lists at 36 KB/s waited about 310 ms, against 200 ms uncompressed.
+  it("times the empty link once before any message, only when it compresses", async () => {
+    const at = await home();
+    for (const [dial, pings] of [
+      [dialHome, 1],
+      [olderDevice, 0],
+    ] as const) {
+      const socket = await dial(await at.join());
+      let heard = 0;
+      socket.on("ping", () => heard++);
+      await once(socket, "open");
+      socket.send("no hello");
+      expect((await once(socket, "close"))[0]).toBe(CONNECTION_CLOSE.protocol);
+      expect(heard).toBe(pings);
+    }
+  });
+
   it("stays uncompressed with an older version on either side, and through the local door", async () => {
     const door = `${scratchDir("infinitary-local-door-")}/local-door`;
     const at = await home({ localDoor: door });
