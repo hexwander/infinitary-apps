@@ -67,6 +67,7 @@ class CardsUndoJourney : CardBodyJourney() {
         // 2. The next press sends the waiting one first, and waits itself. Every card is read before, so the flag comes up
         // with its buttons drawn: a card's first drawing can outlast the wait, which then sends the choice with no press.
         read("tap-flag", flag, "card-action-raise")
+        read("tap-horn", horn, "card-action-sound")
         read("tap-slip", slip, "card-action-open-slip")
         read("tap-aside", aside, "card-action-order")
         read("tap-note", note, "note-done")
