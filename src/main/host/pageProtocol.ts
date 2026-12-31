@@ -33,6 +33,7 @@ import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
 import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument";
 import { focusedField } from "./pageField";
 import { answerScript, type Holding, holdPage, newHolding } from "./pageHold";
+import { leaveAsked } from "./pageLeaving";
 import { inputsBesideStill, takeStill, WATCH_QUALITY } from "./pageStill";
 import { cropPng } from "./pngCrop";
 import { POINTER_BUTTONS } from "./pointerArrival";
@@ -122,6 +123,8 @@ export type AskPermission =
  * permission handlers read `has` instead.
  */
 export class AskGrants {
+  /** The guard's function the host answers an ask through, and one window's guard finds another's by: one name for the browser. */
+  readonly answerName = `a${randomUUID().replaceAll("-", "")}`;
   private readonly held = new Set<string>();
   /** Whether the captain holds the browser, so a site his input reaches may write the clipboard. */
   private writing = false;
@@ -321,8 +324,6 @@ export type ProtocolState = {
   /** While the newest picture is not the page's size: its next ask (`keepToSize`), and how many asks went. */
   wrongSize?: { asked: number; cancel: () => void };
   pickerBinding: string;
-  /** The guard's function the host answers an ask through, in the asking document. */
-  answerName: string;
   /** Whether the captain holds the browser, which its documents' clipboard follows. */
   holding: Holding;
   /** Each ask let run or still waiting, by its document's session and number. */
@@ -403,7 +404,6 @@ export function protocolState(
     size: { width: size.width, height: size.height },
     watcher: undefined,
     pickerBinding: `b${randomUUID().replaceAll("-", "")}`,
-    answerName: `a${randomUUID().replaceAll("-", "")}`,
     holding: newHolding(),
     asking: new Map(),
     opened: new Map(),
@@ -465,6 +465,7 @@ export function protocolMessage(
   if (method === "Runtime.bindingCalled" && params.name === state.pickerBinding) {
     const payload = String(params.payload ?? "");
     if (payload === "print" || payload === "color") events.onPicker(payload);
+    else if (payload === "leaving") leaveAsked(page);
     else if (payload === "write") {
       // Counted before the read: on Linux the read runs other work while it
       // waits, which may bring this write's end, and an end counted first
@@ -626,7 +627,7 @@ function answerPage(
   contextId: number,
   sessionId: string | undefined,
 ): Promise<unknown> {
-  const expression = answerScript(state.answerName, state.holding.key, n, allow);
+  const expression = answerScript(page.grants.answerName, state.holding.key, n, allow);
   return page
     .sendTo("Runtime.evaluate", { expression, contextId }, sessionId)
     .catch(() => undefined);
@@ -693,8 +694,7 @@ function pageAsked(
  * A dialog a frame raised (docs/task-browser.md, "A page's dialog"): the
  * page's call waits until the core answers, and the answer goes to the
  * frame that raised it. A dialog that closed first, or a page that is gone,
- * takes no answer; a core that fails answers Cancel, as a page leaving is
- * let go.
+ * takes no answer; a core that fails answers Cancel, or lets a page leave.
  */
 function pageDialog(
   page: ProtocolPage,
