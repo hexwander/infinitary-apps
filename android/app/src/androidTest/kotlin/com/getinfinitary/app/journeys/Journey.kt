@@ -313,6 +313,12 @@ abstract class Journey {
     /** True once something matches, without waiting longer than the app takes to draw. */
     protected fun exists(selector: BySelector): Boolean = device.hasObject(selector)
 
+    /**
+     * Waits out Undo after a tapped choice, Got it or Done has taken its card away: the computer hears the press only as Undo
+     * leaves, 4 seconds on, so what it holds is read after this.
+     */
+    protected fun undoRunsOut() = assertTrue("Undo never ran out\n${dump()}", waitForGone(By.res("swipe-undo")))
+
     protected fun tap(selector: BySelector, timeout: Long = WAIT_MS): UiObject2 = tapRedrawn(selector, timeout)
 
     /** The record's Timeline tab makes the tab strip wider than a 320 dp screen, so it scrolls toward a tab before the tap. */

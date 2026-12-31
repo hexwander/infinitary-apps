@@ -331,6 +331,93 @@ function changeHeldDeckFirst(core: Core): Record<string, string> {
   return { changed: heldDeck.first.title };
 }
 
+/**
+ * The `cards-undo` part's cards, in stack order: a pick to keep, one that leaves with the next press, one changed on the
+ * computer, one put aside, and a note.
+ */
+const tapWait = {
+  berth: { id: "tap-berth", title: "Book the visitor berth" },
+  flag: { id: "tap-flag", title: "Raise the harbour flag" },
+  slip: { id: "tap-slip", title: "Open the slipway" },
+  aside: { id: "tap-aside", title: "Order new mooring lines" },
+  note: { id: "tap-note", title: "The buoy log is in" },
+};
+
+const slipway = (core: Core, body: string) =>
+  core.services.supervisor.addFirstmateCard({
+    ...tapWait.slip,
+    body,
+    actions: [
+      { id: "not-now", label: "Not now", declines: true },
+      { id: "open-slip", label: "Open it", default: true },
+    ],
+  });
+
+/** Five real cards for the `cards-undo` journey part, whose choices, Got it and minus are tapped (#2904, #2781). */
+async function seedTapWaitFixture(core: Core): Promise<Record<string, string>> {
+  await clearPhoneCards(core);
+  const cards = core.services.supervisor;
+  const { berth, flag, slip, aside, note } = tapWait;
+  seededCardIds.set(
+    core,
+    new Map([
+      [
+        berth.id,
+        cards.addFirstmateCard({
+          ...berth,
+          body: `<p>A visiting yacht asks for a berth tonight.</p>
+      <fieldset data-inf-options-only><legend>Berth</legend>
+      <label><input type="radio" required name="berth" value="a"> Berth A</label>
+      <label><input type="radio" required name="berth" value="c"> Berth C</label></fieldset>`,
+          actions: [
+            { id: "not-now", label: "Not now", declines: true },
+            { id: "book-berth", label: "Book it", default: true },
+          ],
+        }),
+      ],
+      [
+        flag.id,
+        cards.addFirstmateCard({
+          ...flag,
+          body: "<p>The harbour opens at noon.</p>",
+          actions: [
+            { id: "not-now", label: "Not now", declines: true },
+            { id: "raise", label: "Raise it", default: true },
+          ],
+        }),
+      ],
+      [slip.id, slipway(core, "<p>The slipway is clear since this morning.</p>")],
+      [
+        aside.id,
+        cards.addFirstmateCard({
+          ...aside,
+          body: "<p>Two lines are worn.</p>",
+          actions: [{ id: "order", label: "Order them", default: true }],
+        }),
+      ],
+      [
+        note.id,
+        cards.addFirstmateCard({
+          ...note,
+          body: "<p>All four buoys reported overnight.</p>",
+          actions: [],
+        }),
+      ],
+    ]),
+  );
+  cards.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  cards.cards.flushBroadcast();
+  return Object.fromEntries(Object.entries(tapWait).map(([name, card]) => [name, card.title]));
+}
+
+/** The slipway card changes on the computer, in place under its id, while the phone holds the choice tapped on it. */
+function changeTapWaitCard(core: Core): Record<string, string> {
+  slipway(core, "<p>A trailer now blocks the slipway.</p>");
+  core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  core.services.supervisor.cards.flushBroadcast();
+  return { changed: tapWait.slip.title };
+}
+
 const planner = {
   id: "phone-planner",
   cardId: "swipe-plan",
@@ -711,7 +798,8 @@ async function seedSwipeDiscardFixture(
  * `POST swipe-held-arrival`, `POST swipe-held-change`, `POST swipe-plan-fixture`, `GET swipe-plan-critique`,
  * `POST swipe-finding-fixture`, `GET swipe-finding-advice`, `POST swipe-careful-fixture`, `GET swipe-review-presses`,
  * `POST swipe-discard-fixture`, `POST swipe-discard-tall-fixture`, `POST swipe-strip-fixture`, `POST swipe-strip-rewrite`,
- * `POST swipe-stopped-note-fixture` and `GET swipe-decide-state` for the `cards-swipe` journey part.
+ * `POST swipe-stopped-note-fixture` and `GET swipe-decide-state` for the `cards-swipe` journey part, and
+ * `POST tap-wait-fixture` and `POST tap-wait-change` for the `cards-undo` part, which reads the same state.
  */
 export async function phoneSwipeCommand(core: Core, route: string): Promise<unknown> {
   if (route === "POST swipe-decide-fixture") {
@@ -723,6 +811,8 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
   if (route === "POST swipe-held-deck-fixture") {
     return await seedSwipeHeldDeckFixture(core);
   }
+  if (route === "POST tap-wait-fixture") return await seedTapWaitFixture(core);
+  if (route === "POST tap-wait-change") return changeTapWaitCard(core);
   if (route === "POST swipe-held-arrival") return raiseHeldDeckArrival(core);
   if (route === "POST swipe-held-change") return changeHeldDeckFirst(core);
   if (route === "POST swipe-discard-fixture")

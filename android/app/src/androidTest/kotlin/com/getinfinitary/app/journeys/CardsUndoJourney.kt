@@ -1,0 +1,155 @@
+package com.getinfinitary.app.journeys
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import com.getinfinitary.kit.PhoneSwipeDecideMotion
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The `cards-undo` part (scripts/android-test-plan.ts), what the iPhone's `testCardPressWaits` checks, for the reports in #2904
+ * and #2781 of a card's button pressed by mistake: with Swipe to decide off, a tapped choice and a tapped Got it wait 4 seconds
+ * with Undo in the count's place before the computer hears them; Undo brings the card back with its pick and its words, and
+ * nothing goes; the next press sends the waiting one first; leaving the app sends it; a card changed on the computer meanwhile
+ * comes back saying why; the minus goes at once; and after the last card Undo stands there alone. The `cards-swipe` part taps a choice with the switch on.
+ *
+ * Data: the disposable test home's cards (tests/helpers/phoneSwipeFixture.ts) and the actions it received.
+ */
+@RunWith(AndroidJUnit4::class)
+class CardsUndoJourney : CardBodyJourney() {
+    @Test fun aPressedChoiceWaitsForUndo() {
+        launchFresh()
+        join()
+        cardTitle("Your phone is reading your Mac")
+        val fixture = home("tap-wait-fixture")
+        val berth = fixture.getString("berth")
+        val flag = fixture.getString("flag")
+        val slip = fixture.getString("slip")
+        val aside = fixture.getString("aside")
+        val note = fixture.getString("note")
+
+        // 1. Undo: a tapped choice takes its card away at once and waits; Undo brings it back with its pick and its words.
+        showCard(berth)
+        waitForShownBodyRevealed()
+        CardNodes.reveal(device) { CardNodes.read(instrumentation).firstOrNull { it.label == "Berth C" }?.bounds }
+        requireVisible(By.text("Berth C"), "the question's second option").tapWhenStill()
+        picked()
+        val words = "Near the fuel dock"
+        CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-reply") }
+        tap(By.res("card-reply"))
+        assertTrue("No keyboard came for the card's field\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) != null })
+        device.executeShellCommand("input text ${words.replace(" ", "%s")}")
+        tap(By.res("hide-keyboard"))
+        assertTrue("The keyboard stayed up\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) == null })
+        picture("tap-undo-before")
+        press("card-action-book-berth")
+        assertTrue("Undo names the choice\n${dump()}", requireVisible(UNDO, "Undo after a tapped choice").contentDescription.endsWith("Book it"))
+        requireVisible(By.res("card-title").text(flag), "the next card, up at once", 1_000)
+        picture("tap-undo-waiting")
+        tap(UNDO)
+        requireVisible(By.res("card-title").text(berth), "the card Undo brought back")
+        assertTrue("Undo leaves once pressed\n${dump()}", waitForGone(UNDO))
+        CardNodes.staysTrue(HOLD_PAST_MS, "The choice Undo took back reached the computer") {
+            val state = tapState()
+            "tap-berth" in state.open && state.sent["tap-berth"] == null
+        }
+        waitForShownBodyRevealed()
+        picked()
+        CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-reply") }
+        assertEquals("Undo keeps the words typed on the card\n${dump()}", words, requireVisible(By.res("card-reply"), "the card's field").text)
+        picture("tap-undo-back")
+
+        // 2. The next press sends the waiting one first, and waits itself.
+        press("card-action-book-berth")
+        requireVisible(By.res("card-title").text(flag), "the card after the berth")
+        waitForShownBodyRevealed()
+        press("card-action-raise")
+        waitForSent("tap-berth", "book-berth")
+        assertTrue("Undo names the newer choice\n${dump()}", requireVisible(UNDO, "Undo after the next press").contentDescription.endsWith("Raise it"))
+
+        // 3. Leaving the app sends the waiting choice.
+        device.pressHome()
+        waitForStop()
+        waitForSent("tap-flag", "raise")
+        bringBack()
+        reach()
+        requireAbsent(UNDO, "A choice that went offers no Undo")
+
+        // 4. A card changed on the computer while its choice waits comes back, says why and sends nothing.
+        showCard(slip)
+        waitForShownBodyRevealed()
+        press("card-action-open-slip")
+        requireVisible(UNDO, "Undo after the slipway's choice")
+        home("tap-wait-change")
+        assertEquals("Not sent: the card changed", requireVisible(By.res("swipe-not-sent"), "the line saying the changed card was not sent").text)
+        requireVisible(By.res("card-title").text(slip), "the changed card, back")
+        requireAbsent(UNDO, "A dropped choice takes its Undo away")
+        picture("tap-undo-changed")
+        CardNodes.staysTrue(HOLD_PAST_MS, "The choice of the changed card reached the computer") {
+            val state = tapState()
+            "tap-slip" in state.open && state.sent["tap-slip"] == null
+        }
+
+        // 5. The minus goes at once, with no Undo.
+        showCard(aside)
+        waitForShownBodyRevealed()
+        press("card-aside")
+        assertTrue("The minus takes the card away\n${dump()}", waitForGone(By.res("card-title").text(aside)))
+        requireAbsent(UNDO, "Put aside answers nothing, so it has no Undo")
+        waitForState("the card put aside on the computer") { "tap-aside" in it.aside }
+
+        // 6. After the last card, a waiting Got it leaves Undo alone in the count's place, and Undo brings the note back.
+        showCard(slip)
+        waitForShownBodyRevealed()
+        press("card-action-not-now")
+        waitForSent("tap-slip", "not-now")
+        requireVisible(By.res("card-title").text(note), "the last card")
+        waitForShownBodyRevealed()
+        press("note-done")
+        assertTrue("Got it takes the note away at once\n${dump()}", waitForGone(By.res("card-title").text(note)))
+        requireVisible(UNDO, "Undo alone after the last card")
+        requireAbsent(By.res("card-pager-count"), "With no card left there is no count")
+        picture("tap-undo-alone")
+        tap(UNDO)
+        requireVisible(By.res("card-title").text(note), "the last card, brought back")
+        CardNodes.staysTrue(HOLD_PAST_MS, "The Got it Undo took back reached the computer") { "tap-note" in tapState().open }
+        waitForShownBodyRevealed()
+        press("note-done")
+        waitForState("Got it closing the note once it goes") { "tap-note" !in it.open && "tap-note" !in it.aside }
+        assertTrue("Undo leaves once the choice goes\n${dump()}", waitForGone(UNDO))
+    }
+
+    private fun press(tag: String) {
+        CardNodes.reveal(device) { CardNodes.bounds(instrumentation, tag) }
+        tap(By.res(tag).enabled(true))
+    }
+
+    /** The body's radio reports no checked state to UiAutomator, so the card's own count of answers shows the pick. */
+    private fun picked() = eventually("The card never counted its pick") { device.hasObject(By.res("card-answers").hasDescendant(By.textStartsWith("1 of 1 picked"))) }
+
+    private class TapState(val open: List<String>, val aside: List<String>, val sent: Map<String, String>)
+
+    private fun tapState(): TapState {
+        val raw = home("swipe-decide-state", method = "GET")
+        fun list(array: JSONArray?) = array?.let { List(it.length()) { at -> it.getString(at) } }.orEmpty()
+        val past = raw.getJSONObject("pastActions")
+        val sent = past.keys().asSequence().filter { !past.getJSONObject(it).isNull("actionId") }.associateWith { past.getJSONObject(it).getString("actionId") }
+        return TapState(list(raw.optJSONArray("openIds")), list(raw.optJSONArray("minimizedIds")), sent)
+    }
+
+    private fun waitForState(what: String, test: (TapState) -> Boolean) {
+        if (!CardNodes.waitUntil(WAIT_MS) { test(tapState()) }) fail("Never happened: $what\n${dump()}")
+    }
+
+    private fun waitForSent(card: String, action: String) = waitForState("the computer recording $action on $card") { it.sent[card] == action }
+
+    private companion object {
+        val UNDO: BySelector = By.res("swipe-undo")
+        const val HOLD_PAST_MS = PhoneSwipeDecideMotion.UNDO_HOLD_MS + 500L
+    }
+}

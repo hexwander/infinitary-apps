@@ -266,13 +266,30 @@ class PhoneHome(
     /** True while the first screen shows over a kept computer, so it offers Cancel and no sample. */
     val adding: Boolean get() = _screen.value == Screen.Join && _kept.value.shown != null
 
+    /** The sessions turned from whose held choice is still on its way. */
+    private val going = mutableMapOf<PhoneSession, Job>()
+
+    /**
+     * Stops the session of a computer the phone turns from, once the choice Undo still held there went, as the desktop's
+     * windows do (primitives/predicted-changes.md, "The wait before a send"): the computer has 2 seconds to answer.
+     */
+    private fun letGo(session: PhoneSession) {
+        val sending = session.sendsHeld?.invoke() ?: run { session.stop(); return }
+        going[session] = scope.launch {
+            withTimeoutOrNull(2_000) { sending.join() }
+            going.remove(session)
+            session.stop()
+        }
+    }
+
     /**
      * Shows the kept computer's session, made the first time it shows, and lets go of the one shown before: its
      * connection closes, and its drafts and cards wait in its session for the next time it shows.
      */
     private fun open(mac: JoinedMac) {
-        (_screen.value as? Screen.Joined)?.session?.takeIf { it.mac.value.pin != mac.pin }?.let { it.stop(); alerts?.pushes?.left() }
+        (_screen.value as? Screen.Joined)?.session?.takeIf { it.mac.value.pin != mac.pin }?.let { letGo(it); alerts?.pushes?.left() }
         val session = sessions.getOrPut(mac.pin) { session(mac) }
+        going.remove(session)?.cancel()
         // A sign-in waiting on another computer ends with that computer's connection.
         if (google?.first !== session) closeGoogle()
         _screen.value = Screen.Joined(session)
@@ -476,7 +493,7 @@ class PhoneHome(
     /** Leaving returns to the first screen; the sample's answers and messages go with it. */
     fun leaveSample() {
         val session = (_screen.value as? Screen.Joined)?.session?.takeIf { it.isSample } ?: return
-        session.stop()
+        letGo(session)
         _screen.value = Screen.Join
     }
 
@@ -489,7 +506,7 @@ class PhoneHome(
 
     /** The first screen over the shown computer: its connection closes until Cancel or a switch shows it again. */
     private fun toFirstScreen() {
-        (_screen.value as? Screen.Joined)?.session?.stop()
+        (_screen.value as? Screen.Joined)?.session?.let(::letGo)
         _screen.value = Screen.Join
     }
 
@@ -595,6 +612,8 @@ class PhoneHome(
         leaving = session
         scope.launch {
             try {
+                // A choice still held for Undo goes while this phone is still paired.
+                session.sendsHeld?.invoke()?.join()
                 session.leave()
                 forget(session.mac.value.pin)
             } catch (error: CancellationException) {
