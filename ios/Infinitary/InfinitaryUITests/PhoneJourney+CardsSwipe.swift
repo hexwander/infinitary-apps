@@ -596,7 +596,7 @@ extension PhoneJourney {
         XCTAssertEqual(picked[card] as? String, kind, "The card's draft must hold the pick: \(picked)")
     }
 
-    private enum MenuOpening { case chevron, hold, keys }
+    enum MenuOpening { case chevron, hold, keys }
 
     /// Picks the computer's model on a review button's menu, opened from its chevron, by holding its words or, on an iPad,
     /// with Option-Command-2, and waits until the button names it.
