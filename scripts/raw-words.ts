@@ -1020,7 +1020,9 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/workspace/projectLocator.ts": 9,
   "src/core/workspace/projectPage.ts": 9,
   "src/core/workspace/projectSetups.ts": 15,
-  "src/core/workspace/repoRegistry.ts": 28,
+  "src/core/workspace/repoRegistry.ts": 24,
+  // Split out of repoRegistry.ts with the words it held.
+  "src/core/workspace/repoSetup.ts": 4,
   "src/core/workspace/repositoryMove.ts": 1,
   "src/core/workspace/taskBranches.ts": 11,
   "src/core/workspace/workMove.ts": 12,

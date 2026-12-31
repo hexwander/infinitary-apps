@@ -423,6 +423,45 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
+    // These journeys reach the project registry through what imports it, and adding a project only
+    // one import further than rule 14 reads (docs/testing/repo-registry-owners.md).
+    paths: ["src/core/workspace/repoSetup.ts"],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "asked-answer.spec.ts",
+      "batch-panel-controls.spec.ts",
+      "card-action-feedback.spec.ts",
+      "closing-note.spec.ts",
+      "knowledge-direction-links.spec.ts",
+      "memory-limit.spec.ts",
+      "project-setup-card.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "sequences.spec.ts",
+      "silence-guard.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // Adding a project reads these, one import further from the journeys that import the registry.
+    paths: [
+      "src/core/workspace/clone.ts",
+      "src/core/workspace/firstCommit.ts",
+      "src/core/workspace/folderArrivals.ts",
+      "src/core/workspace/heldReads.ts",
+    ],
+    specs: [
+      "batch-panel-restart.spec.ts",
+      "batch-start-from-fit.spec.ts",
+      "project-folder-follow.spec.ts",
+    ],
+    request: true,
+  },
+  {
     // These journeys seed their record through the card stack, whose stage view reads these.
     paths: [
       "src/core/orchestrator/cardProjects.ts",
