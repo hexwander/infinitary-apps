@@ -319,7 +319,7 @@ Every page answer opens with a short facts block: the page's title and address, 
 An action says whether the page stayed or changed; notices follow the facts, then the outline window or changed lines.
 Refusals without a page read, captures and closing the browser keep their own answers, and a refusal is typed (`BrowserAnswer.refused`), so the command prints it as an error.
 
-The outline is the browser's own accessibility tree folded into one line per heading, piece of text and control (`outlinePage`, `src/core/browser/outline.ts`).
+The outline is the browser's own accessibility tree folded into one line per heading, piece of text, control and row a page makes clickable (`outlinePage`, `src/core/browser/outline.ts`).
 A control the crewmate can use carries a ref such as `g3:e5`, which names its page's book (`g3`) as well as the control (`e5`); the same element keeps its ref until the page moves to a new address, including a move that does not load a new document.
 Each new document, each second page, and every page once the captain hands the browser back starts a new book (`RefBook`), numbered after every book its task's browsers have had in this run, and a book takes its number when a read first names a ref from it.
 The numbers start again when the app starts, by which time every browser has closed.
@@ -327,6 +327,40 @@ A ref is used only on the page whose book gave it, so an old ref never lands on 
 One from a page that moved or closed, from the other page, from before the captain handed the browser back, or from a browser the task had before is refused in words saying which, and so is a bare `e5` (`refusedRefWords`); nothing reaches the page.
 A label read just before its control folds into the control's line, a field's value is shown, and a password field's value never is; once the captain has handed the page back, neither is text the crewmate did not type, nor a key in a format a service issues, nor words shaped like a key ("A signed-in page").
 A line shows up to 2,000 characters.
+
+A page often makes a row, a card or an icon clickable without calling it a button or a link, and the accessibility tree says nothing of it.
+The host's page snapshot does (`src/core/browser/clickable.ts`): the outermost element that shows the hand pointer, and any element with a click listener of its own.
+Such an element reads as one line, `clickable "Morning $120" [g3:e7]`, with the words in it that belong to no control.
+A control,
+a frame,
+a named group,
+a field,
+a hidden key or another clickable part inside it keeps a line of its own beneath it,
+and a part of a control that a click on the control's middle would miss,
+such as the cross on a tab,
+gets a line beneath the control's.
+A heading or a picture that is itself clickable, and a dialog or a table that shows the hand, keeps its role and name and gains the ref.
+Where the tree has no node for such an element, such as a `span`, the host puts one around the words it holds (`applyClickable`).
+What only looks clickable gets a ref too, whose click does nothing.
+
+These get no such line and read as they would without it:
+
+- the page itself, `main`, a frame, and an element that covers more than half of the page or the whole window, since a page's own code often listens there for every click;
+- an element that only listens,
+  with no hand,
+  around several things:
+  lines one under another,
+  a table,
+  a list,
+  a form or a dialog;
+  one item of a list or one row of a table is one thing,
+  however many lines it has;
+- an element that takes no clicks (`pointer-events: none`), or is hidden from screen readers;
+- a label whose field can be clicked, and a wrapper that shows only one control or row as large as itself;
+- a part one writes in.
+
+A page can also listen for a row's click far above the row, with nothing on the row to tell of it, so each line `snapshot --find` names gets a ref, plain text included.
+
 Outside a control, a line whose own words read `[key hidden]` names a ref too, so the crewmate can point `infinitary-secrets-axi bring` at the key ("A signed-in page").
 A longer passage is marked cut short and names a ref, and `infinitary-browser-axi snapshot` with that ref reads it in full, up to 80,000 characters, still hiding a password and, once the captain has held the page, text the crewmate did not type and a key, in a known format or shaped like one.
 A wait for words, and a search, read the whole passage, not only the cut line.
@@ -676,6 +710,20 @@ These observations do not retry a request or change the connection guard, final-
 The command still exposes no page script execution.
 
 ## Input actions
+
+A click is a real press of the pointer, at the middle of a control.
+On anything that may hold a control - a row,
+a heading,
+a found line of text,
+a control with another inside it - the host finds a point that is the element's own (`clearPoint`,
+`src/main/host/pageElements.ts`):
+the middle of its own words first,
+then other places on it.
+The browser's own hit test says what each point would press, so a click never lands on a control, a label, a frame or another row inside the element, nor on something drawn over it.
+The host moves the pointer there and looks again before the press, since a page may show a button only once the pointer is over its row, and tries up to four points.
+With no such point the click is refused, saying to use a ref inside the element or to close what is over it.
+A page that shows a control later than that, after a delay of its own, can still put it under the pointer.
+`drag` takes hold of its source at such a point too.
 
 `hover` moves the pointer onto the element a ref names, without clicking.
 `drag` names the source and then the destination; both refs must belong to the current page, and both elements must fit in the viewport together.
@@ -2280,6 +2328,8 @@ and the protocol attached to the frame alone.
 On Linux it also waits until the browser has slowed the hidden page.
 It then drags in a list on the page and in one inside a frame from another site.
 Each item lands, and the drag waits for no frame at each move.
+It also clicks three rows only the page's own script makes clickable, two of them around a button and around another site's frame, and the button itself:
+each click reaches what its ref names (`tests/helpers/clickableRowsSite.ts`, outside issue #2065).
 Its second journey picks options from scrolled,
 closed,
 framed and native lists,
@@ -2288,6 +2338,15 @@ refuses a label held only by a list that another list controls,
 leaves a picked option of a list that takes several picked,
 stops a pick when the press that opens its list moves the page,
 and checks each refusal leaves the page unchanged.
+`taskBrowserRows.windows.integration.test.ts` (`src/main/host/`) clicks the same rows on Windows in a bare Electron,
+and `chromeRows.integration.test.ts` (`src/main/host/chrome/`) in the computer's own Chrome and Edge, on every system.
+`clickable.test.ts` holds which lines of a page get a ref, over one recorded from the engine (`tests/fixtures/clickable-rows/reading.json`).
+`clickable.bounded.test.ts` checks every page of up to four pieces, each a holder, a clickable part, a field, a key or a human check:
+all its words are read, no typed text or key is, each clickable part with words has a ref, and each ref in or around a human check carries that check.
+`taskBrowsers.rows.test.ts` holds a row's click aimed clear of its controls and refused where they leave no room,
+a human check's row refused, a long row read past its cut, a hidden key's own ref, and a found line's ref.
+`pageElements.bounded.test.ts` (`src/main/host/`) checks where a row's click lands for every kind of part over any one or two blocks of the row:
+on the row alone, and refused only where nothing of it is clear.
 `offscreenInput.test.ts` holds the input on a page drawn offscreen, through the host's own routing against a stand-in protocol.
 Every list of up to three inputs reaches the page in the order given, each in the document under it and a drag in the one it began in, whatever order the browser answers in.
 A click in a frame lands at the same place inside it across 1,000 generated moved, turned, slanted, scaled and flipped frames.
