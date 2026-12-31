@@ -126,7 +126,7 @@ describe("a click answered ahead of the lists still on their way", () => {
 // Issue #879: a controlling computer wrote a whole file at once, so its ping waited behind it, nothing came back for
 // longer than a ping, and it cut its own link: "The connection to the other computer went mid-request."
 describe("a file sent over a slow upload", () => {
-  // 1 MiB of base64 at 512 KiB a second takes about two seconds: eight pings, and four of the home's heartbeats.
+  // 1 MiB of base64 at 512 KiB a second takes about a second and a half once packed: six pings, and three of the home's heartbeats.
   it("arrives whole on one connection, though it takes many pings to send", async () => {
     const at = await home({ heartbeatMs: 500 });
     const link = await slowLink(at.at, 512 * 1024, 512 * 1024);

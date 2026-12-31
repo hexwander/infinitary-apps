@@ -159,8 +159,13 @@ describe("messages of every length and content", () => {
   const SEED = 24860;
   const RUNS = Number(process.env.COMPRESSION_RUNS ?? 6);
   const MESSAGES = 14;
-  /** Around the compression threshold, a piece each way, a phone's part and well past them. */
-  const EDGES = [0, 1, 1_023, 1_024, 1_025, 4_095, 4_096, 4_097, 16_384, 16_385, 70_000, 260_000];
+  /**
+   * Every length for 150 bytes, sent on each connection: a message carries its text in up to 100 bytes of its own, and
+   * alone from a bare home, so whole messages fall just below, at and just above the compression threshold.
+   */
+  const ACROSS_THRESHOLD = Array.from({ length: 150 }, (_, n) => denseText(880 + n));
+  /** Around a piece each way, a phone's part and well past them. */
+  const EDGES = [0, 1, 4_095, 4_096, 4_097, 16_384, 16_385, 70_000, 260_000];
   const WORDS = ["tide ", "€", "😀", "é", "\n", '"', "\\", "\u0001", "</p><p>", "mooring "];
 
   function text(next: () => number): string {
@@ -185,8 +190,8 @@ describe("messages of every length and content", () => {
     async ({ near, far }) => {
       const next = seededRandom(SEED);
       for (let run = 0; run < RUNS; run++) {
-        const up = Array.from({ length: MESSAGES }, () => text(next));
-        const down = Array.from({ length: MESSAGES }, () => text(next));
+        const up = [...ACROSS_THRESHOLD, ...Array.from({ length: MESSAGES }, () => text(next))];
+        const down = [...ACROSS_THRESHOLD, ...Array.from({ length: MESSAGES }, () => text(next))];
         const why = `seed ${SEED}, run ${run}`;
         if (far === "older") {
           const end = await bareHome(false);
@@ -201,7 +206,7 @@ describe("messages of every length and content", () => {
           const out = new Outbox(socket, DEVICE_PACING);
           for (const one of up) out.send(one);
           for (const one of down) other.send(one);
-          await expect.poll(() => heardUp.length + heardDown.length).toBe(2 * MESSAGES);
+          await expect.poll(() => heardUp.length + heardDown.length).toBe(up.length + down.length);
           expect(
             heardUp.every((one, n) => one === up[n]),
             why,
@@ -246,7 +251,7 @@ describe("messages of every length and content", () => {
             .map(({ payload }) => (payload as { text: string }).text);
         await expect
           .poll(() => heardUp().length + heardDown().length, { timeout: 10_000 })
-          .toBe(2 * MESSAGES);
+          .toBe(up.length + down.length);
         expect(
           heardUp().every((one, n) => one === up[n]),
           why,

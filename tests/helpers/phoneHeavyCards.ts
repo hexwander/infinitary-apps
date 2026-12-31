@@ -13,8 +13,6 @@ export type HeavyCardsHome = {
   until: (predicate: () => boolean) => Promise<void>;
 };
 
-const answerBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value) ?? "null");
-
 /**
  * What a frame takes of the link to a phone, whose system's own socket agrees
  * on compression: its parts, each packed alone. A check sizes its link by it.
@@ -137,14 +135,15 @@ export function phoneHeavyCards(core: Core, home: HeavyCardsHome) {
           awayCards.splice(awayCards.indexOf(card), 1);
           archive = undefined;
           // The home sends only the cards that changed, and a card gone is no more than its id left out. So an open
-          // `heavy-card` is written anew in the same turn, and one push carries both; it is as long as the list the
-          // check sized its link from, whatever other cards the checks sharing this home left in that list.
+          // `heavy-card` is written anew in the same turn, and one push carries both; it takes as
+          // much of the link as the list the check sized it from, whatever other cards the checks sharing this home left
+          // in that list: `denseText` packs to about three quarters of its length.
           const left = (await core.dispatch("inf:cards:list", [])).filter(({ id }) => id !== card);
           // Withdrawn by its author, unseen, so it leaves the list: `inf:cards:close` only puts a card aside, and the
           // list would still carry its megabyte.
           core.services.supervisor.closeCard(card, { kind: "firstmate" }, "Weak link test");
           if (log && awayCards.includes(log))
-            seasonsLog(answerBytes(left), "<p>Season closed.</p>");
+            seasonsLog(Math.ceil((answerCrossing(left) * 4) / 3), "<p>Season closed.</p>");
           return { ok: true };
         }
         default:
