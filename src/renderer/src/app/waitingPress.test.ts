@@ -6,7 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNDO_MS } from "./pressWait";
 import { listRests, stackOf } from "./stack";
 import { useShellStore } from "./store";
-import { card, DECIDE, resetShell, settle, throughDoor, viewOfOlderHome } from "./storeTestKit";
+import {
+  card,
+  DECIDE,
+  picture,
+  resetShell,
+  settle,
+  throughDoor,
+  viewOfOlderHome,
+} from "./storeTestKit";
 import { holdsUnsentWords } from "./unsentWords";
 import { followWaitingPress } from "./waitingPress";
 
@@ -367,6 +375,61 @@ describe("a waiting press that can no longer be sent", () => {
     });
     await pass(UNDO_MS);
     expect(sent).toEqual([]);
+  });
+
+  // Outside issue #2901: what a press carried is never lost with its question, nor left to the next one.
+  it.each([
+    { press: "choice", after: "its card is gone", now: [] },
+    {
+      press: "choice",
+      after: "its card asks another question",
+      now: [plan("first", { lifecycleId: "life-again", offerId: "offer-again" })],
+    },
+    { press: "note's button", after: "its card is gone", now: [] },
+    {
+      press: "note's button",
+      after: "its card asks another question",
+      now: [plan("first", { lifecycleId: "life-again", offerId: "offer-again" })],
+    },
+  ])("gives what a $press carried to the message box once $after", async ({ press, now }) => {
+    const shot = picture("c2hvdA==");
+    state().setReplyDraft("first", WORDS);
+    state().attachReplyImages("first", [shot]);
+    const pressed =
+      press === "choice"
+        ? state().actOnCard("first", "go", "chrome", undefined, async () => undefined)
+        : state().pressNote("first");
+    await settle();
+    expect(state().waitingPress).not.toBeNull();
+    state().applyCards([...now, plan("second")]);
+    await pressed;
+    expect(state().inputText).toBe(WORDS);
+    expect(state().attachments).toEqual([shot]);
+    expect(state().replyDrafts.first).toBeUndefined();
+    expect(state().replyImages.first).toBeUndefined();
+    expect(state().cardActionErrors.first).toBeUndefined();
+    expect(state().pressNotice).toEqual({ card: null, words: m.phoneCardsSwipeNotSentClosed() });
+    expect(holdsUnsentWords(state())).toBe(true);
+    await pass(2 * UNDO_MS);
+    expect(sent).toEqual([]);
+  });
+
+  it("gives its words to the message box when refused after the wait with its card gone", async () => {
+    const refusal = "This card closed before your answer arrived.";
+    Object.assign(window.infinitary.cards, {
+      act: async () => {
+        state().applyCards([plan("second")]);
+        return { refusal };
+      },
+    });
+    state().setReplyDraft("first", WORDS);
+    const pressed = state().actOnCard("first", "go", "chrome", undefined, async () => undefined);
+    await settle();
+    await pass(UNDO_MS);
+    await pressed;
+    expect(state().inputText).toBe(WORDS);
+    expect(state().pressNotice).toEqual({ card: null, words: refusal });
+    expect(state().awaitedPresses).toEqual([]);
   });
 
   it("is dropped when the link goes, and not sent once it is back", async () => {

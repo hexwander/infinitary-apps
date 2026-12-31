@@ -103,7 +103,9 @@ It ends one way, once:
 - **Dropped**:
   the link to the first mate's computer went, however briefly,
   or a list shows the card revised, ended, closed or gone.
-  It is never sent later, and the card says why; the line above the message box does when the card is gone.
+  It is never sent later, and the card says why.
+  When the question it answered is gone, the window's one line does,
+  and what the press carried goes to the message box, as for a refusal (`refusedPress.ts`).
 
 The press keeps the version of the card it was made on, and the first mate's computer checks it at the send as it does any press.
 The time stands still while the pointer or the keyboard is on Undo.

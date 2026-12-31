@@ -284,22 +284,23 @@ const pressedCard = (card: Card, mounted: CardMount | undefined): WaitCard => {
 };
 
 /**
- * Holds a press for Undo and answers with its request once that has left, or with nothing once it
- * was taken back or dropped. A press the window draws nothing of leaves at once. The request is
- * handed over inside an object, since a promise answered with a promise would wait for it.
+ * Holds a press for Undo and answers with its request once that has left, or, once it was taken
+ * back or dropped, with why it was not sent where no card is left to say so. A press the window
+ * draws nothing of leaves at once. The request is handed over inside an object, since a promise
+ * answered with a promise would wait for it.
  */
 function onceSent<T>(
   get: ShellGet,
   press: Omit<PressHold, "send" | "ended">,
   send: () => Promise<T>,
-): Promise<{ sending: Promise<T> } | undefined> {
+): Promise<{ sending: Promise<T> } | { sending?: never; gone: string | undefined }> {
   return new Promise((resolve) => {
     const go = () => {
       const sending = send();
       resolve({ sending });
       return sending;
     };
-    if (get().holdPress({ ...press, send: go, ended: () => resolve(undefined) })) return;
+    if (get().holdPress({ ...press, send: go, ended: (gone) => resolve({ gone }) })) return;
     get().pressGoesNow(press.card.id);
     void go();
   });
@@ -424,6 +425,20 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
     }));
     if (held) forgetMarked(cardId, []);
     return true;
+  };
+  /**
+   * Gives back what a press dropped before its send carried, as a refusal gives it back. Its card's
+   * field still holds that, and would hand it to the question asked since.
+   */
+  const droppedAway = async (
+    cardId: string,
+    opening: string | undefined,
+    press: Parameters<typeof refusedAway>[2],
+    why: string,
+  ): Promise<void> => {
+    if (press.held) takeHeld(cardId);
+    const away = await refusedAway(cardId, opening, press, why);
+    if (press.held && !away) restoreHeld(cardId, press.held);
   };
   /**
    * A marked picture weighs what it is drawn to, known only once drawn, and the home may have
@@ -711,7 +726,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
           );
         let sending: ReturnType<typeof send>;
         if (waits && chosen) {
-          const gone = await onceSent(
+          const outcome = await onceSent(
             get,
             {
               card: pressedCard(offered, mounted),
@@ -724,8 +739,19 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
               return send();
             },
           );
-          if (!gone) return;
-          sending = gone.sending;
+          if (!outcome.sending) {
+            if (outcome.gone !== undefined) {
+              const carried = { words, held, marked, answers: sentAnswers };
+              await droppedAway(
+                cardId,
+                opening,
+                { ...carried, questions: submission.questions },
+                outcome.gone,
+              );
+            }
+            return;
+          }
+          sending = outcome.sending;
         } else {
           get().pressGoesNow(cardId);
           sending = send();
@@ -950,7 +976,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         const carried = held && marked ? await carriedOf(marked, held) : undefined;
         const words = answers.length > 0 || carried ? { answers, ...carried } : undefined;
         const submission = submissionFor(mounted, input);
-        const left = await onceSent(
+        const outcome = await onceSent(
           get,
           {
             card: card ? pressedCard(card, mounted) : { id: cardId },
@@ -968,8 +994,12 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
             );
           },
         );
-        if (!left) return;
-        const pressed = await left.sending;
+        if (!outcome.sending) {
+          if (outcome.gone !== undefined)
+            await droppedAway(cardId, opening, { words: typed, held, marked }, outcome.gone);
+          return;
+        }
+        const pressed = await outcome.sending;
         if ("lost" in pressed) return;
         if (held) forgetMarked(cardId, []);
         if (answers.length > 0) set((s) => ({ replyDrafts: withoutKey(s.replyDrafts, cardId) }));

@@ -25,6 +25,7 @@ import {
   type ThreadLine,
 } from "./pressLedger";
 import {
+  type DropReason,
   stepWait,
   type WaitCard,
   type WaitEvent,
@@ -107,8 +108,8 @@ export type PressHold = {
   label: string;
   /** Sends it, within its own call: a closing page has no later turn. */
   send: () => Promise<unknown>;
-  /** It was taken back or dropped, and is never sent. */
-  ended: () => void;
+  /** It was taken back or dropped, and is never sent; `gone` says why when its question no longer stands. */
+  ended: (gone?: string) => void;
 };
 
 type Held = PressHold & {
@@ -485,18 +486,26 @@ export function predictionSlice(
   };
 
   /** A dropped press's card is back already, with the list or the link's word that ended it. */
-  const sayDropped = (hold: Held, why: "changed" | "closed" | "unreachable"): void => {
-    const { id } = hold.card;
+  const endDropped = (hold: Held, why: DropReason): void => {
+    if (why === "forgotten") {
+      hold.ended();
+      return;
+    }
+    const { id, lifecycle } = hold.card;
     const words =
       why === "changed"
         ? m.phoneCardsSwipeNotSentChanged()
         : why === "closed"
           ? m.phoneCardsSwipeNotSentClosed()
           : linkLostWords(get().thisMac);
-    if (!homeCardsOf(get()).some((card) => card.id === id)) {
+    const now = homeCardsOf(get()).find((card) => card.id === id);
+    // Another question under the same id is not what was pressed, so it says nothing of the press.
+    if (!now || (lifecycle !== undefined && now.lifecycleId !== lifecycle)) {
       set({ pressNotice: { card: null, words } });
+      hold.ended(words);
       return;
     }
+    hold.ended();
     set((s) => ({ cardActionErrors: { ...s.cardActionErrors, [id]: words } }));
     if (!stackOf(get()).some((entry) => entry.id === id)) return;
     if (pressesSoFar() === hold.pressesThen) get().focusCard(id, hold.pressesThen);
@@ -512,8 +521,7 @@ export function predictionSlice(
       else if (one.do === "back") undoHeld(hold);
       else {
         advance({ kind: "released", id: hold.id, end: "dropped" });
-        hold.ended();
-        if (one.why !== "forgotten") sayDropped(hold, one.why);
+        endDropped(hold, one.why);
       }
     }
     return sent;
@@ -637,8 +645,7 @@ export function predictionSlice(
         { cards },
         { kind: "released", id: hold.id, end: "dropped" },
       );
-      hold.ended();
-      if (dropped.why !== "forgotten") sayDropped(hold, dropped.why);
+      endDropped(hold, dropped.why);
     },
     applyThread: (cardId, messages, reading) =>
       advance({ kind: "heard", reading }, { thread: { cardId, messages } }),
