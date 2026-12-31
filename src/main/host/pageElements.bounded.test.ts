@@ -230,7 +230,7 @@ it.each([
     grants: new AskGrants(),
     alive: () => true,
     url: () => "https://shop.example/",
-    clipboard: { readText: () => "", keep: () => {}, clear: () => {}, empty: () => true },
+    clipboard: { readText: () => "", keep: () => undefined, clear: () => {}, empty: () => true },
   };
   const { drag } = protocolCommands(page, protocolState(page, { width: 1280, height: 800 }));
   expect(await drag(ROW + 1, elements.length, { clear: true })).toBe(dragged);

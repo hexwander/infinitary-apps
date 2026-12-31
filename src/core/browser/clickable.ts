@@ -578,9 +578,10 @@ function withMissing(
   const byTarget = new Map<number, BrowserNode>();
   for (const node of nodes)
     if (node.target !== undefined && !byTarget.has(node.target)) byTarget.set(node.target, node);
-  const added = new Map<Missing, { node: BrowserNode; under: BrowserNode }>();
-  const add = (each: Missing, under: BrowserNode): BrowserNode => {
-    const node: BrowserNode = {
+  type Added = BrowserNode & { childIds: string[] };
+  const added = new Map<Missing, { node: Added; under: BrowserNode }>();
+  const add = (each: Missing, under: BrowserNode): Added => {
+    const node: Added = {
       id: `${under.id}:row${each.target}`,
       role: "generic",
       name: "",
@@ -637,12 +638,12 @@ function withMissing(
     else wordless.set(under, [icon]);
   }
   for (const [under, waiting] of wordless) {
-    under.childIds = under.childIds.flatMap((id) => {
+    const placed = under.childIds.flatMap((id) => {
       const place = placeOf(id) ?? -1;
       const first = waiting.findIndex((icon) => (placeOf(icon) ?? 0) > place);
       return [...waiting.splice(0, first < 0 ? waiting.length : first), id];
     });
-    under.childIds.push(...waiting);
+    under.childIds = [...placed, ...waiting];
   }
   return [...nodes, ...[...added.values()].map((each) => each.node)];
 }
