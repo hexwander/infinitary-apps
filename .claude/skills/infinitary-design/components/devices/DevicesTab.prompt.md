@@ -28,6 +28,7 @@ The shown row keeps its look while its Leave question is open.
 Every row the window does not show has a small secondary "Switch" (named "Switch to MacBook Pro"); the shown row, when it is another computer's, has a small secondary "Leave", which asks in place as the Controlling row's Leave does.
 Under the box, `--space-5` below it, the micro label `Add another first mate`, then one row: "Connect to an existing first mate" beside "+ Join by its address" and "+ Paste its link" (`JoinAnotherMac.prompt.md`), with no "+ Set up from your first mate's computer", which stays at a first launch with no work and no first mate.
 The row and the form it opens align to the box's left edge, with no hairline above them: the heading already separates them, and the first launch's centered group under a hairline belongs to the stage.
+A landing marks this section with the accent bar alone, `--space-2` out from its words, with no tint (`SettingsTabs.prompt.md`, "A landed row").
 Where this computer's organization lets no other first mate be shown, the label stays over `--text-sm --fg-2` lines in place of the row: what the organization allows, as Devices says it, then "This computer cannot show another first mate."
 Its question ends "Your other first mates stay.
 Switch between them at the top of the window." and never says it runs work.
