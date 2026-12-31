@@ -7047,6 +7047,47 @@
                     ]
                   }
                 },
+                "shownVersions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "head": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "number"
+                      },
+                      "members": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "taskId": {
+                              "type": "string"
+                            },
+                            "head": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "taskId",
+                            "head"
+                          ]
+                        }
+                      },
+                      "told": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "head",
+                      "at",
+                      "members"
+                    ]
+                  }
+                },
                 "regenerated": {
                   "type": "number"
                 },
@@ -10847,6 +10888,47 @@
                         "branch",
                         "members",
                         "at"
+                      ]
+                    }
+                  },
+                  "shownVersions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "head": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": "number"
+                        },
+                        "members": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "taskId": {
+                                "type": "string"
+                              },
+                              "head": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "taskId",
+                              "head"
+                            ]
+                          }
+                        },
+                        "told": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "head",
+                        "at",
+                        "members"
                       ]
                     }
                   },
@@ -15081,6 +15163,47 @@
                   ]
                 }
               },
+              "shownVersions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "head": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "number"
+                    },
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "taskId": {
+                            "type": "string"
+                          },
+                          "head": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "taskId",
+                          "head"
+                        ]
+                      }
+                    },
+                    "told": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "head",
+                    "at",
+                    "members"
+                  ]
+                }
+              },
               "regenerated": {
                 "type": "number"
               },
@@ -18835,6 +18958,47 @@
                     "branch",
                     "members",
                     "at"
+                  ]
+                }
+              },
+              "shownVersions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "head": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "number"
+                    },
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "taskId": {
+                            "type": "string"
+                          },
+                          "head": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "taskId",
+                          "head"
+                        ]
+                      }
+                    },
+                    "told": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "head",
+                    "at",
+                    "members"
                   ]
                 }
               },
@@ -35846,6 +36010,47 @@
                     "branch",
                     "members",
                     "at"
+                  ]
+                }
+              },
+              "shownVersions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "head": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "number"
+                    },
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "taskId": {
+                            "type": "string"
+                          },
+                          "head": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "taskId",
+                          "head"
+                        ]
+                      }
+                    },
+                    "told": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "head",
+                    "at",
+                    "members"
                   ]
                 }
               },
