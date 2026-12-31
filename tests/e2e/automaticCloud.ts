@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { openDatabase } from "../../src/core/storage/db";
 import { KnowledgeStore } from "../../src/core/storage/knowledgeStore";
 import { AUTOMATIC_COMPUTER } from "../../src/shared/placement";
@@ -9,6 +9,8 @@ import { placeModels, xaiWorld } from "./grokWorld";
 import type { LaunchedApp } from "./launch";
 import { MOCK_MODEL_ID, MOCK_PROVIDER_ID } from "./mockModels";
 import type { Scenario } from "./mockProvider";
+import { holdCpuBusy, homeReading, replayedCpu } from "./placementCpu";
+import { replayedMemory, replayMemoryWithRoom } from "./placementMemory";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { launchSecrets } from "./secretsHarness";
 
@@ -73,6 +75,16 @@ export async function launchAutomaticCloud({
     modelsJson: world.modelsJson,
     env: { INFINITARY_CLOUD_SANDBOX_URL: provider, INFINITARY_QUOTA_FIXTURE_DIR: world.quotaDir },
   });
+  // The runner's own load is not this journey's: with no room here a task waits, and the
+  // person's yes then rightly sends it to the sandbox instead of the tasks after it.
+  await (await holdCpuBusy(launched))();
+  await replayMemoryWithRoom(launched);
+  await expect
+    .poll(() => homeReading(launched), { timeout: 90_000 })
+    .toMatchObject({
+      status: "fresh",
+      observation: { cpu: replayedCpu("available"), memory: replayedMemory() },
+    });
   await placeModels(launched.page);
   await launched.page.evaluate(
     (offering) =>

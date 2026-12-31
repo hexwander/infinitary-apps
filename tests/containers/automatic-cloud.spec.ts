@@ -68,12 +68,15 @@ test("Automatic starts a task in a cloud sandbox where a direction sends it, and
     await page.keyboard.press("Escape");
 
     await test.step("the first task starts here, and its card's Allow lets the next ones go there", async () => {
-      await start(titled("sort the glossary"));
+      const first = titled("sort the glossary");
+      await start(first);
       const ask = shownCard(
         page,
         m.cardCloudAskTitle({ project: AUTOMATIC_PROJECT, provider: "E2B" }),
       );
       await expect(ask).toBeVisible({ timeout: 60_000 });
+      // Before the yes, which a task that still waits for room here would follow to the sandbox.
+      await expect.poll(async () => (await placedTask(page, first))?.started).toBe(true);
       expect(standIn.machines.size).toBe(0);
       await ask.getByRole("button", { name: m.cardCloudAskAllow(), exact: true }).click();
     });
