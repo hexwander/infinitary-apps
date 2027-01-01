@@ -836,8 +836,8 @@ async function seedSwipeDiscardFixture(
 }
 
 /**
- * Waits until no open or ended card has the title. A tapped choice is sent as Undo leaves, so a phone that reads the home
- * right then can be a moment early.
+ * Waits until no open or ended card has the title, one put aside apart. A tapped choice is sent as Undo leaves, so a phone
+ * that reads the home right then can be a moment early.
  */
 export async function cardClosed(
   core: Core,
@@ -846,7 +846,10 @@ export async function cardClosed(
 ): Promise<{ ok: true }> {
   const { cards } = core.services.supervisor;
   await until(
-    () => ![...cards.snapshot(), ...cards.ended.values()].some((card) => card.title === title),
+    () =>
+      ![...cards.snapshot(), ...cards.ended.values()].some(
+        (card) => card.title === title && !card.minimized,
+      ),
   );
   return { ok: true };
 }
