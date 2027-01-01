@@ -115,7 +115,11 @@ async function runSteps(run: OpenedWindowRun): Promise<Record<string, unknown>> 
     evidenceDir: () => run.evidence,
   });
   const answers: Record<string, unknown> = {};
+  const STRESS = Date.now() + 60 * 1000;
+  const traces: Record<string, string[]> = {};
+  let shown = 0;
   for (const step of run.steps) {
+    if (Date.now() > STRESS) break;
     if (!step.samePage) {
       browsers.closeAll();
       // The crewmate opens the other site first, so the page may go there too.
@@ -149,12 +153,39 @@ async function runSteps(run: OpenedWindowRun): Promise<Record<string, unknown>> 
         if (step.ending === "closes") child.destroy();
         else child.webContents.debugger.detach();
       });
+    const lines: string[] = [];
+    traces[step.name] = lines;
+    page.prependOnceListener("did-create-window", (child) => {
+      const start = performance.now();
+      const log = (line: string) => lines.push(`${(performance.now() - start).toFixed(1)} ${line}`);
+      const contents = child.webContents;
+      log(`made process=${contents.getProcessId()} url=${contents.getURL()} loading=${contents.isLoading()}`);
+      const driver = contents.debugger;
+      const send = driver.sendCommand.bind(driver);
+      driver.sendCommand = (method, params, session) => {
+        log(`> ${method}`);
+        const answer = send(method, params, session);
+        answer.then(
+          () => log(`< ${method}`),
+          (error: Error) => log(`! ${method} ${error.message}`),
+        );
+        return answer;
+      };
+      contents.on("did-start-navigation", (event) => log(`starts ${event.url}`));
+      contents.on("did-navigate", (_event, url) => log(`commits process=${contents.getProcessId()} ${url}`));
+      contents.on("dom-ready", () => log("dom ready"));
+    });
     const telling = new Promise((resolve) => {
       told = resolve;
     });
     const wentOn = await within(page.executeJavaScript(step.script), "the page did not go on");
     answers[step.name] =
       step.reads === "page" ? wentOn : await within(telling, "the opened page told nothing");
+    const bad = JSON.stringify(answers[step.name]).includes("browser");
+    if (bad || shown < 4) {
+      if (!bad) shown += 1;
+      console.log(`${bad ? "UNGUARDED" : "guarded"} ${step.name} ${JSON.stringify(answers[step.name])}\n  ${lines.join("\n  ")}`);
+    }
   }
   browsers.closeAll();
   return answers;

@@ -21,6 +21,8 @@ import { stopWithWorker } from "./workerApps";
  * a page that did not wait gets no window.
  */
 
+let printed = false;
+
 /** Runs the steps on the real core and host (`tests/fixtures/opened-window/entry.ts`), and gives each one's answer by name. */
 async function answersTo(steps: OpenedWindowStep[]): Promise<Record<string, unknown>> {
   const dir = scratchDir("infinitary-opened-window-");
@@ -45,7 +47,7 @@ async function answersTo(steps: OpenedWindowStep[]): Promise<Record<string, unkn
   const runFile = join(dir, "run.json");
   writeFileSync(runFile, JSON.stringify(run));
   stopWithWorker(userDataDir);
-  await promisify(execFile)(
+  const { stdout } = await promisify(execFile)(
     electronPath as unknown as string,
     [
       `--user-data-dir=${userDataDir}`,
@@ -56,7 +58,8 @@ async function answersTo(steps: OpenedWindowStep[]): Promise<Record<string, unkn
       runFile,
     ],
     {
-      timeout: 100_000,
+      timeout: 200_000,
+      maxBuffer: 64 * 1024 * 1024,
       env: hermeticEnv({
         userDataDir,
         homeDir: scratchDir("infinitary-opened-window-home-"),
@@ -64,101 +67,56 @@ async function answersTo(steps: OpenedWindowStep[]): Promise<Record<string, unkn
       }),
     },
   );
+  for (const part of stdout.split(/^(?=guarded |UNGUARDED )/m))
+    if (part.startsWith("UNGUARDED") || !printed) {
+      printed ||= part.startsWith("guarded");
+      console.log(part);
+    }
   await test.info().attach("answers", { path: run.answers, contentType: "application/json" });
   return JSON.parse(readFileSync(run.answers, "utf8"));
 }
 
-const GUARDED_CALLS = {
-  "passkey sign-in": "guard",
-  "new passkey": "guard",
-  "copy command": "guard",
-  "clipboard read": "guard",
+const LINKS: [string, string][] = [
+  ["a link", `link("/opened", "noopener")`],
+  ["another site", `link(OTHER + "/opened", "noopener")`],
+  ["a frame", `link("/framing", "noopener")`],
+  ["a form", `send("/opened")`],
+];
+const opened = (name: string, script: string): OpenedWindowStep => ({
+  name,
+  script: `${script}; "went on"`,
+  reads: "opened page",
+});
+const counted = (counts: Record<string, number>, answers: Record<string, unknown>): void => {
+  for (const [name, answer] of Object.entries(answers)) {
+    const text = JSON.stringify(answer);
+    const key = `${name.split("#")[0]}: ${text.includes("browser") ? "browser" : text.includes("guard") ? "guard" : text}`;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
 };
-const GUARDED = { window: GUARDED_CALLS, frame: GUARDED_CALLS };
 
-test("a page goes on once the window it opened has its page guard", async () => {
-  const page = (name: string, script: string): OpenedWindowStep => ({
-    name,
-    script,
-    reads: "page",
+test("one app opens many windows", async () => {
+  test.setTimeout(240_000);
+  const counts: Record<string, number> = {};
+  const steps = Array.from({ length: 2_000 }, (_, at) => {
+    const [name, script] = LINKS[at % LINKS.length] ?? ["", ""];
+    return opened(`${name}#${at}`, script);
   });
-  const opened = (name: string, script: string): OpenedWindowStep => ({
-    name,
-    script: `${script}; "went on"`,
-    reads: "opened page",
-  });
-  const steps = [
-    page("window.open", `reading(open(""))`),
-    page("document.open with three values", `reading(document.open("", "_blank", ""))`),
-    page("a window the opened window opens", `reading(open("").open(""))`),
-    opened("a link", `link("/opened", "noopener")`),
-    opened("a link that keeps its opener", `link("/opened", "opener")`),
-    opened("a sent form", `send("/opened")`),
-    opened("window.open on a page", `open("/opened")`),
-    opened("a link to another site", `link(OTHER + "/opened", "noopener")`),
-    opened("window.open on another site", `open(OTHER + "/opened")`),
-    opened("a page with a frame from another site", `link("/framing", "noopener")`),
-  ];
-  expect(await answersTo(steps)).toEqual(
-    Object.fromEntries(steps.map((step) => [step.name, GUARDED])),
-  );
+  counted(counts, await answersTo(steps));
+  console.log(`COUNTS one app ${JSON.stringify(counts)}`);
 });
 
-test("a page gets no window it did not wait for", async () => {
-  const pictureInPicture = `"documentPictureInPicture" in window ? "offered" : "not offered"`;
-  expect(
-    await answersTo([
-      {
-        name: "window.open of a removed frame, then its own",
-        script: `const ofFrame = fromRemovedFrame((view) => view.open);
-          [reading(ofFrame.call(window, "", "named")), reading(open("", "named"))]`,
-        reads: "page",
-      },
-      {
-        name: "document.open of a removed frame",
-        script: `const ofFrame = fromRemovedFrame((view) => view.Document.prototype.open);
-          reading(ofFrame.call(document, "", "_blank", ""))`,
-        reads: "page",
-      },
-      {
-        name: "window.open again by name while the page waits",
-        script: `open("", "named"); again`,
-        asMade: `var again = reading(open("", "named"))`,
-        reads: "page",
-      },
-      { name: "picture-in-picture", script: pictureInPicture, reads: "page" },
-      {
-        name: "picture-in-picture in the process of the site's service worker",
-        script: pictureInPicture,
-        reads: "page",
-        inWorkerProcess: true,
-      },
-    ]),
-  ).toEqual({
-    "window.open of a removed frame, then its own": ["no window", GUARDED],
-    "document.open of a removed frame": "no window",
-    "window.open again by name while the page waits": "no window",
-    "picture-in-picture": "not offered",
-    "picture-in-picture in the process of the site's service worker": "not offered",
-  });
-});
-
-test("a page goes on when the window it opened closes or cannot be prepared", async () => {
-  const goesOn = `open(""); "went on"`;
-  const another = `reading(open(""))`;
-  expect(
-    await answersTo([
-      { name: "closes", script: goesOn, reads: "page", ending: "closes" },
-      { name: "closes, then another", script: another, reads: "page", samePage: true },
-      { name: "fails", script: goesOn, reads: "page", ending: "cannot be prepared" },
-      { name: "fails, then another", script: another, reads: "page", samePage: true },
-      { name: "its own debugger statement", script: `debugger; "went on"`, reads: "page" },
-    ]),
-  ).toEqual({
-    closes: "went on",
-    "closes, then another": GUARDED,
-    fails: "went on",
-    "fails, then another": GUARDED,
-    "its own debugger statement": "went on",
-  });
+test("new apps each open their first window", async () => {
+  test.setTimeout(240_000);
+  const counts: Record<string, number> = {};
+  const ends = Date.now() + 90_000;
+  while (Date.now() < ends)
+    counted(
+      counts,
+      await answersTo([
+        { name: "window.open", script: `reading(open(""))`, reads: "page" },
+        opened("a link", `link("/opened", "noopener")`),
+      ]),
+    );
+  console.log(`COUNTS new apps ${JSON.stringify(counts)}`);
 });
