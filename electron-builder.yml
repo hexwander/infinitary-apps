@@ -7,7 +7,8 @@ directories:
   output: dist
   buildResources: packaging/build
 
-asar: true
+asar:
+  smartUnpack: false
 
 # On a Mac: the app's own two executables, which keep a click on the app
 # from reaching a run with no window (scripts/mac-app-launcher.m, docs/run.md
@@ -39,7 +40,6 @@ asarUnpack:
   # node-pty, which runs a terminal's shell (docs/architecture.md section 10):
   # the Mac starts its spawn-helper as a program, and Windows starts a worker
   # thread from its JS and OpenConsole.exe from beside its addon.
-  - node_modules/node-pty/{lib,prebuilds}/**
 
 # No rebuild of native modules for Electron. Both the app ships with a
 # binding.gyp, better-sqlite3 and node-pty, carry Node-API builds that Electron

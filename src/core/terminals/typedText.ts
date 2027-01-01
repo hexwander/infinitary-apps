@@ -73,8 +73,8 @@ export class TypedText {
     let row = buffer.length - 1;
     while (row >= 0 && lines.length <= TERMINAL_OUTPUT_LINES) {
       const first = firstRow(buffer, row);
-      let text = this.withoutTyped(buffer, first, row, screen.cols);
-      for (const typed of this.lines) text = text.replaceAll(typed, HIDDEN);
+      this.typed.length = 0;
+      const text = this.withoutTyped(buffer, first, row, screen.cols);
       if (text || lines.length) lines.unshift(text);
       row = first - 1;
     }
