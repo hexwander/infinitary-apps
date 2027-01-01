@@ -272,3 +272,9 @@ This is the other exception to INF-1621's rule.
 It holds only once slowing the crew has failed for 30 seconds, and the app takes its limit off once there is room.
 The app itself stops no program there.
 How it works is in [helper/when-slowing-fails.md](helper/when-slowing-fails.md).
+
+## A crewmate's download gives way while someone uses the computer (captain, 2026-12-31)
+
+The captain approved INF-24956's plan, in which the app slows a run that asks for it with `--download`, and no other.
+INF-1621's rule that the app never slows running work still holds for every other run, and for what a download does apart from the network.
+How it works is in [paced-downloads.md](paced-downloads.md).
