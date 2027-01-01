@@ -58,9 +58,10 @@ export function changedText(line: string, shell: LineShell): ChangedText | undef
       const word = command.words[i] as Word;
       const before = command.words[i - 1]?.text ?? "";
       const flag = /^(--[a-z-]+)=/.exec(word.text)?.[1] ?? before;
-      if (only && !only.test(flag)) continue;
+      if (only && word.text === "--") break; // another program's own words follow
       if (word.apostrophe || (!only && endsEarly(word, flag, command.words[i + 1])))
         return { command: name, written: APOSTROPHE };
+      if (only && !only.test(flag)) continue;
       const changed = word.expansions.find(
         (each) => !passes(each, word, flag, command, reading, new Set()),
       );
@@ -73,12 +74,16 @@ export function changedText(line: string, shell: LineShell): ChangedText | undef
 const APOSTROPHE = "'";
 
 /**
- * A flag's single-quoted value with a plain word after it, as `'the crews' plan'` leaves: every
- * flag takes one value, so the quote that ended it was an apostrophe.
+ * A flag's single-quoted value with a bare word after it, as `'the crews' plan'` leaves: the quote
+ * that ended it was an apostrophe. A quoted word there is another input of the command's own.
  */
 function endsEarly(word: Word, flag: string, next: Word | undefined): boolean {
   return (
-    !!word.single && /^--[a-z-]+$/.test(flag) && !!next?.text && !/^(?:-|[\d*]?>)/.test(next.text)
+    !!word.single &&
+    /^--[a-z-]+$/.test(flag) &&
+    !!next?.text &&
+    next.bare &&
+    !/^(?:-|[\d*]?>)/.test(next.text)
   );
 }
 
@@ -181,26 +186,31 @@ function callers({ commands, functions }: Reading): Word[] {
 
 /**
  * Whether a value the line keeps for later holds what was written. A sentence is judged as an app
- * command's own text is, and so is what the value takes from another the line gives; a plain
- * value, a path and one command's answer are meant.
+ * command's own text is, and so is what the value takes from another the line gives; a value with
+ * no space in it, a path and one command's answer are meant.
  */
 function keptValue(value: Word, command: Command, reading: Reading, seen: Set<string>): boolean {
-  const sentence = /\s/.test(value.text) && !/^(?:[/~.]|[A-Za-z]:[\\/])/.test(value.text);
+  const sentence = /\s/.test(value.text);
   const inFunction = command.inFunction || reading.functions.size > 0;
   return (
     !value.apostrophe &&
     value.expansions.every((each) => {
       if (meant(each, value, "", { ...command, inFunction }, reading, seen)) return true;
-      if ((sentence && each.quoted) || each.kind === "digit" || each.kind === "args") return false;
+      if (each.kind === "digit" || each.kind === "args") return false;
+      if (sentence && each.quoted && !(each.kind === "name" && SPACED_PATH.test(value.text)))
+        return false;
       return each.kind !== "name" || !reading.set.has(each.name ?? "");
     })
   );
 }
 
+/** A path through a folder whose name holds a space; after its last slash, no sentence goes on. */
+const SPACED_PATH = /^(?:~|\.{1,2}|[A-Za-z]:)?[\\/](?=\S)(?:[^\\/\n]*[\\/])*\S*$/;
+
 /** `@path` for a flag that takes a file either way, or `--input`'s bare path. */
 function namesFile(text: string, flag: string): boolean {
   return (
-    /^@(?:\S+|\/[^\n]+)$/.test(text) || (flag === "--input" && /^(?:[^\s{]+|\/[^\n]+)$/.test(text))
+    /^@(?:\S*|\/[^\n]+)$/.test(text) || (flag === "--input" && /^(?:[^\s{]+|\/[^\n]+)$/.test(text))
   );
 }
 

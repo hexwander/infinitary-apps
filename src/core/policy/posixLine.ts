@@ -11,11 +11,17 @@ import {
   type Word,
 } from "./shellLine.ts";
 
+/** Commands that set the names after them from what they are handed. */
+const READS = /^(?:read|mapfile|readarray|getopts|vared)$/;
+
 class PosixReader {
   readonly commands: Command[] = [];
   readonly set = new Map<string, Word[]>();
   private arguments: Word[] | undefined;
   private readonly functions = new Set<string>();
+  /** The names `read` and its like take, and the text the line hands such commands. */
+  private readonly taken: string[] = [];
+  private readonly handed: Word[] = [];
   private i = 0;
   /** How many double quotes the reading stands in, a substitution's own commands starting afresh. */
   private quotes = 0;
@@ -30,6 +36,7 @@ class PosixReader {
       this.list(undefined, false);
       this.i++; // a closer with no opener
     }
+    for (const name of this.taken) this.keep(name, this.handed);
     return {
       commands: this.commands,
       set: this.set,
@@ -54,8 +61,10 @@ class PosixReader {
     let word: Word | undefined;
     let cases = 0;
     let defines = false;
-    let redirects = false;
-    let tags: { tag: string; tabs: boolean }[] = [];
+    let redirects: "file" | "text" | undefined;
+    let tags: { tag: string; tabs: boolean; judged: boolean }[] = [];
+    // A loop's `read` takes what its `done` is handed.
+    const takes = () => words.some(({ text }) => READS.test(text) || text === "done");
     const inside = () => inFunction || braces.includes(true);
     const open = () => {
       word ??= { text: "", expansions: [], bare: true };
@@ -66,7 +75,8 @@ class PosixReader {
       const done = word;
       word = undefined;
       if (redirects) {
-        redirects = false;
+        if (redirects === "text" && takes()) this.handed.push(done);
+        redirects = undefined;
         return;
       }
       if (words.length === 0 && done.bare) {
@@ -91,7 +101,7 @@ class PosixReader {
     };
     const endCommand = () => {
       endWord();
-      redirects = false;
+      redirects = undefined;
       if (words.length === 0) return;
       this.commands.push({ words, inFunction: inside() });
       this.sets(words);
@@ -106,7 +116,10 @@ class PosixReader {
       if (ch === "\n") {
         endCommand();
         this.i++;
-        for (const { tag, tabs } of tags) this.skipHeredoc(tag, tabs);
+        for (const { tag, tabs, judged } of tags) {
+          const body = this.heredoc(tag, tabs);
+          if (judged) this.handed.push(expanded(body));
+        }
         tags = [];
       } else if (ch === " " || ch === "\t" || ch === "\r") {
         endWord();
@@ -150,18 +163,24 @@ class PosixReader {
         const doc = /^<<(-?)[ \t]*(?:(['"])(.+?)\2|\\?([^\s;&|<>()'"]+))/.exec(line.slice(this.i));
         if (doc && !line.startsWith("<<<", this.i)) {
           endWord();
-          tags.push({ tag: doc[3] ?? doc[4] ?? "", tabs: doc[1] === "-" });
+          const literal = !!doc[2] || doc[0].includes("\\");
+          tags.push({
+            tag: doc[3] ?? doc[4] ?? "",
+            tabs: doc[1] === "-",
+            judged: !literal && takes(),
+          });
           this.i += doc[0].length;
           continue;
         }
         if (word && /^\d$/.test(word.text)) word = undefined;
         endWord();
+        const into = line.startsWith("<<<", this.i) ? "text" : "file";
         while ("<>&|".includes(line[this.i] ?? " ")) this.i++;
         if (line[this.i] === "(") {
           this.i++;
           this.list(")", inside());
           this.i++;
-        } else redirects = true;
+        } else redirects = into;
       } else this.part(open(), inside());
     }
   }
@@ -245,9 +264,7 @@ class PosixReader {
       const open = openHeredoc(line, from);
       if (open) {
         // An unquoted tag leaves the text as double quotes would, so it is judged as they are.
-        const body = new PosixReader(open.body);
-        body.quotes = 1;
-        body.quoted(word, undefined, inFunction);
+        expanded(open.body, word, inFunction);
         this.i = open.end;
         return;
       }
@@ -331,14 +348,25 @@ class PosixReader {
     this.i++;
   }
 
-  private skipHeredoc(tag: string, tabs: boolean): void {
+  /** Text the shell fills in as it does double-quoted text, up to its end. */
+  text(word: Word, inFunction: boolean): Word {
+    this.quotes = 1;
+    this.quoted(word, undefined, inFunction);
+    return word;
+  }
+
+  /** A heredoc's text, read through its closing tag. */
+  private heredoc(tag: string, tabs: boolean): string {
+    const from = this.i;
     while (this.i < this.line.length) {
       const newline = this.line.indexOf("\n", this.i);
       const end = newline < 0 ? this.line.length : newline;
-      const row = this.line.slice(this.i, end);
+      const start = this.i;
+      const row = this.line.slice(start, end);
       this.i = end + 1;
-      if ((tabs ? row.replace(/^\t+/, "") : row) === tag) return;
+      if ((tabs ? row.replace(/^\t+/, "") : row) === tag) return this.line.slice(from, start);
     }
+    return this.line.slice(from);
   }
 
   private arithmeticSets(): void {
@@ -368,16 +396,25 @@ class PosixReader {
       }
     };
     const named = (from: number) => {
-      for (const { text } of rest.slice(from)) if (/^[A-Za-z_]\w*$/.test(text)) this.keep(text);
+      for (const { text } of rest.slice(from))
+        if (/^[A-Za-z_]\w*$/.test(text)) this.taken.push(text);
     };
     if (rest.every(({ text }) => ASSIGNMENT.test(text))) assign();
     else if (/^(?:export|local|declare|typeset|readonly|integer)$/.test(first)) assign();
     else if (first === "for" || first === "select") this.keep(rest[1]?.text, rest.slice(3));
-    else if (/^(?:read|mapfile|readarray|getopts|vared)$/.test(first)) named(1);
-    else if (first === "printf" && rest[1]?.text === "-v") this.keep(rest[2]?.text);
+    else if (READS.test(first)) named(1);
+    else if (first === "printf" && rest[1]?.text === "-v") this.keep(rest[2]?.text, rest.slice(3));
     else if (first === "set" && (rest[1]?.text === "--" || /^[^-+]|^$/.test(rest[1]?.text ?? "-")))
       this.arguments = [...(this.arguments ?? []), ...rest.slice(1)];
   }
+}
+
+function expanded(
+  body: string,
+  word: Word = { text: "", expansions: [], bare: false },
+  inFunction = false,
+): Word {
+  return new PosixReader(body).text(word, inFunction);
 }
 
 /** A line as zsh, bash and dash read it. */

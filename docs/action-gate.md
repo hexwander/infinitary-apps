@@ -53,7 +53,7 @@ before the pass and in every mode,
 when its shell would change text given to one of the app's text commands:
 task, card, change, forge, knowledge, panel, integrations, feedback and share,
 and the words a person reads in three more, `--reason`, `--name`, `--place` and `--how` of secrets, `--label` of stops and `--reason` of browser,
-whose programs, paths and page fields keep their variables.
+whose programs, paths and page fields, and every word after `--`, keep their variables.
 An apostrophe typed inside single quotes ends them early, as in `'It's done'`, and leaves the rest of the sentence to the shell, so such a line is refused too.
 Nothing on the line runs, no yes lifts it and nobody is asked, since running it would still lose the text; only a hook's stop comes first, so the home records that.
 The words name what the shell would replace and the ways that pass: single quotes, a flag's file form such as `--text-file`, and a named variable set first on the same line (`changedTextRefusal`).
@@ -61,7 +61,17 @@ The words name what the shell would replace and the ways that pass: single quote
 The line is read as its shell reads it: zsh, bash and dash alike (`posixLine.ts`), or PowerShell (`powerShellLine.ts`) for the Claude client's PowerShell tool and Antigravity's commands on Windows.
 An expansion still passes where the line shows it is meant:
 
-- a variable the line itself sets, by assignment, a loop, `read` or a function's parameters, when what the line puts in it is one value, a path, one command's answer or text that arrives as written;
+- a variable the line itself sets,
+  by assignment,
+  a loop,
+  `read` or a function's parameters,
+  when what the line puts in it,
+  a heredoc handed to `read` included,
+  is a value with no space in it,
+  a path,
+  one command's answer,
+  a pipe's included,
+  or text that arrives as written;
   a sentence the shell would change is refused behind a variable as it is in place;
 - `$1` or `$@` inside a function or after `set --`, judged by what the line hands them, but never an amount such as `$14.99`;
 - `$?` and `$!`, a command's exit code and process number, and PowerShell's `$LASTEXITCODE`, `$_` and `$PSItem`, but not `$null`, `$true` or `$false`, which a sentence about code names;
