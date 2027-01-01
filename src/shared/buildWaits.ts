@@ -62,7 +62,7 @@ export function buildsElsewhereWords(
   picked: string | undefined,
 ): string[] {
   const plan = waits?.plan === undefined ? undefined : waitOf(waits, waits.plan);
-  if (!waits || !plan) return [];
+  if (!waits || !plan || waits) return [];
   // The home's own language may be another than this window's, and only the sandbox is worded there.
   const named = ({ id, name }: BuildWait) => (id === CLOUD ? m.recordRunsOnCloud() : name);
   const said = ({ waiting }: BuildWait) =>

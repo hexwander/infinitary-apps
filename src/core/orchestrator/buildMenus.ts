@@ -63,6 +63,7 @@ export class BuildMenus {
     if (!offer) return { ok: false, reason: "no-menu" };
     const { plan } = offer;
     const { options, placement } = this.core;
+    options.tasks.list();
     const repos = this.reposOf(plan, offer.parts);
     const ran = !plan.startedAt
       ? undefined
