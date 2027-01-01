@@ -9,7 +9,8 @@
  *
  * A bounded check on the app's patched Codex client and every reader: each
  * HTTP status from 400 to 599, and each event that ends a started reply with
- * and without a status, beside each code and each wording below.
+ * and without a status, beside each code and each wording below. The cases
+ * that matter most run once more against a server, over HTTP.
  */
 import { streamSimple } from "@earendil-works/pi-ai/api/openai-codex-responses";
 import { OPENAI_CODEX_MODELS } from "@earendil-works/pi-ai/providers/openai-codex.models";
@@ -18,7 +19,11 @@ import { feedLineFrom } from "@shared/feed";
 import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import { crewProblem, plainProblem } from "@shared/plainProblem";
 import { expect, it } from "vitest";
-import { madeUpToken } from "../../../tests/helpers/codexDialect";
+import {
+  type CodexAnswer,
+  madeUpToken,
+  startCodexStandIn,
+} from "../../../tests/helpers/codexDialect";
 import { parseSessionJsonl } from "../observe/transcript";
 import { isSignInFailure } from "../orchestrator/crewTurnSignIn";
 import { turnFailureReason } from "../orchestrator/firstmateTurn";
@@ -35,6 +40,9 @@ const CODES: [code: string | undefined, refused: boolean][] = [
   ["token_revoked", true],
   ["invalid_api_key", true],
   ["authentication_error", true],
+  ["invalid_grant", true],
+  ["invalid_token", true],
+  ["unauthenticated", true],
   ["permission_denied", false],
   ["access_denied", false],
   ["cyber_policy", false],
@@ -53,13 +61,18 @@ const EVENT_STATUSES = [undefined, 400, 401, 403, 429, 500, 503];
 const model = Object.values(OPENAI_CODEX_MODELS)[0];
 const signInLine = plainProblem(undefined, { cutOff: { class: "signed_out" } });
 
-/** What each reader of a failed turn takes it for, from the real client's answer to `response`. */
-async function readings(response: Response): Promise<Record<string, boolean>> {
+/** What each reader of a failed turn takes it for, from the real client's reading of `from`: a reply handed to it, or a service at an address. */
+async function readings(from: Response | { url: string }): Promise<Record<string, boolean>> {
   if (!model) throw new Error("Pi's bundled catalog has no Codex model.");
   const message = await streamSimple(
-    model,
+    from instanceof Response ? model : { ...model, baseUrl: from.url },
     { messages: [{ role: "user", content: "hi", timestamp: 1 }] },
-    { apiKey: madeUpToken(), maxRetries: 0, transport: "sse", fetch: async () => response },
+    {
+      apiKey: madeUpToken(),
+      maxRetries: 0,
+      transport: "sse",
+      ...(from instanceof Response ? { fetch: async () => from } : {}),
+    },
   ).result();
   const failed = fmEventsFromPiEvent(
     { type: "turn_end", message },
@@ -123,6 +136,31 @@ it("reads an error inside a started reply by its status, else its code", async (
             status === undefined ? refused : status === 401,
           );
 }, 120_000);
+
+it("reads a 403, an outage, a safety refusal and a 401 the same from a server on this computer", async () => {
+  const words = WORDS[0] ?? "";
+  const answers: [answer: CodexAnswer, refused: boolean][] = [
+    [{ refused: { status: 403, code: "permission_denied", message: words } }, false],
+    [{ refused: { status: 503, code: "server_is_overloaded", message: words } }, false],
+    [{ refused: { status: 400, code: "cyber_policy", message: words } }, false],
+    [{ refused: { status: 401, code: "token_invalidated", message: words } }, true],
+    [{ broken: { status: 403, code: "permission_denied", message: words } }, false],
+    [{ broken: { status: 503, code: "server_is_overloaded", message: words } }, false],
+    [{ broken: { code: "cyber_policy", message: words } }, false],
+    [{ broken: { code: "token_invalidated", message: words } }, true],
+  ];
+  let next: CodexAnswer = { silent: true };
+  const service = await startCodexStandIn(() => next);
+  try {
+    for (const [answer, refused] of answers) {
+      next = answer;
+      expectAll(JSON.stringify(answer), await readings({ url: service.url }), refused);
+    }
+    expect(service.requests).toHaveLength(answers.length);
+  } finally {
+    await service.close();
+  }
+}, 60_000);
 
 it("keeps the service's own words beside the app's, and a refused sign-in's as they came", async () => {
   const failedBy = async (status: number, message: string) => {

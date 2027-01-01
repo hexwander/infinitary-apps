@@ -387,8 +387,9 @@ A `401` is `signed_out` (`codexRefusesSignIn` in `src/shared/authFailure.ts`);
 an error inside a started reply that gives no status is one only when its code says so, such as `token_expired`.
 Every other answer, a `403` included, is an ordinary failed turn:
 where its words would read as a lost sign-in, the turn carries the app's words, with the service's kept in `serverReason` (`codexFacts` in `src/core/pi/codexAnswer.ts`).
+A task's line and the first mate's failure card close with that reason.
 A failure that is no answer of the service's, such as a lost connection, stays prose.
-`codexAnswer.bounded.test.ts` checks every status and code against each reader of a failed turn.
+`codexAnswer.bounded.test.ts` checks each status from 400 to 599, beside every code that says a refused sign-in and a list of others, against each reader of a failed turn.
 OpenRouter's `402` and `403` are named from its documented fields ("A limit set at OpenRouter" below),
 and xAI's `402` (credits spent) is read from where Pi's error puts the status,
 `xai API error (402): ...` or `402: ...`,

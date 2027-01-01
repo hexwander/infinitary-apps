@@ -217,6 +217,7 @@ export class FirstmateSessionEvents {
       this.host.turn.contextOverflow = event.contextOverflow === true;
       this.host.turn.summaryRefused = event.summaryRefused;
       this.host.turn.replyRefused = event.replyRefused;
+      this.host.turn.serverReason = event.serverReason;
       this.limitCut = firstmateTimeLimitCut(event.error) ?? this.limitCut;
       if (event.cutOff && this.host.seat.boundAccountId) {
         this.host.options.noteCutOff?.(this.host.seat.boundAccountId, event.cutOff);
@@ -254,7 +255,7 @@ export class FirstmateSessionEvents {
         if (this.host.turn.pausing) return;
       }
       if (!conversationSpent(this.host.turn) || this.host.contextRecoveryAttempted()) {
-        this.host.seat.raiseSessionFailureCard(event.error, event.summaryRefused, event.cutOff);
+        this.host.seat.raiseSessionFailureCard(event.error, event);
       }
     } else if (event.type === "turn_end" || event.type === "tool_end") {
       if (event.type === "turn_end" && !this.host.turn.failed && !this.host.turn.interrupted) {

@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
-import type { CutOff } from "@shared/authFailure";
 import { sameBudget } from "@shared/budget";
 import { CLAUDE_ACCESS_RENEW_WORDS, claudeAccessRefusedText } from "@shared/claudeAccess";
 import { isCustomApiProvider } from "@shared/customApi";
+import type { TurnFailed } from "@shared/events";
 import { FACT_GAP } from "@shared/factGap";
 import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import { gatewayWayText } from "@shared/gatewayRefusal";
@@ -1645,7 +1645,11 @@ export class FirstmateSeat {
   }
 
   /** Auth-vs-generic dispatch for every failure channel (create, throw, provider). */
-  raiseSessionFailureCard(message: string, summaryRefused?: true, cutOff?: CutOff): void {
+  raiseSessionFailureCard(
+    message: string,
+    typed: Pick<TurnFailed, "summaryRefused" | "cutOff" | "serverReason"> = {},
+  ): void {
+    const { summaryRefused, cutOff, serverReason } = typed;
     // The lane serves the words again by itself (`releaseAfterProviderFailure`),
     // so the card would ask the captain for nothing; the feed line tells the cut.
     if (commandWaitedOn(message) !== undefined) return;
@@ -1660,7 +1664,7 @@ export class FirstmateSeat {
       );
       return;
     }
-    this.raiseTurnFailureCard(formatFlagshipError(this.session?.modelRef(), message));
+    this.raiseTurnFailureCard(formatFlagshipError(this.session?.modelRef(), message), serverReason);
   }
 
   /**
@@ -1754,14 +1758,14 @@ export class FirstmateSeat {
     this.options.supervisor.cards.hostCards.withdrawHostCard(FIRSTMATE_PICTURES_CARD_ID, reason);
   }
 
-  raiseTurnFailureCard(message: string): void {
+  raiseTurnFailureCard(message: string, serverReason?: string): void {
     // The agent-down set (ruling D6): a host card under a stable id, so
     // repeated failures (a provider outage across several turns) revise
     // one card in place instead of stacking copies.
     const body = this.runawayRefused
       ? `${message}\n\nFirstmate will not try again until you press Retry.`
       : message;
-    this.options.supervisor.cards.hostCards.addFirstmateFailureCard(body);
+    this.options.supervisor.cards.hostCards.addFirstmateFailureCard(body, serverReason);
   }
 
   /**

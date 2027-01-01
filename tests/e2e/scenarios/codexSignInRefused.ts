@@ -15,14 +15,20 @@ const REFUSED = {
 export const FIRST_MATE_WORDS = "sound the channel";
 export const CREW_TITLE = "Count the spare rivets";
 
-/** The first mate's turn on `FIRST_MATE_WORDS` meets the refusal. */
-export const refuseFirstMateSignIn: Scenario =
+/**
+ * Codex refuses every request about `FIRST_MATE_WORDS`, the reply check on
+ * the same sign-in included, and Claude's client is answered as usual.
+ */
+const refuseFirstMate: Scenario =
   () =>
-  ({ isFirstmate, latestUserTail }) =>
-    isFirstmate && latestUserTail.includes(FIRST_MATE_WORDS) ? REFUSED : undefined;
+  ({ body, anthropicMessages }) =>
+    !anthropicMessages && body.includes(FIRST_MATE_WORDS) ? REFUSED : undefined;
+export const refuseFirstMateSignIn: Scenario = Object.assign(refuseFirstMate, {
+  answersReplyCheck: true as const,
+});
 
-/** Every turn of the crewmate on `CREW_TITLE` meets it, and the first mate's do not. */
+/** Codex refuses every turn of the crewmate on `CREW_TITLE`, and Claude's client is answered as usual. */
 export const refuseCrewSignIn: Scenario =
   () =>
-  ({ body, isFirstmate }) =>
-    !isFirstmate && body.includes(CREW_TITLE) ? REFUSED : undefined;
+  ({ body, isFirstmate, anthropicMessages }) =>
+    !isFirstmate && !anthropicMessages && body.includes(CREW_TITLE) ? REFUSED : undefined;
