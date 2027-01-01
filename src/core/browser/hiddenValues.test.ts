@@ -66,12 +66,47 @@ describe("the values a browser remembers hiding", () => {
     );
   });
 
-  it("knows a very long value, or one of many with the same start, by that start", () => {
-    const long = draw(300);
-    const many = Array.from({ length: 40 }, (_, n) => `same-start-${"z".repeat(n + 1)}`);
+  it("knows a very long value, or one of many with the same start, without hiding words that start the same", () => {
+    const long = `ACCESS_TOKEN=${draw(300)}`;
+    const many = Array.from({ length: 60 }, (_, n) => `services/a${"z".repeat(n)}`);
     const known = knowing(long, ...many);
     expect(known.hide(`${long} ${VALUE}`)).toBe(`${KEY_HIDDEN} ${VALUE}`);
     for (const value of many) expect(known.hide(value)).toBe(KEY_HIDDEN);
+    for (const words of ["Accessibility and access_token", "services/billing/settings"])
+      expect(known.hide(words)).toBe(words);
+  });
+
+  it("hides one after an escape of any kind, and gives an address that holds its content by its kind", () => {
+    const known = knowing(VALUE, UUID);
+    for (const code of ["%0A", "%0d%0a", "%09", "%C3%A9"])
+      expect(known.hideAddress(`https://a.example/${UUID}${code}${VALUE}${code}x`)).toBe(
+        `https://a.example/${KEY_HIDDEN}${code}${KEY_HIDDEN}${code}x`,
+      );
+    for (const content of [`text/plain,one two%0A${VALUE}`, `;base64,${btoa(`1\n${VALUE}`)}`])
+      for (const before of ["", "The page moved to "])
+        expect(known.hideAddress(`${before}data:${content}`)).toBe(`${before}(data: address)`);
+    expect(known.hideAddress("Meta data: two, three")).toBe("Meta data: two, three");
+  });
+
+  it("says a key was hidden, and not that an address was only cut", () => {
+    const known = knowing(VALUE);
+    const hears = (address: string) => {
+      let heard = false;
+      known.hideAddress(address, () => {
+        heard = true;
+      });
+      return heard;
+    };
+    expect(hears(`https://a.example/x%0A${VALUE}`)).toBe(true);
+    expect(hears(`https://hc-ping.com/${UUID}`)).toBe(true);
+    for (const cut of [
+      `https://a.example/${"x/".repeat(10_000)}`,
+      `https://a.example/%${"25".repeat(8)}41`,
+      "data:text/csv,a%0Ab",
+    ]) {
+      expect(known.hideAddress(cut)).not.toBe(cut);
+      expect(hears(cut)).toBe(false);
+    }
   });
 
   it("looks for values a site chose in time that grows with the text alone", () => {
@@ -80,7 +115,7 @@ describe("the values a browser remembers hiding", () => {
     for (let n = 3; n < 120; n += 1) known.note(`${"a-".repeat(n)}x`);
     digest.mockClear();
     known.hide(`${"a-".repeat(1_000)} ${"b-".repeat(1_000)}`);
-    expect(digest.mock.calls.length).toBeLessThan(2_001);
+    expect(digest.mock.calls.length).toBeLessThan(5_000);
     digest.mockClear();
     known.hideAddress(`https://a.example/%${"25".repeat(4_000)}41`);
     expect(digest.mock.calls.length).toBeLessThan(100);

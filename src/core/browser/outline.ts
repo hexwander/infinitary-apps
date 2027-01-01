@@ -902,9 +902,10 @@ export function outlinePage(
         options.pageUrl,
         options.withholdQueries === true,
       );
-      const read = options.hideKeys ? known.hideAddress(address) : address;
-      if (read !== address) linkKeys = true;
-      line += ` → ${read}`;
+      const found = () => {
+        linkKeys = true;
+      };
+      line += ` → ${options.hideKeys ? known.hideAddress(address, found) : address}`;
     }
     if (node.role === "combobox" || node.role === "listbox") {
       const names = optionNames(node);

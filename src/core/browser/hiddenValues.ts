@@ -23,18 +23,19 @@ const VALUES_KEPT = 20_000;
  * bounded, and what lies past a bound reads hidden. A value is looked for
  * only where its first `VALUE_MIN` characters stand. One longer than
  * `WHOLE_LENGTH`, or past `LENGTHS_KEPT` lengths with one such start, is kept
- * by that start alone, and hides all that follows it up to a space.
+ * by its first 16 to `WHOLE_LENGTH` characters, and hides all that follows
+ * them up to a space: enough of it that no ordinary word starts the same.
  */
 const WHOLE_LENGTH = 256;
 const LENGTHS_KEPT = 16;
+/** The fewest characters a value is known by when it is not kept whole; a shorter one always is. */
+const HEAD_MIN = 16;
 /** Layers of escapes read in an address. */
 const LAYERS_READ = 5;
 /** The longest address read past its site. */
 const ADDRESS_LENGTH = 16_384;
 /** The most digits looked for in a code written in spaced groups. */
 const SPACED_LENGTH = 64;
-/** The length kept for a value known by its start alone. */
-const OPEN = 0;
 
 const LEADING = /^[^A-Za-z0-9]+/;
 const TRAILING = /[^A-Za-z0-9]+$/;
@@ -43,19 +44,23 @@ const RUN_START = /[a-z0-9]+/g;
 const LETTER_OR_DIGIT = /[a-z0-9]/;
 /** A code in spaced groups of digits, as `recoveryCodes.ts` reads one. */
 const SPACED = /(?<![a-z0-9])\d{3,5}(?: \d{3,5})+(?![a-z0-9])/g;
-const ESCAPE = /%[2-7][0-9A-Fa-f]/;
+const ESCAPE = /%[0-9A-Fa-f]{2}/;
+/** An address that holds its own content, alone or among words. */
+const DATA = /(?:^data:(?=\S)|\bdata:[^\s,"'<>]{0,200},).*/gi;
+// i18n-exempt: served only to the crewmate's model
+const DATA_KIND = "(data: address)";
 /** An address up to its path. */
 const SITE = /^[a-z][a-z0-9+.-]{0,30}:\/\/[^/?#\s]{1,255}(?=[/?#])/i;
 
 /** In small letters, each character keeping its place, which `toLowerCase` does not promise. */
 const small = (text: string) => text.replace(/[A-Z]+/g, (run) => run.toLowerCase());
 
-/** A text with each `%2D` read as its character, and where each character stood in it. */
+/** A text with each escape, such as `%2D`, read as one character, and where each stood in it. Past `%7F` only that it is no letter or digit counts. */
 function unescaped(text: string): { text: string; at: number[] } {
   let read = "";
   const at: number[] = [];
   for (let index = 0; index < text.length; ) {
-    const code = /^%[2-7][0-9A-Fa-f]/.test(text.slice(index, index + 3));
+    const code = ESCAPE.test(text.slice(index, index + 3));
     read += code
       ? String.fromCharCode(Number.parseInt(text.slice(index + 1, index + 3), 16))
       : text[index];
@@ -83,7 +88,7 @@ export class HiddenValues {
   private readonly secret = randomBytes(32);
   /** Each value's digest, with its start's digest and its length, oldest first. */
   private readonly digests = new Map<string, { start: string; length: number }>();
-  /** How many kept values have each length, by their start's digest. */
+  /** How many kept values have each length, a head's below zero, by their start's digest. */
   private readonly starts = new Map<string, Map<number, number>>();
   /** The digests `noteForNow` alone gave. */
   private readonly passing = new Set<string>();
@@ -107,14 +112,19 @@ export class HiddenValues {
     return covered(text, this.spans(text));
   }
 
-  /** An address with a key in a known format and every value kept here hidden, written out or escaped. */
-  hideAddress(address: string): string {
-    const read = address.replace(TOKEN, (token) => {
+  /**
+   * An address with a key in a known format and every value kept here hidden,
+   * written out or escaped. One that holds its content is given by its kind
+   * alone, since that may be written in any way. `found` hears that a key was
+   * hidden, never that the address was only cut.
+   */
+  hideAddress(address: string, found?: () => void): string {
+    const read = address.replace(DATA, DATA_KIND).replace(TOKEN, (token) => {
       if (token.length <= ADDRESS_LENGTH) return token;
       const site = SITE.exec(token)?.[0];
       return site ? `${site}/${KEY_HIDDEN}` : KEY_HIDDEN;
     });
-    const out = hideKeys(read);
+    const out = hideKeys(read, found);
     const spans = this.spans(out);
     // An address inside an address is escaped again, so each pass reads one layer.
     let text = out;
@@ -129,6 +139,7 @@ export class HiddenValues {
       text = next.text;
       spans.push(...this.spans(text).map(written));
     }
+    if (spans.length > 0) found?.();
     for (const token of text.matchAll(TOKEN))
       if (ESCAPE.test(token[0]))
         spans.push(written({ start: token.index, end: token.index + token[0].length }));
@@ -174,9 +185,14 @@ export class HiddenValues {
     if (start + VALUE_MIN > stop) return undefined;
     const lengths = this.starts.get(this.digest(read.slice(start, start + VALUE_MIN)));
     if (!lengths) return undefined;
-    if (lengths.has(OPEN)) return stop;
-    for (const length of [...lengths.keys()].sort((a, b) => b - a)) {
-      const end = start + length;
+    // A head, kept under its length below zero, comes first: it hides the most.
+    for (const length of [...lengths.keys()].sort((a, b) => Math.sign(a) - Math.sign(b) || b - a)) {
+      const end = start + Math.abs(length);
+      if (length < 0) {
+        if (end <= stop && this.digests.has(`${this.digest(read.slice(start, end))} on`))
+          return stop;
+        continue;
+      }
       if (end > stop || LETTER_OR_DIGIT.test(read[end] ?? "")) continue;
       if (this.digests.has(this.digest(read.slice(start, end)))) return end;
     }
@@ -197,17 +213,19 @@ export class HiddenValues {
     if (kept.length < VALUE_MIN) return;
     const start = this.digest(kept.slice(0, VALUE_MIN));
     const lengths = this.starts.get(start);
-    const open =
-      read.length > WHOLE_LENGTH ||
-      (lengths !== undefined && lengths.size >= LENGTHS_KEPT && !lengths.has(kept.length));
-    const digest = open ? `${start} on` : this.digest(kept);
+    const many = lengths && lengths.size >= LENGTHS_KEPT && !lengths.has(kept.length);
+    const whole = read.length <= WHOLE_LENGTH && (kept.length < HEAD_MIN || !many);
+    // A power of two, so the heads with one start have few lengths.
+    const head =
+      2 ** Math.floor(Math.log2(read.length > WHOLE_LENGTH ? WHOLE_LENGTH : kept.length));
+    const digest = whole ? this.digest(kept) : `${this.digest(small(read).slice(0, head))} on`;
     if (this.digests.has(digest)) {
       if (forNow) return;
       this.drop(digest);
     }
     if (forNow) this.passing.add(digest);
     else this.passing.delete(digest);
-    const length = open ? OPEN : kept.length;
+    const length = whole ? kept.length : -head;
     this.digests.set(digest, { start, length });
     const counts = this.starts.get(start) ?? new Map<number, number>();
     counts.set(length, (counts.get(length) ?? 0) + 1);

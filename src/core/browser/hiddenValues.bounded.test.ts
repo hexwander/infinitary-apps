@@ -71,6 +71,10 @@ const FORMS: { form: string; address: (value: string) => string }[] = [
   { form: "as a piece inside it", address: (value) => `https://app.example/items/${value}/edit` },
   { form: "before a file's ending", address: (value) => `https://app.example/items/${value}.json` },
   { form: "after a prefix", address: (value) => `https://app.example/items/v1-${value}` },
+  {
+    form: "on a line of its own",
+    address: (value) => `https://app.example/items/1%0A${value}%0A2`,
+  },
   { form: "in capitals", address: (value) => `https://app.example/items/${value.toUpperCase()}` },
   { form: "escaped", address: (value) => `https://app.example/items/${escaped(value)}` },
   {
@@ -99,13 +103,17 @@ const node = (id: string, role: string, name: string, more: Partial<BrowserNode>
   ...more,
 });
 
-function pageOf(words: string[], url: string): BrowserNode[] {
+/** `saved` are the page's links that carry its value as data. */
+function pageOf(words: string[], url: string, saved: string[] = []): BrowserNode[] {
   // Another origin than the page's, so the answer gives the link's address whole.
   const address = url.replace("app.example", "www.app.example");
   return [
-    node("root", "RootWebArea", "Items", { childIds: ["link", ...words.map((_, at) => `w${at}`)] }),
+    node("root", "RootWebArea", "Items", {
+      childIds: ["link", ...saved.map((_, at) => `s${at}`), ...words.map((_, at) => `w${at}`)],
+    }),
     // First, so an answer that hid only what it had read so far would show it.
     node("link", "link", "Edit", { target: 51, properties: { url: address } }),
+    ...saved.map((url, at) => node(`s${at}`, "link", "Download", { properties: { url } })),
     ...words.map((text, at) => node(`w${at}`, "StaticText", text)),
   ];
 }
@@ -116,7 +124,7 @@ function holds(text: string, value: string): boolean {
   let read = text;
   for (let layer = 0; layer < 4; layer += 1) {
     if (read.toLowerCase().includes(value.toLowerCase())) return true;
-    read = read.replace(/%([2-7][0-9A-Fa-f])/g, (_, code) =>
+    read = read.replace(/%([0-9A-Fa-f]{2})/g, (_, code) =>
       String.fromCharCode(Number.parseInt(code, 16)),
     );
   }
@@ -134,7 +142,10 @@ for (const { kind, value, words } of KINDS)
       const handle = { session: h.browsers.session, generation: 1 };
       await h.browsers.takeControl("t1", handle);
       await h.browsers.returnControl("t1", handle);
-      page.nodeList = pageOf(words(value), url);
+      page.nodeList = pageOf(words(value), url, [
+        `data:text/plain;charset=utf-8,first%0A${encodeURIComponent(value)}%0A`,
+        `data:text/plain;base64,${btoa(`first\n${value}\n`)}`,
+      ]);
       page.pageTitle = `Item ${value}`;
       page.current = url;
       page.opened.onNavigated(url);
@@ -154,6 +165,8 @@ for (const { kind, value, words } of KINDS)
       expect(first.text, form).toMatch(/GET https:\S*\[key hidden\]/);
       const read = await ask("the page", browser.inspect({}));
       expect(read.text, form).toMatch(/link "Edit" \[g\d+:e\d+\] → \S*\[key hidden\]/);
+      expect(read.text.match(/link "Download".* → \(data: address\)$/gm), form).toHaveLength(2);
+      expect(read.text, form).not.toContain("base64");
       expect(read.text, form).toMatch(/The page moved to https:\S*\[key hidden\]/);
       expect((await browser.inspect({})).page?.url, form).toContain(KEY_HIDDEN);
 

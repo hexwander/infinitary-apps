@@ -272,6 +272,29 @@ describe('a key the page shows after a handback (docs/task-browser.md, "A signed
     }
   });
 
+  it("photographs a page whose link is only long, or carries a file, and hides no key", async () => {
+    const { browser, page } = await shownKey();
+    page.pageTitle = "Reports";
+    page.current = "https://keys.example/reports";
+    page.nodeList = [
+      ...keyNodes("none yet"),
+      ...[`https://keys.example/export/${"x/".repeat(10_000)}`, "data:text/csv,a%0Ab"].map(
+        (url, at) => ({
+          id: `${5 + at}`,
+          role: "link",
+          name: "Export",
+          ignored: false,
+          childIds: [],
+          target: 50 + at,
+          properties: { url },
+        }),
+      ),
+    ];
+    const read = await browser.inspect({});
+    expect(read.text).not.toContain(KEYS_HIDDEN_WORDS);
+    expect((await browser.capture({ reason: "To show the report." })).image).toBeDefined();
+  });
+
   it("names a page nothing answers at with the key hidden, in the crewmate's wake", async () => {
     const h = harness({ probe: async () => "refused" });
     const browser = h.browsers.forTask("t1");
