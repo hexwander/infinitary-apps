@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { crewSignInCardId } from "../../src/core/orchestrator/crewServing";
 import { firstmatePauseTitle, PROVIDER_SIGN_IN_TITLE } from "../../src/core/orchestrator/hostCards";
-import { FIRSTMATE_PERSONA } from "../../src/core/pi/piResources";
 import { INBOX_BACKOFF_MS } from "../../src/core/storage/laneHolds";
 import {
   CODEX_SEAT_ACCOUNT,
@@ -22,6 +21,7 @@ import { failureLines } from "./rails";
 import {
   CREW_TITLE,
   FIRST_MATE_WORDS,
+  isCrewTurn,
   refuseCrewSignIn,
   refuseFirstMateSignIn,
 } from "./scenarios/codexSignInRefused";
@@ -44,13 +44,12 @@ test.afterEach(async () => {
   await mock.close();
 });
 
-/** Codex beside Claude, Codex with more allowance left so the crew runs on it; the first mate on Claude. */
+/** Codex beside Claude, both with allowance left; the first mate on Claude. */
 async function launch(scenario: Scenario): Promise<Page> {
   mock = await startMockProvider({ scenarios: [scenario] });
   launched = await launchClaudeSeat({
     mockProvider: mock,
     withCodex: true,
-    codexPercent: 95,
     env: SHORT_TICK,
   });
   return launched.page;
@@ -121,11 +120,5 @@ test("a crewmate whose Codex sign-in is refused stops on a card that offers the 
   await expect(shown.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect(shown.getByRole("button", { name: /^Move to / })).toBeVisible();
   await windowShot(page, test.info().outputPath("crewmate-signed-out.png"));
-  await staysStopped(
-    page,
-    () =>
-      mock
-        .requestBodies()
-        .filter((body) => !body.includes(FIRSTMATE_PERSONA) && body.includes(CREW_TITLE)).length,
-  );
+  await staysStopped(page, () => mock.requestBodies().filter(isCrewTurn).length);
 });
