@@ -118,6 +118,18 @@ export const CHANGE_PRESSES: { [C in ViewInvokeChannel]?: PressClass<C> } = {
     shows: "nothing",
     why: "An open: the task's browser says whether it takes the page",
   },
+  "inf:terminal:start-step": {
+    shows: "working",
+    why: "The computer that runs the command says whether it started",
+  },
+  "inf:terminal:type": {
+    shows: "nothing",
+    why: "What a typed key shows is the shell's to say",
+  },
+  "inf:terminal:resize": {
+    shows: "nothing",
+    why: "The terminal is drawn at the size its computer answers with",
+  },
   ...SETTINGS_CHANGE_PRESSES,
 };
 

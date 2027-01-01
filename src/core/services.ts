@@ -143,6 +143,7 @@ import { startHomeWorkPresentation } from "./tasks/homeWorkPresentation";
 import { TaskService } from "./tasks/taskService";
 import { HomeAdminSteps } from "./terminalStep/homeAdminSteps";
 import { startTerminalSteps } from "./terminalStep/startTerminalSteps";
+import { homeTerminals } from "./terminals/terminalRoutes";
 import { DEV_STARTER_SETTING, readStarterSession } from "./update/devStarter";
 import { startHomeUpdateChecker } from "./update/homeUpdateChecker";
 import { UnsentWords } from "./update/unsentWords";
@@ -1376,9 +1377,10 @@ async function buildServices(
     ...(standIns.shareServiceUrl ? { serviceAddress: standIns.shareServiceUrl } : {}),
   });
   supervisor.cards.setAnsweredListener((card, said) => void cardLinks.answered(card.id, said));
-  const terminalStepsUse = { homeName, tasks, supervisor, devices, workDevices, standIns };
+  const terminals = homeTerminals(workDevices, devices);
+  const stepsUse = { homeName, tasks, supervisor, devices, workDevices, standIns, terminals };
   const terminalSteps = startTerminalSteps({
-    ...terminalStepsUse,
+    ...stepsUse,
     tell: (wake) => firstmate.notifyOp(wake, "agent"),
   });
   const watches = startHomeComputerWatches({
@@ -1673,6 +1675,8 @@ async function buildServices(
     },
     stopWorkPresentation: () => workPresentation.dispose(),
     stopStartReads: startReads.stop,
+    terminalSteps,
+    terminals,
     stopContainerAsks: () => void environments.questions.end(),
     stopGitRoute: () => {
       // Each container's relay carries to that endpoint, so it goes first.

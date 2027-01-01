@@ -492,6 +492,7 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       // even when the shell's limit ends the process before it finishes.
       services.runNote.end();
       services.stopContainerAsks();
+      services.terminals.dispose();
       cancelDeferredIndexes();
       cancelEventSets();
       cancelSearchIndex();

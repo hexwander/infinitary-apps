@@ -108,6 +108,7 @@ import { socketRoute } from "./remoteRoute";
 import { readBody } from "./requestBody";
 import { draftFor } from "./reviewModelDraftCompatibility";
 import {
+  STEP_TERMINAL_HERE,
   TERMINAL_STEP,
   type TerminalStepReads,
   terminalStepFrames,
@@ -194,7 +195,11 @@ function terminalReadsOf(client: {
     : local || client.device.onThisMac
       ? [TERMINAL_HOME_ID, ...(local ? [] : [client.device.id])]
       : [client.device.id];
-  return { reads: local || listsChange(client.changes, TERMINAL_STEP), here };
+  return {
+    reads: local || listsChange(client.changes, TERMINAL_STEP),
+    here,
+    inCard: !client.phone && (local || listsChange(client.changes, STEP_TERMINAL_HERE)),
+  };
 }
 
 /**

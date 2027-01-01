@@ -41,6 +41,7 @@ import {
   toTurnFile,
 } from "@shared/pictureSets";
 import type { FrameAnswers, FrameBox } from "@shared/plugins/bridge";
+import { TERMINAL_HERE_OP } from "@shared/terminalStep";
 import { isPreparing } from "../attachments/intake";
 import { fillShownBodies } from "../cards/draftFill";
 import { forgetMarked, markedPictureCount, markedPictures } from "../cards/markedPictures";
@@ -59,6 +60,7 @@ import { openReaderSheet } from "../settings/AllowanceReaderSheet";
 import { arrivalOf } from "../settings/accountArrival";
 import { landingOf } from "../settings/settingsLanding";
 import { askWrapped } from "../settings/wrappedAsk";
+import { openStepTerminal } from "../terminals/stepTerminals";
 import { askThread } from "./askThread";
 import { homeTakesBuildMenu } from "./buildSettings";
 import { endedUnsent, onceDraftsSettle } from "./cardDrafts";
@@ -568,6 +570,18 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         // secrets from another tool").
         if (source !== "chrome") return;
         await bringSecrets(cardId, actionId);
+        return;
+      }
+      if (chosen?.effect?.kind === "host" && chosen.effect.op === TERMINAL_HERE_OP) {
+        // Run here opens the card's own terminal and sends nothing: the step
+        // starts at the person's Return there (docs/terminals.md, "A step in
+        // its card"). The card overlay closes too easily to hold one.
+        if (source !== "chrome") return;
+        if (isCardOverlayPage())
+          set((s) => ({
+            cardActionErrors: { ...s.cardActionErrors, [cardId]: m.cardOverlayOpensWindow() },
+          }));
+        else openStepTerminal(offered);
         return;
       }
       // A footer press carries what waits in the card's field (`choice-attachments.md`). A
