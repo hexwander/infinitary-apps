@@ -18,6 +18,7 @@ The steps it follows are in `docs/android/release-steps.md`.
 | Where the build is | Google Play's tracks and `android-release.yml`'s own runs | Which bars apply, and since when |
 | New crashes and freezes | Google's reporting service, for that version code; one the public build before it already had in the last 60 days is not new | 48 hours |
 | Shares of people with a crash or a freeze | Google's daily rates for that version code | 96 hours |
+| People with any crash or freeze, new or not | Google's daily count of people for that version code | Whether a rate has two people |
 | Phones that used it, by Android version, and phones that started after a crash or a freeze | Diagnostics' counts-only reader, for that version name (`docs/sharing.md`, "A phone's events") | 2 hours |
 | Testers' reports | The crew, who read them and say so | From the end of the testers' time |
 
@@ -47,8 +48,13 @@ A reading missing for three hours wakes the crew.
 The bars are in `docs/android/release-steps.md`, "Pass and stop", and `BARS` in `scripts/android-soak.ts` holds them.
 
 - Diagnostics cannot tell a new crash from one an earlier build had, so one phone there stops a build with testers and two stop a public one.
-- Two people with the same freeze in public stop nothing until Google shows the rate; the crew is woken to look.
+- Once Google shows a rate for crashes, or for freezes, that rate alone stops a public build for them, and only when at least two people are known to be affected.
+  A rate over its limit with no second person known stops nothing, and the crew is woken once to tell the captain.
+- Two people are known when Google shows two with the same fault or two on one day, or Diagnostics counts two phones.
+  Different faults on different days may be one person's, so they are never added up.
+- Two people with a new crash stop nothing by themselves once Google shows a rate for crashes, and two people with the same freeze never do; the crew is woken to look.
 - A fault the captain published or resumed over is known from then on, and only another one stops that build again.
+- A rate the captain resumed over is known only up to that rate, to a tenth of a percent rounded up: a higher one stops the build again.
 - A stop after release asks `android-release.yml` for `halted` in the same look.
   With testers, the crew asks for it.
 - The testers' time ends on the hour, whatever was read: the crew is woken for the Publish card, and nothing makes the time longer.
@@ -68,7 +74,7 @@ A record's task says who it is for:
 | `android-build-start` | An iPhone version went to App Store review and no Android build was on its way |
 | `android-build-skip` | An iPhone version went to App Store review while a build was on its way |
 
-The repository is public, so its records and logs say what is short and never how many phones there are.
+The repository is public, so its records and logs say what is short, name a rate only when it stops a build, to a tenth of a percent, and never say how many people or phones there are.
 This command writes the numbers for one build to `android-build-20.txt` in the folder it is given, and changes and records nothing:
 
 ```sh
