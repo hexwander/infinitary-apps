@@ -38,7 +38,6 @@ export async function spawnPty(
     cwd,
     // Windows' own ConPTY is closed by forking a helper, which in the packaged app starts the
     // whole app again (`../sql/forkChildProcess.ts`); the one node-pty ships closes by itself.
-    useConptyDll: true,
     env: { ...own, TERM: "xterm-256color", COLORTERM: "truecolor" },
   });
 }
