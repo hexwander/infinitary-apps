@@ -12,13 +12,28 @@ import {
 // INF-23272's approved plan (docs/android/release-steps.md, "Pass and stop"): one full day with testers, 25 phones,
 // one each on Android 16 and 17, and no new crash, freeze or blocking report; in public a new crash on two people, then
 // 1.09% crashes or 0.47% freezes. Missing or stale readings never pass, and a stop after release halts the build.
+// INF-24258: a phone that never told its Android version or last run is missing, never a phone without a crash.
 const HOUR = 3_600_000;
 const START = Date.parse("2026-12-30T18:00:00Z");
 const NOON = START + 25 * HOUR;
 
-const phones = (used: number, sixteen = 1, seventeen = 1, crashed = 0, frozen = 0) => ({
+const phones = (
+  used: number,
+  sixteen = 1,
+  seventeen = 1,
+  crashed = 0,
+  frozen = 0,
+  toldLastRun = used,
+) => ({
   at: NOON,
-  value: { used, byApi: { "36": sixteen, "37": seventeen }, crashed, frozen },
+  value: {
+    used,
+    toldApi: used,
+    byApi: { "36": sixteen, "37": seventeen },
+    toldLastRun,
+    crashed,
+    frozen,
+  },
 });
 const crash = (people: number, id = "c4f1") => ({ id, kind: "crash" as const, people });
 const good: Question = {
@@ -61,6 +76,7 @@ describe("the verdict", () => {
         phones(24),
         phones(25, 0),
         phones(25, 1, 0),
+        phones(30, 1, 1, 0, 0, 24),
         phones(25, 1, 1, 1),
         phones(25, 1, 1, 0, 1),
       ],
@@ -81,14 +97,30 @@ describe("the verdict", () => {
             const { verdict } = reading({ play, phones: counted, reports }, { since });
             if (verdict === "pass") passed.push(`${a}${b}${c}${d}`);
             // The last kinds of each list are faults: they stop a build whatever else is missing.
-            const fault = b >= 4 || c >= 6 || d === 3;
+            const fault = b >= 4 || c >= 7 || d === 3;
             expect(verdict === "stop", `${a}${b}${c}${d}`).toBe(fault);
           });
         });
       });
     });
-    expect(tried).toBe(576);
+    expect(tried).toBe(648);
     expect(passed).toEqual(["0000"]);
+  });
+
+  it("passes only with enough phones that told how their last run ended, for every count up to 30", () => {
+    const released = { since: NOON - 96 * HOUR, audience: "everyone" as const };
+    let tried = 0;
+    for (let used = 0; used <= 30; used++) {
+      for (let told = 0; told <= used; told++) {
+        const counted = phones(used, 1, 1, 0, 0, told);
+        const testers = reading({ phones: counted }).verdict;
+        const everyone = reading({ phones: counted }, released).verdict;
+        expect(testers, `testers ${used}/${told}`).toBe(told >= 25 ? "pass" : "wait");
+        expect(everyone, `everyone ${used}/${told}`).toBe(told >= 1 ? "pass" : "wait");
+        tried++;
+      }
+    }
+    expect(tried).toBe(496);
   });
 
   it("takes six hours for a fix alone", () => {
