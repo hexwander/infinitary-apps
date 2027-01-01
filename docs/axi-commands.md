@@ -641,13 +641,13 @@ saying what those verbs do,
 with one call template beneath it for each held verb:
 the command,
 the verb and each required flag with a placeholder,
-a text in double quotes,
+a text in single quotes,
 a field with allowed values naming them when they fit in 64 characters,
 a number bare and a JSON value as `<json|@file>`,
-such as `infinitary-task-axi progress --text "<One line, sentence case, factual>"` (`verbCallTemplate`).
+such as `infinitary-task-axi progress --text '<One line, sentence case, factual>'` (`verbCallTemplate`).
 A text or number placeholder is the field's own description,
 word for word,
-when it fits in 64 characters and holds no quote,
+when it fits in 64 characters and holds none of the quotes around it, no double quote,
 angle bracket,
 `$`,
 backtick,
@@ -656,7 +656,7 @@ otherwise the field's schema `title` when that fits the same way,
 and otherwise the field's name (`templatePlaceholder`),
 so a session reads the field's short rule on the line;
 `origin`'s title names the ids it takes,
-since a first mate shown `--origin "<origin>"` named the card the captain had replied under.
+since a first mate shown `--origin '<origin>'` named the card the captain had replied under.
 A verb's entry in `APP_TOOL_COMMANDS` may name optional fields its template shows too,
 written as required ones are,
 a JSON field as its JSON flag with its shape as help writes it up to 200 characters and past them as its own flag with `<json|@file>` (`TEMPLATE_SHAPE_MAX`),
@@ -671,9 +671,9 @@ because the description says when to call the verb,
 which a template cannot show and a help read comes too late to tell.
 A shown list gives its flag twice, as help's flag forms say to repeat it once per item.
 Progress is the one verb with both: its template shows `--plan-json <{label: string; short: string; state: 'done'|'current'|'next'|'skipped'}[]>` and note_progress's description sits under it, since a session copying the template called progress first with no plan and never between steps.
-Five more verbs show the optional flag most of their calls add, which a session otherwise read help to find: `report --summary "<summary>"`, `tasks --key "<One task by key or id>"`, `infinitary-forge-axi read --path "<path>" --fields "<fields>" --fields "<fields>"`, followup's `--short-title`, open's `--presentation` and emit's `--id` and `--body-file`.
-Report also shows `[--needs-firstmate "<needs_firstmate>"]`, since a session that knew the flag only by name sent it with no value and then sent the whole report again.
-The flags a session's next call added after reading a verb's help, read from a day of alpha sessions, sit in brackets: report's check_back as `[--check-back-minutes <minutes> --check-back-waiting-for "<What you wait for.>"]`, tasks' `--field` and `--limit`, emit's `--actions` and `--asking`, check's `--diagnosis` with its shape, write's `--body` and `--allowance`, workflow's `--job-id` and `--limit`, and artifact's `--list`.
+Five more verbs show the optional flag most of their calls add, which a session otherwise read help to find: `report --summary '<summary>'`, `tasks --key '<One task by key or id>'`, `infinitary-forge-axi read --path '<path>' --fields '<fields>' --fields '<fields>'`, followup's `--short-title`, open's `--presentation` and emit's `--id` and `--body-file`.
+Report also shows `[--needs-firstmate '<needs_firstmate>']`, since a session that knew the flag only by name sent it with no value and then sent the whole report again.
+The flags a session's next call added after reading a verb's help, read from a day of alpha sessions, sit in brackets: report's check_back as `[--check-back-minutes <minutes> --check-back-waiting-for '<What you wait for.>']`, tasks' `--field` and `--limit`, emit's `--actions` and `--asking`, check's `--diagnosis` with its shape, write's `--body` and `--allowance`, workflow's `--job-id` and `--limit`, and artifact's `--list`.
 Tasks' `--limit` reads `<1-100 list rows (default 30) or history entries>`, its field's description built from the task query's own cap and default, since sessions shown `<limit>` sent 1,200 and 200,000 and were refused.
 A verb's entry may also name sentences of its tool's own text that sit under its template (`rulesUnder`),
 each found by its opening words in the tool's description or in a field's,
@@ -681,6 +681,9 @@ so the rule keeps its one home in the tool;
 a tool whose version lacks the sentence shows none.
 Emit shows two: the card mechanics' sentence that a decision gives 2 or 3 actions and marks exactly one default, and, where the crewmate's emit_card takes browser_handoff, that sentence's hand-off rule, a decision with exactly one action that opens the browser, since one-action cards and wrong hand-off shapes were the most common refused cards of an alpha day.
 Below the lines one line says to call a verb from its template, to read `<command> <verb> --help` for a flag the template does not show and `<command> <verb> --help --full` for a field's whole rule, naming `--full` beside `--help` since a session told only to add it added it to its calls, and another says several of these commands may share one shell line joined by `;` (`appCommandsNote`).
+A third, for a shell alone, says to keep text in single quotes, where the shell changes nothing, and to send long text or words from outside as a file (`SHELL_TEXT_LINE`); a builder's shorter note says it too.
+The gate refuses a line whose shell would change double-quoted text all the same ([the action gate](action-gate.md), "Text the shell would change").
+A template read through the command tool keeps double quotes: that tool runs no shell, refuses what one would fill in by itself, and takes a sentence's apostrophe as it is.
 The prompt orders no help read before a command's first use, as axi.md's principles 7 and 9 ask: a session acts from compact context and reads the rest when it needs it.
 A Claude crewmate is also told,
 in its runtime's note (`crewmateBackendNote`),
