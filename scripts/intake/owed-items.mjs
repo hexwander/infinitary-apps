@@ -8,7 +8,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -156,9 +156,9 @@ const repliedByLabel = (item) => labelsOf(item).some((name) => REPLIED_LABELS.in
  * A comment marked `crewReply` is a reply GitHub's side posted, and counts as the crew's. An item
  * with a `discord` author is that person's, and a comment marked `relay` there holds an outside
  * person's words (discord-mark.mjs); `markDiscord` sets both. `local`
- * is given by a local round alone, which shares the open issues with GitHub's side: `now`; `sends`,
- * whether GitHub's side hands over; `news`, items a finished step has something to say on, with when;
- * and `waiting`, items a live waiting task carries. Then an issue GitHub handed over is listed
+ * is given by a local round alone, which shares the open issues with GitHub's side: `now`, when it
+ * read them; `sends`, whether GitHub's side hands over; `news`, items a finished step has something
+ * to say on, with when; and `waiting`, items a live waiting task carries. Then an issue GitHub handed over is listed
  * until a waiting task carries it and again on news, on `unanswered` news whatever the crew replied
  * since, and, while GitHub hands over, an unlabeled one only once it left GitHub's list
  * (`onGitHubsList`); one labeled `pr-welcome`, which GitHub never takes, at once. One nobody answered
@@ -590,7 +590,7 @@ function listOf(value, file) {
  * or no list is named there and left unread instead of stopping the reading.
  */
 export function readSaved(dir, refused) {
-  const saved = { open: [], closed: [], comments: [], permissions: {}, pulls: [], pushes: [], pages: {}, handoff: {}, turns: {}, discordRead: [], commentsRead: [] };
+  const saved = { open: [], closed: [], comments: [], permissions: {}, pulls: [], pushes: [], pages: {}, openReadAt: Infinity, handoff: {}, turns: {}, discordRead: [], commentsRead: [] };
   const crewReplies = new Set();
   /** Words read only for their Discord mark, dropped once it is known. */
   const issueWords = new Map();
@@ -627,6 +627,7 @@ export function readSaved(dir, refused) {
         const list = listOf(value, name);
         saved[kind[1]].push(...list);
         saved.pages[file] = list.length;
+        if (kind[1] === "open") saved.openReadAt = Math.min(saved.openReadAt, statSync(join(dir, name)).mtimeMs);
       }
     } catch (error) {
       if (!refused) throw error;
@@ -956,7 +957,8 @@ async function main() {
     if (missing.length) throw new Error(missing.join("\n"));
     const batchSize = Number(values["batch-size"]);
     const { run, artifact, index, lab } = saved.handoff;
-    const local = { now, sends: GITHUB_HANDS_OVER, news: [...flight.news, ...labNews(index)], waiting: flight.waiting };
+    // A list can wait hours in line once its reads are saved, and a label GitHub put on since is not in them.
+    const local = { now: saved.openReadAt, sends: GITHUB_HANDS_OVER, news: [...flight.news, ...labNews(index)], waiting: flight.waiting };
     const fresh = saved.turns.index && now - at(saved.turns.index.readAt) <= TURNS_KEPT ? saved.turns.index : null;
     const resting = quietItems({ ...saved, quiet: flight.quiet, news: local.news });
     const { moved, untold } = await movedByMain(resting, process.cwd());

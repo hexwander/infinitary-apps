@@ -12,7 +12,7 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -897,6 +897,43 @@ describe("what a local round lists beside GitHub's side", () => {
       "\nGitHub's intake left an issue with no reply or label for over 6 hours: #1761.\n",
     );
     expect(batches(others)).not.toContain("GitHub's intake left");
+  });
+
+  // INF-24122's list was built 7 hours after it read GitHub, which had labeled #3737 in 7 minutes.
+  it("counts an issue's six hours to the oldest open page's read, however long the list then waited", () => {
+    const dir = mkdtempSync(join(tmpdir(), "owed-items-waited-"));
+    dirs.push(dir);
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    saveEmpty(dir, ["closed-1", "closed-timer-1", "comments-1", "pulls-1"]);
+    saveNoPushes(dir);
+    saveNoIndexes(dir);
+    saveNoneInFlight(dir);
+    const waiting = Array.from({ length: 100 }, (_, i) =>
+      item(1801 + i, ago(50).toISOString(), { labels: ["waiting on author"] }),
+    );
+    writeFileSync(join(dir, "open-1"), printedRead("/open", ["number"], waiting));
+    writeFileSync(
+      join(dir, "open-2"),
+      printedRead("/open", ["number"], [item(1901, ago(7.1).toISOString())]),
+    );
+    const builtFrom = (...readHoursAgo: number[]) => {
+      for (const [i, hours] of readHoursAgo.entries()) {
+        utimesSync(join(dir, `open-${i + 1}`), ago(hours), ago(hours));
+      }
+      return execFileSync(
+        process.execPath,
+        [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
+        { encoding: "utf8" },
+      );
+    };
+    for (const waited of [builtFrom(7, 7), builtFrom(7, 0)]) {
+      expect(waited).toContain("Listed 0 (0 with no crew reply) in 0 batches;");
+      expect(waited).toContain(" 1 still with GitHub,");
+      expect(waited).not.toContain("GitHub's intake left");
+    }
+    expect(builtFrom(0, 0)).toContain(
+      "left an issue with no reply or label for over 6 hours: #1901.",
+    );
   });
 
   // The review of INF-17646's rule: GitHub never takes such an issue, so waiting for it gains nothing.

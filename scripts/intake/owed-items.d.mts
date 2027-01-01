@@ -40,6 +40,8 @@ export type Saved = {
   pushes?: { head_sha: string; created_at: string }[];
   /** How many items each saved page holds, by file name; a saved permission counts 1. */
   pages?: Record<string, number>;
+  /** When the oldest saved page of open items was saved, in milliseconds; Infinity while none is. */
+  openReadAt?: number;
   /** GitHub's newest hand-off: its run, its artifact and the artifact's index; null where it holds none. */
   handoff?: { run?: number | null; artifact?: number | null; index?: HandoffIndexItem[] | null; lab?: LabNow | null };
   /** The recheck's newest index of whose turn each item is, the same way. */
