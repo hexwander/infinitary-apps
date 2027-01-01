@@ -467,7 +467,10 @@ async function runOnDevice(
   writeFileSync(join(kept, `TEST-${testClass}.xml`), instrumentReport(testClass, read));
   for (const test of read.tests) console.log(`${test.className}.${test.name}: ${outcomeWord(test.code)}`);
   if (read.runFailure) console.error(`${testClass}: ${read.runFailure}`);
-  if (instrumentPassed(read)) return 0;
+  if (instrumentPassed(read)) {
+    await keepJourneyPictures(testClass, kept);
+    return 0;
+  }
   await keepFailure(testClass, read, kept);
   return 1;
 }
