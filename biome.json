@@ -1128,6 +1128,7 @@
         "!tests/load-clock.test.ts",
         "!tests/control-connection.test.ts",
         "!tests/starve-check.test.ts",
+        "!tests/merge-precision.test.ts",
         "!tests/phone-scene-projection.test.ts",
         "!tests/phone-reading-note.test.ts",
         "!tests/phone-card-readiness.test.ts",
