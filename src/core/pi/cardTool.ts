@@ -410,7 +410,7 @@ export type EmittedCard = {
   requiredActions?: RequiredAction[];
   /** A plan card's parts and what each needs (`parts`; docs/task-graph.md, "An approved plan's chain"). */
   planParts?: PlanPart[];
-  /** Declared: this card still asks a question and is not the ready plan. */
+  /** Declared: this card asks a question. Parts it declares still make it a plan card. */
   asking?: boolean;
   /** Declared: this offer is design-only. Not inferred from its sentences. */
   designOnly?: boolean;
@@ -1353,9 +1353,9 @@ function refuseActionFields(
 /**
  * Refuses a card with a button that does not say what follows its press. The
  * app words the line of an action whose effect or put-off it carries out
- * (`appFollowsOf`), so only an action that returns to its author owes one.
- * It asks here and not at the home, so a computer that runs work on an older
- * version still gets its cards up.
+ * (`appFollowsOf`), and every button of a card with parts (`planCards.ts`), so
+ * only an action that returns to its author owes one. It asks here, not at the
+ * home, so a computer running work on an older version still gets its cards up.
  */
 function refuseMissingFollows(actions: NonNullable<EmitCardParams["actions"]>): void {
   const silent = actions.filter(
@@ -1496,7 +1496,7 @@ async function emitCard(
   if (options.firstmate && params.body_file !== undefined) {
     throw new Error("Card refused: the first mate's cards use inline body, not body_file.");
   }
-  refuseMissingFollows(params.actions ?? []);
+  if (options.firstmate || !params.parts?.length) refuseMissingFollows(params.actions ?? []);
   const sourceBody =
     params.body_file !== undefined
       ? await readCardBodyFile(params.body_file, options.cardBodiesDir)

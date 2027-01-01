@@ -45664,6 +45664,18 @@
                     "type": "boolean",
                     "const": true
                   },
+                  "off": {
+                    "type": "string",
+                    "enum": [
+                      "critique-running"
+                    ]
+                  },
+                  "menuOff": {
+                    "type": "string",
+                    "enum": [
+                      "no-crewmate"
+                    ]
+                  },
                   "sendDraft": {
                     "type": "string"
                   },
@@ -48469,6 +48481,18 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "off": {
+                      "type": "string",
+                      "enum": [
+                        "critique-running"
+                      ]
+                    },
+                    "menuOff": {
+                      "type": "string",
+                      "enum": [
+                        "no-crewmate"
+                      ]
+                    },
                     "sendDraft": {
                       "type": "string"
                     },
@@ -50125,6 +50149,18 @@
                     "builds": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "off": {
+                      "type": "string",
+                      "enum": [
+                        "critique-running"
+                      ]
+                    },
+                    "menuOff": {
+                      "type": "string",
+                      "enum": [
+                        "no-crewmate"
+                      ]
                     },
                     "sendDraft": {
                       "type": "string"
@@ -58041,6 +58077,18 @@
                         "type": "boolean",
                         "const": true
                       },
+                      "off": {
+                        "type": "string",
+                        "enum": [
+                          "critique-running"
+                        ]
+                      },
+                      "menuOff": {
+                        "type": "string",
+                        "enum": [
+                          "no-crewmate"
+                        ]
+                      },
                       "sendDraft": {
                         "type": "string"
                       },
@@ -59721,6 +59769,18 @@
                     "builds": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "off": {
+                      "type": "string",
+                      "enum": [
+                        "critique-running"
+                      ]
+                    },
+                    "menuOff": {
+                      "type": "string",
+                      "enum": [
+                        "no-crewmate"
+                      ]
                     },
                     "sendDraft": {
                       "type": "string"
@@ -62785,6 +62845,18 @@
                 "builds": {
                   "type": "boolean",
                   "const": true
+                },
+                "off": {
+                  "type": "string",
+                  "enum": [
+                    "critique-running"
+                  ]
+                },
+                "menuOff": {
+                  "type": "string",
+                  "enum": [
+                    "no-crewmate"
+                  ]
                 },
                 "sendDraft": {
                   "type": "string"
@@ -225334,6 +225406,18 @@
                   "builds": {
                     "type": "boolean",
                     "const": true
+                  },
+                  "off": {
+                    "type": "string",
+                    "enum": [
+                      "critique-running"
+                    ]
+                  },
+                  "menuOff": {
+                    "type": "string",
+                    "enum": [
+                      "no-crewmate"
+                    ]
                   },
                   "sendDraft": {
                     "type": "string"

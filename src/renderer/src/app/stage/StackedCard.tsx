@@ -1,5 +1,5 @@
 import { allowMenu, allowReachWords } from "@shared/allowMenu";
-import { hasBuildMenu } from "@shared/buildMenu";
+import { showsBuildMenu } from "@shared/buildMenu";
 import { mergeEffectOf } from "@shared/cardActionEffects";
 import { followsWords } from "@shared/cardFollows";
 import { NOTE_DONE_ACTION_ID, wordedNoteDone } from "@shared/cardLeave";
@@ -535,7 +535,7 @@ export function StackedCard({
   const menuOf = (action: CardAction): "review-model" | "build" | "allow" | undefined =>
     hasModelMenu(action) && homeTakesReviewModels(thisMac)
       ? "review-model"
-      : hasBuildMenu(action) && homeTakesBuildMenu(thisMac)
+      : showsBuildMenu(action) && homeTakesBuildMenu(thisMac)
         ? "build"
         : action.id === allow?.drawn.id
           ? "allow"
@@ -632,7 +632,10 @@ export function StackedCard({
             action.effect?.kind === "host" &&
             action.effect.op === "confirm-required-action" &&
             card.awaiting === "answer";
-          const actionOff = answering ? m.shellCardMateAnswering() : offWords;
+          const running = action.off === "critique-running";
+          const actionOff = answering
+            ? m.shellCardMateAnswering()
+            : (offWords ?? (running ? m.cardCritiqueOffRunning() : null));
           const lit = armed === action.id;
           const words = action.confirmDiscard
             ? m.cardMergeDiscard()
@@ -733,11 +736,12 @@ export function StackedCard({
                 label={words}
                 variant={footerVariant(action)}
                 busy={Boolean(pending)}
+                off={running ? m.cardCritiqueOffRunning() : undefined}
               >
                 {button}
               </ReviewModelSplit>
             );
-          // A ready plan's approval carries the settings of the builds it files.
+          // A plan's approval carries the settings of the builds it files, its arrow off where it files none.
           if (menuOf(action) === "build")
             return (
               <BuildSplit

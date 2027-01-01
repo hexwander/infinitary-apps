@@ -95,7 +95,8 @@ import {
 } from "./mergeAuthorization";
 import { type MergeCardShown, type MergeCardWalk, mergeCardShown } from "./mergeCardSteps";
 import { mergeAnswerLine, SupersededMergeOffer } from "./mergeDirections";
-import { keepPlanShown, withPlanCritique } from "./planCritiques";
+import { becomesPlan, PLAN_SHAPE, refusePlanAsks, refuseUndeclaredPlan } from "./planCards";
+import { keepPlanShown, planButtonsFor, withPlanCritique } from "./planCritiques";
 import { planCardBody } from "./planPartsStrip";
 import { checkPlanDeclaration, keepPlanSteps, type PlanEventCheck } from "./planStarts";
 import { skipRulesStrip, writeAskStrip } from "./requestStrips";
@@ -860,6 +861,15 @@ export class CrewmateCards {
       );
     const stepsAtMerge =
       mergeOf(input.actions) !== undefined || input.riskDeclaration !== undefined;
+    // Its crewmate says it is a plan, and nothing settled its kind before: only
+    // then do the parts it declares make it a planning task.
+    if (
+      input.planParts?.length &&
+      !settles(input.actions) &&
+      !this.host.isPersonalTask(task.id) &&
+      becomesPlan(record)
+    )
+      this.options.tasks.placement.recordShape(task.id, PLAN_SHAPE, record.difficulty);
     const unsaidSteps = checkPlanDeclaration(
       this.options,
       task.id,
@@ -1254,7 +1264,12 @@ export class CrewmateCards {
       const leftOut = input.validationDecision
         ? leftOutNotice(this.leftOut(task.id, input.validationDecision))
         : "";
-      return `${id}${revisionNotice(this.host.cards.revisionChanges(id))}${since}${leftOut}${stepsWords}`;
+      // i18n-exempt: served only to the crewmate that emitted the card
+      const replaced =
+        input.actions.length > 0 && planButtonsFor(this.options.tasks, task.id, input)
+          ? " This is a plan card, so the app drew its buttons in place of yours; emit it with no actions next time."
+          : "";
+      return `${id}${revisionNotice(this.host.cards.revisionChanges(id))}${since}${leftOut}${stepsWords}${replaced}`;
     };
     const gate = pendingCiGate(this.checksDeps, task.id, card.id, mergeOf(card.actions));
     const advisory =
@@ -1452,6 +1467,11 @@ export class CrewmateCards {
 
   private withCompletionActions(taskId: string, input: DeclaredCardInput): EmittedCardInput {
     const actions = input.actions ?? [];
+    const plan = planButtonsFor(this.options.tasks, taskId, input);
+    if (plan) {
+      refusePlanAsks(input);
+      return { ...input, actions: plan };
+    }
     if (actions.some((action) => requestWriteEffectOf(action))) {
       // The host names the send, after where it goes (FI3-1571 piece 4), or
       // Submit feedback for a /feedback report; the crewmate's own Not now
@@ -1483,7 +1503,10 @@ export class CrewmateCards {
       return { ...input, actions: labeledActions([...labeled, ...standingAction(input, labeled)]) };
     }
     const declaredMerge = mergeOf(actions);
-    if (!declaredMerge) return { ...input, actions: labeledActions(actions) };
+    if (!declaredMerge) {
+      refuseUndeclaredPlan(this.options.tasks.get(taskId), input);
+      return { ...input, actions: labeledActions(actions) };
+    }
     if (this.contributing(taskId))
       throw new Error(
         "This contribution waits for the project's maintainers. Show its published presentation as a note with no actions; never offer a merge or mark their queue.",
