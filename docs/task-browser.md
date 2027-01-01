@@ -920,6 +920,7 @@ The host reads that from typed facts - the captain returned control, the browser
   the Also open line,
   the network list,
   a frame's or a refused site's host,
+  the one-time notice after the captain opens or returns the browser,
   and the browser's own notes about a page that moved,
   opened or closed.
   Each page is judged whole before any of it is answered (`pageKeyRule`),
@@ -927,8 +928,10 @@ The host reads that from typed facts - the captain returned control, the browser
   as the pages list does,
   judges that page first (`judgeNamedPages`,
   `src/core/browser/crewmateCommands.ts`).
-  A page that cannot be read within 2 seconds has its address judged as words after a key's label are, so an id in it reads hidden.
-  A value is matched whole, in any letter case and under any number of percent escapes.
+  A page that cannot be read within 2 seconds has its address judged as words after a key's label are, for that answer alone, so an id in it reads hidden until the page is read.
+  A value is matched whole, in any letter case, with or without the spaces between its groups of digits, and under up to five layers of percent escapes.
+  What lies past five layers, and the path of an address over 16,384 characters, reads hidden.
+  A value over 256 characters, or past 16 lengths with the same first 6 characters, is known by those 6 characters alone, and what follows them reads hidden too.
   The browser keeps a digest of each value, keyed by a secret of its own, never the value, and forgets them when it ends; past 20,000 values the oldest goes.
   The crewmate follows a link whose address reads hidden by its ref, and cannot quote the address.
 - Recovery codes read as `[key hidden]` too, though they are far shorter than a key (`PageCodes` in `src/core/browser/recoveryCodes.ts`), in the same places as words shaped like a key.

@@ -33,6 +33,8 @@ it("gives a signed-in page's notice within its length, with every known value hi
   const long = `${"a".repeat(285)} ${value} end`;
   notices.keep("dialogs", long);
   notices.pageNotes.push(long);
+  notices.notice = `Opened again at https://a.example/${value}.`;
+  expect(notices.take(hide)).toBe("Opened again at https://a.example/[key hidden].\n");
   const read = [...notices.takePageNotes(hide), ...notices.drain(true, hide)].join("\n");
   expect(read).toContain("aaa [key hidden");
   expect(read).not.toContain(value.slice(0, 4));

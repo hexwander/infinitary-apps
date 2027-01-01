@@ -361,10 +361,11 @@ export class PageNotices {
     this.blocked.set(host, { count: (seen?.count ?? 0) + 1, kind });
   }
 
-  take(): string {
+  /** The one-time notice, emptied as it is read; `hide` as for `drain`, so take it once the page is judged. */
+  take(hide: (text: string) => string): string {
     const notice = this.notice;
     this.notice = undefined;
-    return notice ? `${notice}\n` : "";
+    return notice ? `${hide(notice)}\n` : "";
   }
 
   /** What `pageNotes` holds, emptied as it is read; `hide` as for `drain`. */

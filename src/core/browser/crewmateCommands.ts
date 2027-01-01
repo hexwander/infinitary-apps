@@ -15,8 +15,8 @@ import {
   NUMBER_WORDS,
   outlineOptions,
   type PageEntry,
-  pageWords,
   quoted,
+  readTitle,
   shown,
   signedIn,
   siteOf,
@@ -336,10 +336,13 @@ const NAMED_PAGE_READ_MS = 2_000;
 /**
  * Judge the words of every page an answer names, but the one it reads itself
  * (`reads`), so their addresses hide what those words do. A page that cannot
- * be read in time has its address judged as words after a key's label are.
+ * be read in time has its address judged as words after a key's label are,
+ * for this answer alone: the next one judges it again.
  */
 async function judgeNamedPages(browser: Browser, reads?: PageEntry): Promise<void> {
   if (!signedIn(browser)) return;
+  const { hiddenValues } = browser;
+  hiddenValues.forgetPassing();
   const judge = async (entry: PageEntry): Promise<void> => {
     let timer: NodeJS.Timeout | undefined;
     const bound = new Promise<undefined>((resolve) => {
@@ -347,11 +350,12 @@ async function judgeNamedPages(browser: Browser, reads?: PageEntry): Promise<voi
     });
     const nodes = await Promise.race([entry.page.nodes().catch(() => undefined), bound]);
     clearTimeout(timer);
-    const { hiddenValues } = browser;
     if (nodes) pageKeyRule(typedHidden(nodes, entry.refs).nodes, [], hiddenValues);
     else
-      hidePageKeys(addressOf(browser, entry), true, undefined, (value) => hiddenValues.note(value));
-    pageWords(browser, entry.page.title());
+      hidePageKeys(addressOf(browser, entry), true, undefined, (value) =>
+        hiddenValues.noteForNow(value),
+      );
+    readTitle(browser, entry);
   };
   await Promise.all(browser.pages.filter((entry) => entry !== reads).map(judge));
 }
@@ -393,7 +397,6 @@ export async function answer(
   ask: WindowAsk = TOP,
   action?: { entry: PageEntry; refs: RefBook },
 ): Promise<BrowserAnswer> {
-  const notice = browser.notices.take().trim();
   const entry = browser.current;
   const nodes = entry.hidden ? [] : await entry.page.nodes();
   await browser.notices.settled();
@@ -403,7 +406,7 @@ export async function answer(
   const leadOf = () => (typeof leadWords === "function" ? leadWords() : leadWords);
   // Read after the page: Chrome says a load stopped before it says that load
   // brought the hidden page back.
-  if (entry.hidden) return hiddenAnswer(browser, notice, leadOf());
+  if (entry.hidden) return hiddenAnswer(browser, leadOf());
   const outline = outlinePage(nodes, entry.refs, outlineOptions(browser));
   // After the outline, so an address the lead names hides what the page's words do.
   const lead = leadOf();
@@ -413,6 +416,7 @@ export async function answer(
   const did = `${lead || "Read the page."}${action ? (samePage ? " The page did not move." : " The page changed; this is a fresh outline.") : ""}`;
   const facts = [...head.lines, `refs: ${refsOf(entry.refs)}`, `did: ${did}`];
   const rest: string[] = [];
+  const notice = browser.notices.take(hide).trim();
   if (notice) rest.push(notice);
   if (ask.kind === "find" && window.found) {
     // Words a wait saw that no line names, such as a list's option, are still on the page.
@@ -461,8 +465,10 @@ function hiderOf(browser: Browser): (text: string) => string {
 }
 
 /** `answer` on a page the captain hid: where it is and what the browser itself has to say, and nothing the page shows. */
-function hiddenAnswer(browser: Browser, notice: string, lead: string): BrowserAnswer {
+function hiddenAnswer(browser: Browser, lead: string): BrowserAnswer {
   const entry = browser.current;
+  const hide = hiderOf(browser);
+  const notice = browser.notices.take(hide).trim();
   const head = pageHead(browser);
   // i18n-exempt: a command answer served to the crewmate, not shown to a person
   const did = lead || "Did not read the page.";
@@ -470,8 +476,8 @@ function hiddenAnswer(browser: Browser, notice: string, lead: string): BrowserAn
   const errors = browser.notices.errors.length;
   const rest = [
     ...(notice ? [notice] : []),
-    ...browser.notices.takePageNotes(hiderOf(browser)),
-    ...browser.notices.drain(true, hiderOf(browser)),
+    ...browser.notices.takePageNotes(hide),
+    ...browser.notices.drain(true, hide),
     HIDDEN_PAGE_WORDS,
   ];
   return {
@@ -689,7 +695,7 @@ export class CrewmateCommands {
         await judgeNamedPages(browser);
         const text = browser.current.diagnostics.read(show, hidden, browser.hiddenValues);
         const head = pageHead(browser);
-        const notice = browser.notices.take().trim();
+        const notice = browser.notices.take(hiderOf(browser)).trim();
         const did = `Read the ${show} list.`;
         return {
           text: [
@@ -806,8 +812,12 @@ export class CrewmateCommands {
         // A picture would show the typed text, or a key, the outline holds back.
         const notTaken = (why: string): BrowserAnswer => {
           browser.did = "did not photograph the page";
-          return refused(`${browser.notices.take()}Did not photograph the page: ${why}`);
+          return refused(
+            `${browser.notices.take(hiderOf(browser))}Did not photograph the page: ${why}`,
+          );
         };
+        // First, so the page is read as it is just before its picture.
+        await judgeNamedPages(browser, browser.current);
         const nodes = await browser.current.page.nodes();
         const { refs } = browser.current;
         const { withheld, keys } = outlinePage(nodes, refs, outlineOptions(browser));
@@ -865,7 +875,7 @@ export class CrewmateCommands {
             : said("recordNoteHostBrowserPhotographedSignedIn", shown),
         );
       }
-      const notice = browser.notices.take();
+      const notice = browser.notices.take(hiderOf(browser));
       const did = `Saved ${what} as ${path} (${shot.width}×${shot.height}).`;
       return {
         text: `${notice}${did} A card can show it by this path. Page: ${pageLine(browser)}`,
@@ -963,7 +973,7 @@ export class CrewmateCommands {
         );
       }
       const message = error instanceof Error ? error.message : String(error);
-      return refused(`The browser could not ${what}: ${clip(message)}.`);
+      return refused(`The browser could not ${what}: ${clip(hiderOf(browser)(message))}.`);
     } finally {
       cancel?.();
       if (this.core.browsers.get(taskId) === browser) this.core.options.onChange?.(taskId);

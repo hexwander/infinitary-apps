@@ -631,7 +631,11 @@ export function pageWords(browser: Browser, text: string, held = false): string 
  * the captain hid has none.
  */
 export function titleOf(browser: Browser, entry: PageEntry, held = false): string {
-  if (entry.hidden) return "";
+  return entry.hidden ? "" : readTitle(browser, entry, held);
+}
+
+/** `titleOf`, for a page the captain hid too: to judge it, never to give it. */
+export function readTitle(browser: Browser, entry: PageEntry, held = false): string {
   const title = entry.page.title().trim();
   const address = entry.page.url();
   const bare = address.replace(/^https?:\/\//i, "");

@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
 import { consoleKeys, HEX_DIGITS, madeUpKeys } from "../../../tests/helpers/madeUpKeys";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type FakePage, harness, openPopup } from "../../../tests/helpers/taskBrowserStandIn";
 import { KEY_HIDDEN } from "../keyFormats";
 import type { BrowserNode } from "./outline";
+import { WebSignIns } from "./webSignIns";
 
 /**
  * Formal verification, bounded check. The rule: once a page's words have
@@ -54,6 +56,11 @@ const KINDS: { kind: string; value: string; words: (value: string) => string[] }
     value: `${draw(4, HEX_DIGITS)}7-3${draw(4, HEX_DIGITS)}`,
     words: (value) => ["Your recovery codes", value],
   },
+  {
+    kind: "a recovery code in spaced groups",
+    value: "4821 7093",
+    words: (value) => ["Your recovery codes", value],
+  },
 ];
 
 const escaped = (text: string) =>
@@ -75,7 +82,11 @@ const FORMS: { form: string; address: (value: string) => string }[] = [
     address: (value) =>
       `https://app.example/go/${encodeURIComponent(`https://app.example/items/${value}/edit`)}`,
   },
-  { form: "in its host", address: (value) => new URL(`https://${value}.app.example/`).href },
+  {
+    form: "in its host",
+    // A host holds no space.
+    address: (value) => new URL(`https://${value.replace(" ", "")}.app.example/`).href,
+  },
 ];
 
 const node = (id: string, role: string, name: string, more: Partial<BrowserNode> = {}) => ({
@@ -101,6 +112,7 @@ function pageOf(words: string[], url: string): BrowserNode[] {
 
 /** Whether a text holds the value, in any case, as written or under any number of escapes. */
 function holds(text: string, value: string): boolean {
+  if (value.includes(" ") && holds(text, value.replaceAll(" ", ""))) return true;
   let read = text;
   for (let layer = 0; layer < 4; layer += 1) {
     if (read.toLowerCase().includes(value.toLowerCase())) return true;
@@ -163,4 +175,63 @@ for (const { kind, value, words } of KINDS)
         expect(holds(JSON.stringify(given), value), `${what}; ${form}`).toBe(false);
       h.browsers.stopByCaptain("t1");
     }
+  });
+
+/** The first answer after the captain opens a stopped browser again, whose notice names the address it opened. */
+const FIRST_ANSWERS: {
+  answer: string;
+  hidden?: true;
+  popup?: true;
+  ask: (browser: ReturnType<ReturnType<typeof harness>["browsers"]["forTask"]>) => Promise<{
+    text: string;
+  }>;
+}[] = [
+  { answer: "the page", ask: (browser) => browser.inspect({}) },
+  { answer: "the network list", ask: (browser) => browser.inspect({ show: "network" }) },
+  { answer: "a picture", ask: (browser) => browser.capture({ reason: "To show the page." }) },
+  {
+    answer: "a picture of a page it opened",
+    popup: true,
+    ask: (browser) => browser.capture({ reason: "To show the page." }),
+  },
+  { answer: "a page kept from it", hidden: true, ask: (browser) => browser.inspect({}) },
+];
+
+for (const { kind, value, words } of KINDS)
+  it(`gives no reading of ${kind} in the first answer after the browser opens again`, async () => {
+    const signIns = new WebSignIns(scratchDir("infinitary-web-sign-ins-"), () => 1_000);
+    signIns.record("app.example", { automatic: true });
+    for (const { form, address } of FORMS)
+      for (const { answer, hidden, popup, ask } of FIRST_ANSWERS) {
+        const url = address(value);
+        const where = `${answer}; ${form}`;
+        const h = harness({ signIns });
+        const browser = h.browsers.forTask("t1");
+        await browser.navigate({ url: "https://app.example/" });
+        const before = h.pages.at(-1) as FakePage;
+        before.current = url;
+        before.opened.onNavigated(url);
+        // Its own close: a captain's stop takes the sign-ins back.
+        await browser.close();
+        expect(await h.browsers.reopen("t1"), where).toEqual({ ok: true });
+        const page = h.pages.at(-1) as FakePage;
+        page.nodeList = pageOf(words(value), url);
+        page.pageTitle = `Item ${value}`;
+        if (hidden) {
+          const handle = { session: h.browsers.session, generation: 2 };
+          expect(await h.browsers.takeControl("t1", handle), where).toEqual({ ok: true });
+          await h.browsers.returnControl("t1", handle, { hidePage: true });
+        }
+        if (popup) {
+          const opened = openPopup(page, "https://app.example/help") as FakePage;
+          opened.nodeList = pageOf(["Nothing here"], "https://app.example/help");
+        }
+        const given = await ask(browser);
+        expect(Boolean((given as { image?: unknown }).image), where).toBe(popup === true);
+        expect(given.text, where).toMatch(
+          /opened this task's browser again at https:\S*\[key hidden\]/,
+        );
+        expect(holds(JSON.stringify(given), value), where).toBe(false);
+        h.browsers.stopByCaptain("t1");
+      }
   });

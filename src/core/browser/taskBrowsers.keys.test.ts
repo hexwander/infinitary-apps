@@ -247,12 +247,47 @@ describe('a key the page shows after a handback (docs/task-browser.md, "A signed
     page.pageTitle = "Documents";
     page.current = `https://keys.example/documents/${id}`;
     expect((await browser.pages()).text).toContain(`https://keys.example/documents/${id}`);
+    const { nodes } = page;
     page.nodes = async () => {
       throw new Error("the page is gone");
     };
     const listed = await browser.pages();
     expect(listed.text).toContain(`https://keys.example/documents/${KEY_HIDDEN}`);
     expect(listed.text).not.toContain(id);
+    // Only while it cannot be read: its id is no key.
+    page.nodes = nodes;
+    expect((await browser.pages()).text).toContain(`https://keys.example/documents/${id}`);
+  });
+
+  it("keeps the id of a page with no title, whose title is its address", async () => {
+    const id = "5c1f7a90-3b2e-4d68-9a17-c04e6f8b2d35";
+    const { browser, page } = await shownKey();
+    page.nodeList = keyNodes("none yet");
+    page.current = `https://keys.example/documents/${id}`;
+    for (const title of [page.current, page.current.slice("https://".length)]) {
+      page.pageTitle = title;
+      const listed = await browser.pages();
+      expect(listed.text).toContain(`at https://keys.example/documents/${id}`);
+      expect(listed.text).not.toContain(KEY_HIDDEN);
+    }
+  });
+
+  it("names a page nothing answers at with the key hidden, in the crewmate's wake", async () => {
+    const h = harness({ probe: async () => "refused" });
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/" });
+    const handle = { session: h.browsers.session, generation: 1 };
+    const page = h.pages[0] as FakePage;
+    await h.browsers.takeControl("t1", handle);
+    page.nodeList = keyNodes();
+    page.current = `http://localhost:5173/tokens/${KEY}`;
+    await h.browsers.returnControl("t1", handle);
+    await browser.inspect({});
+    h.browsers.watch("t1", () => undefined)();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.unanswered.map((wake) => wake.unanswered.url)).toEqual([
+      `http://localhost:5173/tokens/${KEY_HIDDEN}`,
+    ]);
   });
 
   it("lists a request to the page's address with the key hidden in the network list", async () => {
