@@ -467,8 +467,10 @@ export class Outbox {
     let size = this.partSize();
     if (!piece.cut || data.length <= size) return piece;
     const longest = Math.min(data.length, this.longestPiece());
-    if (paced && longest > size && this.crossing(data.subarray(0, longest)) <= this.pieceSize())
-      size = longest;
+    if (paced && longest > size) {
+      const room = Math.min(this.pieceSize(), this.window - (this.written - this.answered));
+      if (this.crossing(data.subarray(0, longest)) <= room) size = longest;
+    }
     if (data.length <= size) return piece;
     let end = size;
     // A piece ends between characters, so each one is whole UTF-8 text, and none starts as a frame sent between parts does.
