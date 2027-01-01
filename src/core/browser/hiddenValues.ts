@@ -16,8 +16,6 @@ import { hideKeys, KEY_HIDDEN } from "../keyFormats";
 
 /** The shortest value kept: a shorter one is too often an ordinary number or word elsewhere. */
 const VALUE_MIN = 6;
-/** The longest, past any key a page shows in words. */
-const VALUE_MAX = 8_192;
 /** Values one browser keeps before its oldest go. */
 const VALUES_KEPT = 20_000;
 
@@ -67,7 +65,7 @@ export class HiddenValues {
 
   note(value: string): void {
     const kept = small(value.replace(/\s+/g, "").replace(ENDS, ""));
-    if (kept.length < VALUE_MIN || kept.length > VALUE_MAX) return;
+    if (kept.length < VALUE_MIN) return;
     const digest = this.digest(kept);
     const known = this.digests.delete(digest);
     this.digests.set(digest, kept.length);

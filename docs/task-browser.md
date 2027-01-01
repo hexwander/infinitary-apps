@@ -887,9 +887,15 @@ The host reads that from typed facts - the captain returned control, the browser
   A link's address is hidden once it is read without its query, so an address that only looks like it holds a key still loses its query.
   A search or a wait for words never finds it, and an answer that hid one says what reads `[key hidden]` and how to bring that key into Secrets when the task needs it.
   The formats are an explicit list of issuers' own prefixes and frames, shared with the diagnostics redaction (`KEY_FORMATS`): a key in another format still reads, so the list is a floor, never a claim that nothing else is a key (`docs/secrets.md`), and adding a format is a decision of its own.
-  A format may be told by what stands before it: a Healthchecks hosted ping address is `hc-ping.com/` and a UUID, and the UUID alone is hidden, in one piece of text or in two that touch (`hostedPings` in `src/core/browser/keyShapes.ts`).
+  A format may be told by what stands before it:
+  a Healthchecks hosted ping address is `hc-ping.com/` and a UUID,
+  and the UUID alone is hidden,
+  in one piece of text or in two that touch (`hostedPings` in `src/core/browser/keyShapes.ts`).
   A UUID by itself is no format, so a document's or an account's id reads.
-- Words shaped like a key read as `[key hidden]` too, in the page's words (`hidePageKeys` in `src/core/browser/keyShapes.ts`), since a site may show a key it just made as plain text in no issuer's format, such as a developer console's new app keys.
+- Words shaped like a key read as `[key hidden]` too,
+  in the page's words (`hidePageKeys` in `src/core/browser/keyShapes.ts`),
+  since a site may show a key it just made as plain text in no issuer's format,
+  such as a developer console's new app keys.
   A run of letters, digits and a key's own punctuation (`+ / = _ - . % ~`) is shaped like a key when it has 20 characters or more, capitals and small letters, under 70% of its letters in words (three small letters or more, after a capital or not), and no file's extension at its end; so `getElementsByTagName2`, `Q3Report_Final_v2.pdf`, a date, an order number, an email address, a commit's hash and an id of only capitals and digits still read.
   Just after a key's label - one of the last two pieces of text read names a key, secret, token, password, passcode, credential or bearer, or the words themselves do, as in `API key: ...` - 16 characters are enough, letters with digits count as well as capitals with small letters, a hexadecimal run with a digit and a letter always counts, and only a run with 90% of its letters in words reads, such as a token's own name.
   A container passes no label down, so a label reaches only what follows it closely (`labelledNodes`).
@@ -902,8 +908,25 @@ The host reads that from typed facts - the captain returned control, the browser
   or a short or hexadecimal one under no label,
   still reads,
   so the shape is a floor as the formats are.
-- A value the page's words hid, by any of these rules, is hidden everywhere the browser's pages reach the crewmate from then on (`HiddenValues`, `src/core/browser/hiddenValues.ts`): the rest of the page's words, a link's address, the page's own, its title, the pages list, the Also open line, the network list, a frame's or a refused site's host, and the browser's own notes about a page that moved, opened or closed.
-  Each page is judged whole before any of it is answered (`pageKeyRule`), and an answer that names a page it does not read, as the pages list does, judges that page first (`judgeNamedPages`, `src/core/browser/crewmateCommands.ts`).
+- A value the page's words hid,
+  by any of these rules,
+  is hidden everywhere the browser's pages reach the crewmate from then on (`HiddenValues`,
+  `src/core/browser/hiddenValues.ts`):
+  the rest of the page's words,
+  a link's address,
+  the page's own,
+  its title,
+  the pages list,
+  the Also open line,
+  the network list,
+  a frame's or a refused site's host,
+  and the browser's own notes about a page that moved,
+  opened or closed.
+  Each page is judged whole before any of it is answered (`pageKeyRule`),
+  and an answer that names a page it does not read,
+  as the pages list does,
+  judges that page first (`judgeNamedPages`,
+  `src/core/browser/crewmateCommands.ts`).
   A page that cannot be read within 2 seconds has its address judged as words after a key's label are, so an id in it reads hidden.
   A value is matched whole, in any letter case and under any number of percent escapes.
   The browser keeps a digest of each value, keyed by a secret of its own, never the value, and forgets them when it ends; past 20,000 values the oldest goes.

@@ -367,6 +367,11 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/browser/diagnostics.ts": {
     TEXT_MAX: physical("clipped; the rest of the console line or address is not kept"),
   },
+  "src/core/browser/hiddenValues.ts": {
+    VALUE_MIN: physical(
+      "a shorter value is not remembered, since it is too often an ordinary number; it still reads hidden where the page's words show it",
+    ),
+  },
   "src/core/browser/outline.ts": {
     FULL_TEXT_MAX: physical("clipped; the answer counts the characters left unread, no way on"),
     NAME_MAX: physical("cut short and marked so; snapshot @ref reads the passage in full"),
