@@ -167,7 +167,11 @@ test("on Linux with no screen, the window says to use Run a command there and ex
   });
   const code = await new Promise<number | null>((resolve) => child.once("exit", resolve));
   expect(code).toBe(1);
-  expect(error).toBe(`${NO_SCREEN_WORDS().join("\n")}\n`);
+  // The last line lists the commands as this copy runs them, which an app with no `infinitary` needs.
+  const help = error.trimEnd().split("\n").at(-1)?.trim() ?? "";
+  expect(help).toContain(builtAppDir());
+  expect(help).toMatch(/ help$/);
+  expect(error).toBe(`${NO_SCREEN_WORDS(help).join("\n")}\n`);
 });
 
 /**

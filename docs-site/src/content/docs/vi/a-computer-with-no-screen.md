@@ -184,6 +184,7 @@ Trên máy Mac hoặc PC Windows không có ai ngồi trước, các lệnh này
 
 - **Trên Mac**, nhập `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
   Infinitary khởi động khi tài khoản của bạn đăng nhập, nên hãy bật tự động đăng nhập cho tài khoản đó trong Cài đặt hệ thống → Người dùng & Nhóm.
+  macOS chỉ cho phép tự động đăng nhập khi FileVault tắt; nếu FileVault bật, mật khẩu bạn nhập khi Mac khởi động sẽ đăng nhập tài khoản đó.
 - **Trên PC Windows**, trong PowerShell, nhập `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
   Infinitary chỉ chạy khi tài khoản của bạn đang đăng nhập, nên hãy đăng nhập sau mỗi lần khởi động lại và khóa màn hình thay vì đăng xuất.
 

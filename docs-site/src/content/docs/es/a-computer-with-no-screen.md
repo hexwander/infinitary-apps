@@ -184,6 +184,7 @@ En una Mac o una PC con Windows frente a la que no se sienta nadie, los mismos c
 
 - **En una Mac**, escribe `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
   Se inicia cuando tu cuenta inicia sesión, así que activa el inicio de sesión automático de esa cuenta en Ajustes del Sistema → Usuarios y grupos.
+  macOS ofrece el inicio de sesión automático solo con FileVault desactivado; con FileVault activado, la contraseña que escribes al encender la Mac es la que inicia la sesión de la cuenta.
 - **En una PC con Windows**, en PowerShell, escribe `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
   Solo se ejecuta mientras tu cuenta tiene la sesión iniciada, así que inicia sesión después de cada reinicio y bloquea la pantalla en lugar de cerrar la sesión.
 

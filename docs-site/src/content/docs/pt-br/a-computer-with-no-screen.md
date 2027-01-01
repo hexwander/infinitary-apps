@@ -184,6 +184,7 @@ Em um Mac ou PC com Windows em que ninguém se senta, os mesmos comandos funcion
 
 - **Em um Mac**, digite `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
   Ele inicia quando sua conta faz login, então ative o login automático dessa conta em Ajustes do Sistema → Usuários e Grupos.
+  O macOS só oferece o login automático com o FileVault desativado; com o FileVault ativado, a senha digitada ao iniciar o Mac é o que faz o login da conta.
 - **Em um PC com Windows**, no PowerShell, digite `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
   Ele só roda enquanto sua conta está conectada, então faça login depois de cada reinício e bloqueie a tela em vez de sair da sessão.
 

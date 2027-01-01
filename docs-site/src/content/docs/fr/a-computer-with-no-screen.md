@@ -184,6 +184,7 @@ Sur un Mac ou un PC Windows devant lequel personne ne s’assoit, les mêmes com
 
 - **Sur un Mac**, tapez `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
   Il démarre à l’ouverture de session de votre compte : activez donc l’ouverture de session automatique de ce compte dans Réglages Système → Utilisateurs et groupes.
+  macOS ne propose l’ouverture de session automatique que si FileVault est désactivé ; si FileVault est activé, c’est le mot de passe saisi au démarrage du Mac qui ouvre la session du compte.
 - **Sur un PC Windows**, dans PowerShell, tapez `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
   Il ne s’exécute que pendant que votre session est ouverte : ouvrez-la après chaque redémarrage et verrouillez l’écran au lieu de vous déconnecter.
 

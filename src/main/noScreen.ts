@@ -8,13 +8,13 @@ import * as m from "@shared/i18n/messages.generated";
  * work instead - the command from Run a command there (docs/devices.md,
  * "Joining by a command") - then exits 1. The work mode draws on a display
  * of its own and never asks this (docs/helper.md, "No screen needed").
+ * `help` is the line that lists the commands here (`ownCommandLine`).
  */
-export const NO_SCREEN_WORDS = () => [
+export const NO_SCREEN_WORDS = (help: string) => [
   `Infinitary's window needs a screen, and ${HERE.this} has none.`,
   `To run your first mate's work here, use Run a command there in Devices on your other ${COMPUTER.one}, then run that command here.`,
   m.commandNoScreenHelp(),
-  // i18n-exempt: the command's own words, the same in every language
-  "  infinitary help",
+  `  ${help}`,
 ];
 
 /**

@@ -184,6 +184,7 @@ SSH로 명령을 실행하고, iPhone, iPad, Android 휴대폰의 Infinitary 앱
 
 - **Mac에서는** `/Applications/Infinitary.app/Contents/MacOS/Infinitary`를 입력하세요.
   계정이 로그인할 때 시작하므로 시스템 설정 → 사용자 및 그룹에서 그 계정의 자동 로그인을 켜세요.
+  macOS는 FileVault가 꺼져 있을 때만 자동 로그인을 제공합니다. FileVault가 켜져 있으면 Mac을 시작할 때 입력하는 암호로 그 계정에 로그인됩니다.
 - **Windows PC에서는** PowerShell에서 `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`를 입력하세요.
   계정이 로그인한 동안에만 실행되므로 다시 시작할 때마다 로그인하고, 로그아웃하는 대신 화면을 잠그세요.
 

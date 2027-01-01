@@ -122,13 +122,10 @@ export async function ownStartLeft(dataDir: string): Promise<string[]> {
     label: runLabelOf(ownRunFlavor()),
     dataDir,
   };
-  const entry = ownStartEntry(dataDir);
   const set =
     startsAtLogin(platform, files) ||
-    entry === "mac-daemon" ||
-    (platform === "darwin" && (await isThere(macHandAgentFile(homedir())))) ||
-    // A test's stand-in for the entry is no unit with a link to read.
-    (entry !== null && !app.isPackaged && Boolean(settingFrom(process.env, "RUN_START_ENTRY")));
+    ownStartEntry(dataDir) === "mac-daemon" ||
+    (platform === "darwin" && (await isThere(macHandAgentFile(homedir()))));
   const linger =
     platform === "linux" && set
       ? await readLinger(program("LOGINCTL", "loginctl"), user)

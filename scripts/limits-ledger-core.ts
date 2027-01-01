@@ -115,11 +115,6 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
       "a request over 4 KiB is refused unread; every request the window and work commands send is a few hundred bytes",
     ),
   },
-  "src/core/axi/tailscaleDoor.ts": {
-    BODY_MAX: physical(
-      "a request over 256 characters is refused unread; the command sends one word, on, off or status",
-    ),
-  },
   // A policy is a few kilobytes; the cap keeps a wrong address from filling the core's memory.
   "src/core/policy/policyAddress.ts": {
     POLICY_ANSWER_BYTES_MAX: physical(

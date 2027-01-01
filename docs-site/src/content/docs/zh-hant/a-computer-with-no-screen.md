@@ -184,6 +184,7 @@ infinitary link
 
 - **在 Mac 上**，輸入 `/Applications/Infinitary.app/Contents/MacOS/Infinitary`。
   它會在你的帳號登入時啟動，因此請在系統設定 → 使用者與群組中為該帳號開啟自動登入。
+  只有在 FileVault 關閉時，macOS 才提供自動登入；如果 FileVault 已開啟，Mac 啟動時輸入的密碼會登入該帳號。
 - **在 Windows PC 上**，在 PowerShell 中輸入 `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`。
   它只在你的帳號登入期間執行，因此每次重新啟動後都要登入，離開時鎖定螢幕而不是登出。
 

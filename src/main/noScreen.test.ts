@@ -9,6 +9,8 @@ it("reads an unknown word, and neither a plain start nor a link to open", () => 
   expect(unknownWord(null)).toBeNull();
 });
 
-it("names the command that lists the others when the window cannot open", () => {
-  expect(NO_SCREEN_WORDS().at(-1)).toBe("  infinitary help");
+it("names the command that lists the others, as this computer runs it, when the window cannot open", () => {
+  expect(NO_SCREEN_WORDS("/home/alex/Infinitary.AppImage help").at(-1)).toBe(
+    "  /home/alex/Infinitary.AppImage help",
+  );
 });

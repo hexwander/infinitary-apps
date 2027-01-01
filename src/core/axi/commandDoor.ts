@@ -107,8 +107,9 @@ export type CallerCheck = {
  * The refusal for a request the crew made, whatever its shell carries -
  * a program this app started, or one left in a crewmate shell's group
  * while its task is open - or for one whose caller the system could not
- * name. A system the app cannot read callers on leaves the launcher's own
- * check, of a task shell's key, as the only one.
+ * name. A system the app cannot read callers on leaves the command's own
+ * check, of a task shell's key, as the only one: `infinitary-axi`'s launcher
+ * and `infinitary tailscale` (src/main/tailscaleCommand.ts) each make it.
  */
 export async function callerRefusalOf(
   request: IncomingMessage,

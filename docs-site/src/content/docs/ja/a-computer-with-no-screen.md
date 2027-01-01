@@ -184,6 +184,7 @@ SSH でコマンドを実行し、iPhone、iPad、Android スマートフォン�
 
 - **Mac では**、`/Applications/Infinitary.app/Contents/MacOS/Infinitary` と入力します。
   アカウントのログイン時に起動するので、システム設定 → ユーザとグループで、そのアカウントの自動ログインをオンにします。
+  macOS で自動ログインを使えるのは FileVault がオフのときだけです。FileVault がオンの場合は、Mac の起動時に入力するパスワードでそのアカウントにログインします。
 - **Windows PC では**、PowerShell で `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"` と入力します。
   アカウントがサインインしている間だけ動くので、再起動のたびにサインインし、サインアウトせずに画面をロックします。
 

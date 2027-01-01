@@ -279,12 +279,12 @@ if (word) {
 } else if (hasNoScreen(hostPlatform(), process.env, process.argv)) {
   // The window cannot open with no screen: say what to do instead, with no crash.
   const unknown = unknownWord(terminal);
+  const { answerUnknownCommand, ownCommandLine } = await import("./startAtBootContext");
   if (unknown) {
-    const { answerUnknownCommand } = await import("./startAtBootContext");
     process.stderr.write(answerUnknownCommand(unknown));
     process.exit(2);
   }
-  process.stderr.write(`${NO_SCREEN_WORDS().join("\n")}\n`);
+  process.stderr.write(`${NO_SCREEN_WORDS(ownCommandLine("help")).join("\n")}\n`);
   process.exit(1);
 } else {
   // A start that throws before the app is ready - loading the app's code, or making and keeping

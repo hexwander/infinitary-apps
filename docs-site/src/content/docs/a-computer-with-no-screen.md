@@ -184,6 +184,7 @@ On a Mac or a Windows PC nobody sits at, the same commands work with the app's f
 
 - **On a Mac**, type `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
   It starts when your account logs in, so turn on automatic login for that account in System Settings → Users & Groups.
+  macOS offers automatic login only while FileVault is off; with FileVault on, the password you type when the Mac starts logs the account in instead.
 - **On a Windows PC**, in PowerShell, type `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
   It runs only while your account is signed in, so sign in after each restart and lock the screen instead of signing out.
 

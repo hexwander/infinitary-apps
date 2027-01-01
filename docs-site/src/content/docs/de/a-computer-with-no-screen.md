@@ -184,6 +184,7 @@ Auf einem Mac oder Windows-PC, an dem niemand sitzt, funktionieren dieselben Bef
 
 - **Auf einem Mac** tippst du `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
   Infinitary startet, wenn sich dein Konto anmeldet, also schalte für dieses Konto in den Systemeinstellungen → Benutzer & Gruppen die automatische Anmeldung ein.
+  macOS bietet die automatische Anmeldung nur an, wenn FileVault ausgeschaltet ist; ist FileVault eingeschaltet, meldet das Passwort, das du beim Start des Mac eingibst, das Konto an.
 - **Auf einem Windows-PC** tippst du in PowerShell `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
   Infinitary läuft nur, solange dein Konto angemeldet ist, also melde dich nach jedem Neustart an und sperr den Bildschirm, statt dich abzumelden.
 

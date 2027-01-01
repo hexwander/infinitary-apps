@@ -1,6 +1,6 @@
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import * as m from "../shared/i18n/messages.generated";
 import { REMOTE_ACCESS_DISABLED } from "../shared/managedPolicy";
@@ -10,6 +10,8 @@ import { LINK_WORDS, terminalCode } from "./linkCommand";
 import {
   APPROVAL_AFTER_MS,
   askTailscale,
+  CREW_SHELL_REFUSED,
+  runTailscaleCommand,
   SIGN_IN_WAIT_MS,
   type TailscaleAnswer,
   tailscale,
@@ -64,6 +66,37 @@ async function ran(ask: "on" | "off" | "status", answers: (TailscaleStatus | Tai
 }
 
 describe("infinitary tailscale", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("refuses a shell that carries a task's key, before it reads the door", async () => {
+    const data = scratchDir("infinitary-tailscale-crew-");
+    let error = "";
+    vi.spyOn(process.stderr, "write").mockImplementation(((text: string, done: () => void) => {
+      error += text;
+      done();
+      return true;
+    }) as typeof process.stderr.write);
+    for (const key of ["INFINITARY_AXI_KEY", "FM3000_AXI_KEY"]) {
+      vi.stubEnv("INFINITARY_AXI_KEY", "");
+      vi.stubEnv(key, "/channel/t1.key");
+      for (const word of ["on", "off", "status"]) {
+        error = "";
+        expect(await runTailscaleCommand([word], data, (words) => words)).toBe(1);
+        expect(error, `${key} ${word}`).toBe(`${CREW_SHELL_REFUSED}\n`);
+      }
+      vi.unstubAllEnvs();
+    }
+    // The person's own shell is asked on: no app runs on this folder.
+    vi.stubEnv("INFINITARY_AXI_KEY", "");
+    vi.stubEnv("FM3000_AXI_KEY", "");
+    error = "";
+    expect(await runTailscaleCommand(["status"], data, (words) => words)).toBe(1);
+    expect(error).toBe(`${LINK_WORDS.notRunning.join("\n")}\n`);
+  });
+
   it("takes one word, on, off or status", () => {
     expect(tailscaleCommand(["Infinitary", "--no-sandbox", "tailscale", "on"], false)).toEqual([
       "on",
@@ -101,12 +134,20 @@ describe("infinitary tailscale", () => {
     expect(out.filter((line) => line === PAGE || line === next)).toEqual([PAGE, next]);
   });
 
-  it("on names the network's own approval once a sign-in has stood with no page", async () => {
-    const said = await ran("on", [signIn(), signIn()]);
-    expect(said.out).toEqual([m.tailscaleApproval()]);
-    const soon = await ran("on", [signIn(), signIn(PAGE), running]);
+  it("on names the network's own approval once a signed-in computer has stood ten seconds off the network", async () => {
+    const said = await ran("on", [signIn(PAGE), starting]);
+    expect(said.out.slice(-2)).toEqual([
+      m.settingsDevicesTailscaleStarting(),
+      m.tailscaleApproval(),
+    ]);
+    const soon = await ran("on", [starting, signIn(PAGE), starting, starting, running]);
     expect(soon.out).not.toContain(m.tailscaleApproval());
     expect(APPROVAL_AFTER_MS).toBe(10_000);
+  });
+
+  it("on says it waits for Tailscale's page while none came", async () => {
+    const said = await ran("on", [signIn()]);
+    expect(said.out).toEqual([m.settingsDevicesTailscaleSignInWaiting()]);
   });
 
   it("on stops waiting after half an hour and says how to go on", async () => {
@@ -131,7 +172,7 @@ describe("infinitary tailscale", () => {
     const on = "  infinitary tailscale on";
     for (const [status, lines] of [
       [off, [m.tailscaleIsOff(), m.tailscaleToTurnOn(), on]],
-      [starting, [m.settingsDevicesTailscaleStarting()]],
+      [starting, [m.settingsDevicesTailscaleStarting(), m.tailscaleApproval()]],
       [signIn(PAGE), [m.tailscaleSignInLeft(), on]],
       [
         running,

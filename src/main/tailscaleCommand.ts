@@ -1,5 +1,6 @@
 import { request } from "node:http";
 import { join } from "node:path";
+import { AXI_KEY_ENV } from "@core/axi/names";
 import { readLocalDoor } from "@core/connection/localDoor";
 import { pinnedSocket } from "@core/devices/dial";
 import {
@@ -34,11 +35,23 @@ import { commandWords } from "./workCommand";
 // i18n-exempt: the command's own words, the same in every language; what it does is in the catalog
 export const TAILSCALE_USAGE = ["Usage: infinitary tailscale on | off | status"] as const;
 
+// i18n-exempt: a refusal only the crew's programs read, as infinitary-axi's launcher words its own
+export const CREW_SHELL_REFUSED =
+  "infinitary tailscale is for you, never for the crew, so it does not run in a task's shell";
+
+/**
+ * Whether a shell carries a task's key, as `infinitary-axi`'s launcher reads
+ * it: a program a crewmate detached is none the door can name as the crew's,
+ * and its environment still says so (docs/axi-commands/tailscale-command.md).
+ */
+export const inCrewShell = (env: NodeJS.ProcessEnv): boolean =>
+  Boolean(env[AXI_KEY_ENV] || env.FM3000_AXI_KEY);
+
 /** How often a waiting `on` asks again. */
 const ASK_AGAIN_MS = 2_000;
 /** How long `on` waits for the sign-in before it ends and says how to go on. */
 export const SIGN_IN_WAIT_MS = 30 * 60_000;
-/** How long a sign-in with no page stands before the network's own approval is named. */
+/** How long a computer stands signed in and not yet on the network before its approval is named. */
 export const APPROVAL_AFTER_MS = 10_000;
 /** Past the helper's own ten seconds to start, and a slow reading of who asked. */
 const ANSWER_TIMEOUT_MS = 30_000;
@@ -180,7 +193,7 @@ function standing(status: TailscaleStatus, io: TailscaleIo): string[] {
     case "error":
       return failure(status);
     default:
-      return [m.settingsDevicesTailscaleStarting()];
+      return [m.settingsDevicesTailscaleStarting(), m.tailscaleApproval()];
   }
 }
 
@@ -189,7 +202,7 @@ async function untilOn(first: TailscaleStatus, io: TailscaleIo): Promise<number>
   const ends = io.now() + SIGN_IN_WAIT_MS;
   let status = first;
   let page: string | undefined;
-  let pageless: number | null = null;
+  let startingSince: number | null = null;
   const said = new Set<string>();
   const once = async (lines: string[]) => {
     const key = lines.join("\n");
@@ -215,8 +228,8 @@ async function untilOn(first: TailscaleStatus, io: TailscaleIo): Promise<number>
       ]);
       return 0;
     }
+    if (status.state !== "starting") startingSince = null;
     if (status.state === "needs-login" && status.authUrl) {
-      pageless = null;
       if (status.authUrl !== page) {
         page = status.authUrl;
         await io.say([
@@ -231,11 +244,14 @@ async function untilOn(first: TailscaleStatus, io: TailscaleIo): Promise<number>
         ]);
       }
     } else if (status.error) await once(failure(status));
-    else if (status.state === "needs-login") {
-      // Tailscale reads the same while a page is on its way and while an administrator's approval is owed.
-      pageless ??= io.now();
-      if (io.now() - pageless >= APPROVAL_AFTER_MS) await once([m.tailscaleApproval()]);
-    } else await once([m.settingsDevicesTailscaleStarting()]);
+    else if (status.state === "needs-login")
+      await once([m.settingsDevicesTailscaleSignInWaiting()]);
+    else {
+      // A network that approves new devices holds a signed-in computer here until it does.
+      startingSince ??= io.now();
+      await once([m.settingsDevicesTailscaleStarting()]);
+      if (io.now() - startingSince >= APPROVAL_AFTER_MS) await once([m.tailscaleApproval()]);
+    }
     if (io.now() >= ends) {
       await io.fail([m.tailscaleStillWaits()]);
       return 1;
@@ -255,6 +271,10 @@ export async function runTailscaleCommand(
 ): Promise<number> {
   const write = (stream: NodeJS.WriteStream, lines: readonly string[]) =>
     new Promise<void>((done) => stream.write(`${lines.join("\n")}\n`, () => done()));
+  if (inCrewShell(process.env)) {
+    await write(process.stderr, [CREW_SHELL_REFUSED]);
+    return 1;
+  }
   const ask = tailscaleAsked(words);
   if (!ask) {
     await write(process.stderr, [...TAILSCALE_USAGE, m.tailscaleUsageHelp()]);

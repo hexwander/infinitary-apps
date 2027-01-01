@@ -120,6 +120,13 @@ const STATES: readonly TailscaleStatus[] = [
   { enabled: false, state: "off", available: true, ips: [] },
   { enabled: true, state: "starting", available: true, ips: [] },
   { enabled: true, state: "needs-login", available: true, ips: [] },
+  {
+    enabled: true,
+    state: "needs-login",
+    available: true,
+    ips: [],
+    authUrl: "https://login.tailscale.com/a/one",
+  },
   { enabled: true, state: "running", available: true, ips: ["100.64.0.42"] },
   { enabled: true, state: "error", available: true, ips: [], error: "no" },
 ];
@@ -157,15 +164,18 @@ describe("infinitary tailscale at the local door", () => {
               (!list || list.includes("phones") || list.includes("work-computers"));
             const changes = asked.filter((one) => one !== "read");
             if (word === "status") expect(changes, at).toEqual([]);
-            // Turning on what already runs would cut off whoever is connected through it.
-            else if (word === "on" && state.state === "running") expect(changes, at).toEqual([]);
-            else if (open) expect(changes, at).toEqual([word]);
+            // Turning on what already runs would cut off whoever is connected through it, and
+            // again while a sign-in page stands would end the page someone may be signing in on.
+            else if (word === "on" && (state.state === "running" || state.authUrl)) {
+              expect(changes, at).toEqual([]);
+              expect(answer, at).toEqual({ status: state });
+            } else if (open) expect(changes, at).toEqual([word]);
             else {
               expect(changes, at).toEqual([]);
               expect("refused" in answer && answer.refused, at).toMatch(/organization/i);
             }
           }
-    expect(cases).toBe(6 * 3 * 5 * 18);
+    expect(cases).toBe(6 * 3 * 6 * 18);
   }, 120_000);
 
   it("names the command in its refusal, and refuses a request that is no word of its own", async () => {

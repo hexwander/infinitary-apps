@@ -5,6 +5,7 @@ import {
   type TailscaleStatus,
   tailscaleCommandSchema,
 } from "@shared/tailscale";
+import { readBody } from "../connection/requestBody";
 import type { CoreDispatch } from "../dispatcher";
 import type { ShellGroups } from "../placed/shellGroups";
 import { type CallerCheck, callerRefusalOf } from "./commandDoor";
@@ -12,8 +13,6 @@ import { type CallerCheck, callerRefusalOf } from "./commandDoor";
 /** The command as a person types it, which its refusals name. */
 // i18n-exempt: the command's own words, the same in every language
 export const TAILSCALE_COMMAND = "infinitary tailscale";
-
-const BODY_MAX = 256;
 
 /**
  * What answers `infinitary tailscale` on the local door (docs/run.md,
@@ -52,7 +51,7 @@ async function answer(
     return refusal;
   }
   try {
-    const { ask } = tailscaleCommandSchema.parse(JSON.parse(await readBody(request)));
+    const { ask } = tailscaleCommandSchema.parse(JSON.parse((await readBody(request)) ?? ""));
     return { status: await asked(dispatch, ask) };
   } catch (error) {
     return { refused: (error instanceof Error ? error.message : String(error)).slice(0, 2_000) };
@@ -63,22 +62,9 @@ async function asked(dispatch: CoreDispatch, ask: TailscaleCommandAsk): Promise<
   const person = { kind: "captain" } as const;
   if (ask !== "off") {
     const now = await dispatch("inf:devices:tailscale:get", [], person);
-    // Turning it on again starts its helper over, which would cut off whoever is connected through it.
-    if (ask === "status" || now.state === "running") return now;
+    // Turning it on again starts its helper over, which would cut off whoever is connected through it,
+    // or end the page someone may be signing in on.
+    if (ask === "status" || now.state === "running" || now.authUrl) return now;
   }
   return dispatch("inf:devices:tailscale:set", [{ enabled: ask === "on" }], person);
-}
-
-function readBody(request: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let text = "";
-    request.setEncoding("utf8");
-    request.on("data", (chunk: string) => {
-      text += chunk;
-      // i18n-exempt: an answer to a malformed request, which the command never sends.
-      if (text.length > BODY_MAX) reject(new Error("The request is too long."));
-    });
-    request.on("end", () => resolve(text));
-    request.on("error", reject);
-  });
 }
