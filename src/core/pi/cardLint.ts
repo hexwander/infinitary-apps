@@ -20,6 +20,7 @@ import {
 } from "@shared/cardQuestions";
 import { ANYTHING_ELSE_ANSWER, type CardAnswer } from "@shared/cards";
 import { hasHook } from "@shared/codeNames";
+import { declaresPlan } from "@shared/planParts";
 import { asksSecondRead } from "@shared/reviewAdvice";
 import type { Rigor } from "@shared/rigor";
 import { tradeoffProblem } from "@shared/tradeoffChart";
@@ -1277,6 +1278,18 @@ export function lintCrewmateCard(
     return COMPLETION_PICTURES_REFUSAL;
   }
   return undefined;
+}
+
+/**
+ * Whether a card's tool leaves its buttons' lines to the app, which draws a
+ * plan card's own. A card with an effect, such as a merge that files steps, is
+ * no plan: its author owes its other buttons' lines at once.
+ */
+export function leavesFollowsToApp(
+  declared: Parameters<typeof declaresPlan>[0],
+  actions: readonly { effect?: unknown }[],
+): boolean {
+  return declaresPlan(declared) && !actions.some((action) => action.effect);
 }
 
 /**
