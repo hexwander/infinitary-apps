@@ -48,7 +48,7 @@ async function startShell(
     : ["-l", "-c", step.command];
   try {
     await terminals.open(step.runId, { cols, rows }, (size) =>
-      spawnPty({ program: shell, args, cwd: step.folder ?? homedir(), env }, size),
+      spawnPty({ program: "/bin/sh", args: ["-c", '"$0" "$@"; exit $?', shell, ...args], cwd: step.folder ?? homedir(), env }, size),
     );
   } catch (error) {
     console.warn(`A terminal could not start: ${(error as Error).message}`);
