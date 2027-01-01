@@ -69692,7 +69692,8 @@
                   "stop": {
                     "type": "string",
                     "enum": [
-                      "no-login-session"
+                      "no-login-session",
+                      "code-expired"
                     ]
                   }
                 },
@@ -228926,7 +228927,8 @@
               "stop": {
                 "type": "string",
                 "enum": [
-                  "no-login-session"
+                  "no-login-session",
+                  "code-expired"
                 ]
               }
             },
