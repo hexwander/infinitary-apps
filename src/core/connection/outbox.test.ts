@@ -7,7 +7,7 @@ import { WebSocket } from "ws";
 import { denseText } from "../../../tests/helpers/denseText";
 import { FramePartsReader } from "./frameParts";
 import { replacedFrame } from "./journal";
-import { PACKED_PIECE_BYTES } from "./messageCompression";
+import { PACKED_AHEAD_BYTES, PACKED_PIECE_BYTES } from "./messageCompression";
 import {
   CLICK_ANSWER_MAX_BYTES,
   encodedOnce,
@@ -701,8 +701,6 @@ describe("how much the outbox lets go ahead of an answer", () => {
   });
 });
 
-// INF-24860's goal: "clicks do not wait longer". The window counted bytes before compression, so when a card list
-// gave way to pictures, which do not pack, a click waited about twice as long as on a link that packs nothing.
 describe("how long the pieces of a frame already being sent are", () => {
   // Cut as the frame joined the line, every piece of a 2.41 MB card list stayed as short as the slow link took, and
   // once the link was fast again the rest went in hundreds of them, each packed by itself.
@@ -731,6 +729,8 @@ describe("how long the pieces of a frame already being sent are", () => {
   });
 });
 
+// INF-24860's goal: "clicks do not wait longer". The window counted bytes before compression, so when a card list
+// gave way to pictures, which do not pack, a click waited about twice as long as on a link that packs nothing.
 describe("how much the outbox lets go ahead on a connection that compresses", () => {
   const packed = (data: Buffer) => deflateRawSync(data, { level: 1 }).length;
   const list = Array.from(
@@ -774,6 +774,36 @@ describe("how much the outbox lets go ahead on a connection that compresses", ()
     // it, that piece had the home cut a computer that was reading.
     expect(Math.max(...leads)).toBeGreaterThan(aheadBytes / 2);
     expect(Math.max(...leads)).toBeLessThanOrEqual(aheadBytes);
+  });
+
+  // The largest order, 64 MiB that packs to almost nothing, took 8 s on one computer in pieces of 4 KiB, since what
+  // crosses never opens the window.
+  it("sends text that packs to almost nothing in its longest pieces, though the window stays small", () => {
+    const link = linked({ pieceBytes: 4 * 1024, rate: 1_000, trip: 1, packed });
+    const text = "a".repeat(256 * PACKED_PIECE_BYTES);
+    link.out.send(text);
+    while (link.out.waiting > 0) link.tick();
+    expect(link.arrived.map(({ bytes }) => bytes)).toEqual(Array(256).fill(PACKED_PIECE_BYTES));
+  });
+
+  // Each piece is packed once more for its length on the thread that takes clicks: 16 MiB in one turn held it 117 ms.
+  it("lets no more than 1 MiB go at once, however fast the link and however much its pacing allows", () => {
+    const aheadBytes = 16 * 1024 * 1024;
+    const link = linked({ pieceBytes: 4 * 1024, rate: 125_000, trip: 50, packed, aheadBytes });
+    link.out.parts = true;
+    const turns: number[] = [];
+    const sendAll = (text: string) => {
+      link.out.send(text);
+      turns.push(link.out.unanswered);
+      while (link.out.waiting > 0) link.tick();
+      link.out.mark();
+      for (let ms = 0; ms < 100; ms++) link.tick();
+    };
+    // The first opens the window; the second finds it open and goes as far as it may in one turn.
+    sendAll(denseText(8 * 1024 * 1024));
+    sendAll(denseText(4 * 1024 * 1024));
+    expect(turns[1]).toBeGreaterThan(PACKED_AHEAD_BYTES / 2);
+    expect(turns[1]).toBeLessThanOrEqual(PACKED_AHEAD_BYTES);
   });
 });
 

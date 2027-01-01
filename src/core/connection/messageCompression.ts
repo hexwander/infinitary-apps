@@ -26,11 +26,21 @@ export const MESSAGE_COMPRESSION = {
 } satisfies PerMessageDeflateOptions;
 
 /**
- * The longest piece of a frame on a connection that compresses. Long enough
- * that packing each by itself costs a long list little, and short enough to
- * pack a second time for its length (`sizeOnWire`).
+ * The longest piece of a frame on a connection that compresses, before
+ * compression. Long enough that packing each by itself costs a long frame
+ * little, and short enough to pack a second time for its length
+ * (`sizeOnWire`).
  */
 export const PACKED_PIECE_BYTES = 16 * 1024;
+
+/**
+ * The most that goes ahead of an answer on a connection that compresses, in
+ * bytes before compression. All of it may go in one turn of the thread that
+ * also takes clicks, and packing it for its length takes that thread about
+ * 7 ms where it packs badly, against 117 ms for the 16 MiB a home lets go
+ * ahead otherwise; a push to several windows pays that for each.
+ */
+export const PACKED_AHEAD_BYTES = 1024 * 1024;
 
 /**
  * How many bytes `data` takes on a connection that compresses, for pacing:

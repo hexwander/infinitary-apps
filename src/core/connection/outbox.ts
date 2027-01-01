@@ -3,7 +3,7 @@ import { REPLACED_PUSH_CHANNEL } from "@shared/connection";
 import { WebSocket } from "ws";
 import { BETWEEN_PARTS, partsHeader } from "./frameParts";
 import { replacedFrame, WHOLE_LISTS } from "./journal";
-import { PACKED_PIECE_BYTES, sizeOnWire } from "./messageCompression";
+import { PACKED_AHEAD_BYTES, PACKED_PIECE_BYTES, sizeOnWire } from "./messageCompression";
 
 /**
  * What the home writes to one device, and a computer to its home
@@ -275,17 +275,18 @@ export class Outbox {
   }
 
   /**
-   * Whether the next piece would take what is unanswered past `aheadBytes` on
-   * a connection that compresses. Its socket counts every byte it has not
-   * packed yet as waiting there, so a piece too many is read as a device that
-   * fell behind (`connectionCuts.ts`); the room of one least piece is for the
-   * pings that wait with them.
+   * Whether the next piece would take what is unanswered past `aheadBytes`,
+   * or `PACKED_AHEAD_BYTES` if that is less, on a connection that compresses.
+   * Its socket counts every byte it has not packed yet as waiting there, so a
+   * piece too many is read as a device that fell behind (`connectionCuts.ts`);
+   * the room of one least piece is for the pings that wait with them.
    */
   private packingFull(): boolean {
     const next = this.queue[0]?.pieces[0];
     if (!this.ws.extensions || !next || !this.unanswered) return false;
-    const bytes = next.cut ? Math.min(next.data.length, this.partSize()) : next.data.length;
-    return this.unanswered + bytes + this.options.pieceBytes > this.options.aheadBytes;
+    const bytes = next.cut ? Math.min(next.data.length, this.longestPiece()) : next.data.length;
+    const most = Math.min(this.options.aheadBytes, PACKED_AHEAD_BYTES);
+    return this.unanswered + bytes + this.options.pieceBytes > most;
   }
 
   /** Counts bytes just given to the socket, `crossing` of them on the link. */
@@ -432,12 +433,21 @@ export class Outbox {
     return parted ? [{ data: partsHeader(data.length), fin: true }, piece] : [piece];
   }
 
-  /** The longest piece a frame is cut into now. */
+  /** The longest piece a frame is cut into now, whatever it packs to. */
   private partSize(): number {
+    return Math.min(this.pieceSize(), this.longestPiece());
+  }
+
+  /** The longest a piece may be however fast the link, or however little of it crosses. */
+  private longestPiece(): number {
     return Math.min(
-      this.pieceSize(),
       this.parts ? this.longestPart : Number.POSITIVE_INFINITY,
-      this.ws.extensions ? PACKED_PIECE_BYTES : Number.POSITIVE_INFINITY,
+      this.ws.extensions
+        ? Math.max(
+            this.options.pieceBytes,
+            Math.min(PACKED_PIECE_BYTES, Math.floor(this.options.aheadBytes / 4)),
+          )
+        : Number.POSITIVE_INFINITY,
     );
   }
 
@@ -445,13 +455,21 @@ export class Outbox {
    * Takes the next piece of `frame` off it, as long as the link takes now: a
    * link that sped up since the frame joined the line carries the rest in
    * fewer, longer pieces, each of which is compressed by itself, and one that
-   * slowed in shorter ones.
+   * slowed in shorter ones. Where it compresses, a piece that takes no more
+   * of the link than that is as long as `longestPiece`: text that packs to
+   * almost nothing never opens the window, and cut by its own length a frame
+   * went in thousands of the shortest pieces. A flush (`paced` false) packs
+   * nothing to find out.
    */
-  private nextPiece(frame: Frame): Piece {
+  private nextPiece(frame: Frame, paced: boolean): Piece {
     const piece = frame.pieces.shift() as Piece;
-    const size = this.partSize();
     const { data } = piece;
+    let size = this.partSize();
     if (!piece.cut || data.length <= size) return piece;
+    const longest = Math.min(data.length, this.longestPiece());
+    if (paced && longest > size && this.crossing(data.subarray(0, longest)) <= this.pieceSize())
+      size = longest;
+    if (data.length <= size) return piece;
     let end = size;
     // A piece ends between characters, so each one is whole UTF-8 text, and none starts as a frame sent between parts does.
     while (end > 1 && (((data[end] ?? 0) & 0xc0) === 0x80 || data[end] === BETWEEN_PARTS[0])) end--;
@@ -669,16 +687,18 @@ export class Outbox {
   }
 
   private pump(window = this.window): void {
+    // A flush writes all that waits, however much, and no window follows it, so it packs nothing for its length.
+    const paced = window !== Number.POSITIVE_INFINITY;
     while (this.queue.length && !this.full(window)) {
       if (this.ws.readyState !== WebSocket.OPEN) return;
       const frame = this.queue[0] as Frame;
-      const piece = this.nextPiece(frame);
+      const piece = this.nextPiece(frame, paced);
       frame.begun = true;
       if (!frame.pieces.length) this.queue.shift();
       this.counted(piece, -1);
       this.writingFrom ??= this.now();
       this.ws.send(piece.data, { binary: false, fin: piece.fin }, piece.done);
-      this.wrote(piece.data, this.crossing(piece.data));
+      this.wrote(piece.data, paced ? this.crossing(piece.data) : piece.data.length);
       if (!frame.pieces.length)
         for (const wait of this.awaited)
           if (wait.after === frame) {
