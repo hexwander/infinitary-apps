@@ -46,7 +46,19 @@ A call the gate cannot decide - no gate to ask, a failed or late ask, an answer 
 ## Text the shell would change
 
 A shell fills in double-quoted text before it starts a command, so an amount such as `$14.99`, a name such as `$HOME` or a word in backticks reaches the app as something else, and the app cannot tell.
-People expect the text a crewmate writes to arrive as written, so each entry point reads the line first (`changedText`, `src/core/policy/shellText.ts`) and refuses it, before the pass and in every mode, when its shell would change double-quoted text given to one of the app's text commands: task, card, change, forge, knowledge, panel, integrations, feedback and share.
+People expect the text a crewmate writes to arrive as written,
+so each entry point reads the line first (`changedText`,
+`src/core/policy/shellText.ts`) and refuses it,
+before the pass and in every mode,
+when its shell would change double-quoted text given to one of the app's text commands:
+task,
+card,
+change,
+forge,
+knowledge,
+panel,
+integrations,
+feedback and share.
 Nothing on the line runs, no yes lifts it and nobody is asked, since running it would still lose the text; only a hook's stop comes first, so the home records that.
 The words name what the shell would replace and the ways that pass: single quotes, a flag's file form such as `--text-file`, and a named variable set first on the same line (`changedTextRefusal`).
 
@@ -60,11 +72,18 @@ An expansion still passes where the line shows it is meant:
 - anything in a flag that takes a path, an address, an id or a number, where no sentence goes;
 - anything outside double quotes.
 
-A variable set outside the line never passes in text, for a note only the app keeps as for a comment others read: its name was most likely the words themselves, so the value would not be the text written.
+A variable set outside the line never passes in text,
+for a note only the app keeps as for a comment others read:
+its name was most likely the words themselves,
+so the value would not be the text written.
 
 What stays open:
 
-- On Windows the app's commands start through `.cmd` files, and `cmd.exe` fills in `%NAME%` even inside quotes; no line names `cmd.exe` as its shell, so the gate does not read for it, and a text file is the way to send such text there.
+- On Windows the app's commands start through `.cmd` files,
+  and `cmd.exe` fills in `%NAME%` even inside quotes;
+  no line names `cmd.exe` as its shell,
+  so the gate does not read for it,
+  and a text file is the way to send such text there.
 - A file the line writes first, such as with `cat > note.txt <<EOF`, and a script it hands to another shell, such as `bash -c`, are not read.
 - A backslash pair in double quotes still arrives as one, and a name passes wherever on the line it is set.
 

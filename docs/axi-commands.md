@@ -647,7 +647,7 @@ a number bare and a JSON value as `<json|@file>`,
 such as `infinitary-task-axi progress --text '<One line, sentence case, factual>'` (`verbCallTemplate`).
 A text or number placeholder is the field's own description,
 word for word,
-when it fits in 64 characters and holds none of the quotes around it, no double quote,
+when it fits in 64 characters and holds no quote,
 angle bracket,
 `$`,
 backtick,
@@ -681,9 +681,6 @@ so the rule keeps its one home in the tool;
 a tool whose version lacks the sentence shows none.
 Emit shows two: the card mechanics' sentence that a decision gives 2 or 3 actions and marks exactly one default, and, where the crewmate's emit_card takes browser_handoff, that sentence's hand-off rule, a decision with exactly one action that opens the browser, since one-action cards and wrong hand-off shapes were the most common refused cards of an alpha day.
 Below the lines one line says to call a verb from its template, to read `<command> <verb> --help` for a flag the template does not show and `<command> <verb> --help --full` for a field's whole rule, naming `--full` beside `--help` since a session told only to add it added it to its calls, and another says several of these commands may share one shell line joined by `;` (`appCommandsNote`).
-A third, for a shell alone, says to keep text in single quotes, where the shell changes nothing, and to send long text or words from outside as a file (`SHELL_TEXT_LINE`); a builder's shorter note says it too.
-The gate refuses a line whose shell would change double-quoted text all the same ([the action gate](action-gate.md), "Text the shell would change").
-A template read through the command tool keeps double quotes: that tool runs no shell, refuses what one would fill in by itself, and takes a sentence's apostrophe as it is.
 The prompt orders no help read before a command's first use, as axi.md's principles 7 and 9 ask: a session acts from compact context and reads the rest when it needs it.
 A Claude crewmate is also told,
 in its runtime's note (`crewmateBackendNote`),

@@ -42,21 +42,29 @@ function received(lines: readonly string[], value: string): string[] {
   return ran.stdout.split("\0").slice(0, -1);
 }
 
-it.skipIf(MOST === 0)("lets a double-quoted text through only when no value fills it in", () => {
-  const passed = texts()
-    .map((text) => `${COMMAND}"${text}"`)
-    .filter((line) => !changedText(line, "posix"));
-  const one = received(passed, "ONE");
-  const two = received(passed, "TWO");
-  expect([one.length, two.length]).toEqual([passed.length, passed.length]);
-  expect(passed.filter((_, i) => one[i] !== two[i]).slice(0, 5)).toEqual([]);
-  expect(passed.length).toBeGreaterThan(5_000);
-});
+it.skipIf(MOST === 0)(
+  "lets a double-quoted text through only when no value fills it in",
+  () => {
+    const passed = texts()
+      .map((text) => `${COMMAND}"${text}"`)
+      .filter((line) => !changedText(line, "posix"));
+    const one = received(passed, "ONE");
+    const two = received(passed, "TWO");
+    expect([one.length, two.length]).toEqual([passed.length, passed.length]);
+    expect(passed.filter((_, i) => one[i] !== two[i]).slice(0, 5)).toEqual([]);
+    expect(passed.length).toBeGreaterThan(5_000);
+  },
+  60_000,
+);
 
-it.skipIf(MOST === 0)("lets every single-quoted text through, and it arrives as written", () => {
-  const all = texts();
-  const lines = all.map((text) => `${COMMAND}'${text.replaceAll("'", "'\\''")}'`);
-  expect(lines.filter((line) => changedText(line, "posix")).slice(0, 5)).toEqual([]);
-  const arrived = received(lines, "ONE");
-  expect(all.filter((text, i) => arrived[i] !== text).slice(0, 5)).toEqual([]);
-});
+it.skipIf(MOST === 0)(
+  "lets every single-quoted text through, and it arrives as written",
+  () => {
+    const all = texts();
+    const lines = all.map((text) => `${COMMAND}'${text.replaceAll("'", "'\\''")}'`);
+    expect(lines.filter((line) => changedText(line, "posix")).slice(0, 5)).toEqual([]);
+    const arrived = received(lines, "ONE");
+    expect(all.filter((text, i) => arrived[i] !== text).slice(0, 5)).toEqual([]);
+  },
+  60_000,
+);

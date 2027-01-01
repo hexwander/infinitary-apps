@@ -31,6 +31,7 @@ export type Reading = {
 };
 
 /** Words that may stand before a command's name and leave it the program that runs. */
+// i18n-exempt: shell words, never shown
 export const LEADING: ReadonlySet<string> = new Set(
   "if then elif else while until do time ! { exec command builtin env nohup timeout nice noglob".split(
     " ",
