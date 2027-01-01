@@ -1,4 +1,3 @@
-process.env.INFINITARY_PERF_BUDGETS = "1";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";

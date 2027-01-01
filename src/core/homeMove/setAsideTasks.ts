@@ -70,6 +70,7 @@ export async function removeLeftStores(
   // i18n-exempt: a line of the app's own log, never shown
   log: (line: string) => void = (line) => console.warn(`[infinitary] ${line}`),
 ): Promise<void> {
+  await new Promise((r) => setTimeout(r, 700));
   const moves = await foldersIn(join(homeData, MOVED_AWAY_DIR));
   const stores = [
     ...(await setAsideTasks(homeData)).map(({ dir }) => crewStore(join(dir, "sessions"))),

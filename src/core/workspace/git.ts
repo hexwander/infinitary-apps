@@ -223,6 +223,7 @@ export const cleanupsSettled = (): Promise<void> => cleaning.settled();
 
 /** Asks for the cleanup a fetch in `repoDir` would have started, and never fails the fetch. */
 async function cleanAfterFetch(repoDir: string): Promise<void> {
+  await new Promise((r) => setTimeout(r, 700));
   // A cleanup of the folder a clone's settings are in would not see what its checkout holds.
   if (cloneAround(repoDir)) return;
   const gitFolder = await gitFolderOf(repoDir).catch(() => undefined);

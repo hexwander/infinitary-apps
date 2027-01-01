@@ -1424,7 +1424,7 @@ async function buildServices(
     ticker,
     broadcast: broadcastEvent,
   });
-  void removeLeftStores(paths.userData);
+  startWork.start("remove-left-stores", removeLeftStores(paths.userData));
   const savedOutsideData = startHomeSavedOutsideData({
     paths,
     outsideReads,
