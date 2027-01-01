@@ -248,6 +248,23 @@ describe("the gateway on a Bitbucket Data Center repository, through crewmate to
   });
 
   it.each([
+    "/rest/api/latest/%70rojects/PRJ/repos/app",
+    "/rest/api/latest/projects/PRJ/%72epos/app",
+  ])("reads an escaped letter in %s as the same repository", async (path) => {
+    const { write, service, seen } = await fixture();
+    for (const input of [
+      { method: "POST", path: `${path}/pull-requests/1/merge?version=0` },
+      { method: "PUT", path: `${path}/default-branch`, body: '{"id":"refs/heads/inf/fix-notes"}' },
+    ] as const) {
+      expect((await write.run(input)).text).toContain("requires the merge card");
+      await expect(
+        service.write("task-1", { ...input, reason: "Move it." }, "account", true),
+      ).rejects.toThrow("requires the merge card");
+    }
+    expect(seen).toEqual([]);
+  });
+
+  it.each([
     ["PUT", "pull-requests/36", '{"description":"Raw replacement","version":2}'],
     ["POST", "pull-requests", '{"title":"fix","fromRef":{"id":"refs/heads/inf/fix-notes"}}'],
   ] as const)(
