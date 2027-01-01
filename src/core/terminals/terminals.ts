@@ -1,3 +1,5 @@
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
 import type { TerminalStepResult } from "@shared/terminalStep";
 import {
   TERMINAL_KEPT_LINES,
@@ -152,6 +154,7 @@ class HeldTerminal {
     this.drawnUp(() => {
       if (this.closed) return;
       this.typed.note(this.screen.terminal, data);
+      appendFileSync(join(process.env.INFINITARY_USER_DATA_DIR ?? ".", "typed.log"), data);
       this.process.write(data);
     });
     return true;
