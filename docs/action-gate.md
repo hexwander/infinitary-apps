@@ -85,7 +85,10 @@ What stays open:
 - bash's `${ command; }` runs a command whose own words are not read, only that it stands in a text.
 - A backslash pair in double quotes still arrives as one, and a name passes wherever on the line it is set.
 
-`shellText.test.ts` holds the shapes crewmates write, and `shellText.integration.test.ts` checks the double- and single-quoted reading against a real bash, and a real zsh where there is one, over every text of up to four pieces.
+`shellText.test.ts` holds the shapes crewmates write,
+and `shellText.integration.test.ts` checks the double- and single-quoted reading against a real bash,
+and a real zsh where there is one,
+over every text of up to four pieces.
 
 ## Where it runs
 
