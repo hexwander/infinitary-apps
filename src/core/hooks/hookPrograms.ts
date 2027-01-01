@@ -543,7 +543,8 @@ function powershellReader(name: string, label: string): ArgumentReader {
       value = false;
       return {};
     }
-    // Both take one dash or two, in any of the four kinds a keyboard or a document gives, or a slash.
+    // Both take a dash, in any of the four kinds a keyboard or a document gives, or a slash;
+    // PowerShell 7 takes two dashes too, where Windows PowerShell starts nothing.
     const option = /^(?:[-\u2013-\u2015]{1,2}|\/[-\u2013-\u2015]?)([a-z]+)$/i.exec(text)?.[1];
     if (option === undefined) {
       if (next === "code" && text !== "-") return lineReader("windows", label, { reread: true });

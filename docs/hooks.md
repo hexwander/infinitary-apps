@@ -388,7 +388,7 @@ On Windows `cmd.exe` runs a hook's line, so Infinitary reads a path in it as `cm
   `cmd /c` (or `/k`),
   `powershell -File` and `pwsh -File` start is read as the line's own program or script is,
   so `call scripts\guard.cmd` and `powershell -File guard.ps1` run the kept copy.
-- PowerShell's options count after a slash or two dashes too, as in `pwsh /File guard.ps1`,
+- PowerShell's options count after a slash or two dashes too, as in `pwsh /File guard.ps1` (Windows PowerShell itself starts nothing after two dashes),
   and it looks for that script in the folder the line is in, whatever `-WorkingDirectory` says.
 - After `cmd /c`, quotes around one path, as in `cmd /c "my hooks\guard.cmd"` and `cmd /c "python" guard.py`, are read as that path, spaces included.
   The line that runs has `@` before them, since `cmd.exe` takes the first and the last quote off a line that starts with one and holds more than two.

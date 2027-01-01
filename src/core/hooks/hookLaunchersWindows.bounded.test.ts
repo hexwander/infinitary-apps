@@ -86,12 +86,12 @@ const FORMS: Form[] = [
     neverKept: true,
   },
   { script: "guard.py", line: (path) => `cmd /c "python ${path}"`, bare: true, neverKept: true },
-  // PowerShell takes an option after a slash, one dash or two.
+  // Both take an option after a slash, and PowerShell 7 after two dashes.
   { script: "guard.ps1", line: (path) => `pwsh /NoProfile /File ${path}`, bare: true },
   { script: "guard.ps1", line: (path) => `pwsh --NoProfile --File ${path}`, bare: true },
   {
     script: "guard.ps1",
-    line: (path) => `powershell --NoProfile --ExecutionPolicy Bypass --File ${path}`,
+    line: (path) => `powershell /NoProfile /ExecutionPolicy Bypass /File ${path}`,
     bare: true,
   },
   // It finds the script before it moves to that folder.
@@ -370,8 +370,10 @@ describe.runIf(process.platform === "win32")("a hook's script behind a Windows p
       expect([found.notRun, found.files.map((each) => each.path)]).toEqual([undefined, [path]]);
       await turnOnAll(hooks);
       rmSync(path);
-      expect((await call(person, hooks)).stop?.answer).toBe("deny");
+      const { stop } = await call(person, hooks);
       expect(whose(person)).toBe("approved");
+      // PowerShell ends its `-Command` with 1 where the script ended with 2, and only 2 refuses the call.
+      expect(stop?.answer).toBe(hook(path).command === "powershell" ? undefined : "deny");
     },
   );
 });

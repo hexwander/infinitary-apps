@@ -617,8 +617,11 @@ describe("a program whose files Infinitary cannot tell", () => {
 
   it("is looked for once in code that goes on over hundreds of arguments", async () => {
     const command = `cmd /c "cmd /c "cmd /c "make lint" ${"x ".repeat(400)}`;
+    const before = process.cpuUsage();
     const { hook } = await only(hooksWith(withScripts(), "user", { command }));
     expect([hook.notRun, hook.mayRun]).toEqual([undefined, undefined]);
+    // The test's own time limit leaves out the time one reading holds the thread.
+    expect(process.cpuUsage(before).user / 1_000_000).toBeLessThan(5);
   });
 
   it("is not named for a file Infinitary keeps a copy of", async () => {
