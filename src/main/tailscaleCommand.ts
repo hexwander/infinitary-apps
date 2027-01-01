@@ -1,6 +1,5 @@
 import { request } from "node:http";
 import { join } from "node:path";
-import { AXI_KEY_ENV } from "@core/axi/names";
 import { readLocalDoor } from "@core/connection/localDoor";
 import { pinnedSocket } from "@core/devices/dial";
 import {
@@ -8,6 +7,7 @@ import {
   LOCAL_DOOR_KEY_HEADER,
   TAILSCALE_COMMAND_PATH,
 } from "@shared/connection";
+import { SETTING_PREFIXES } from "@shared/envSettings";
 import * as m from "@shared/i18n/messages.generated";
 import { REMOTE_ACCESS_DISABLED } from "@shared/managedPolicy";
 import { phoneCodeModules } from "@shared/phoneCode";
@@ -45,7 +45,7 @@ export const CREW_SHELL_REFUSED =
  * and its environment still says so (docs/axi-commands/tailscale-command.md).
  */
 export const inCrewShell = (env: NodeJS.ProcessEnv): boolean =>
-  Boolean(env[AXI_KEY_ENV] || env.FM3000_AXI_KEY);
+  SETTING_PREFIXES.some((prefix) => Boolean(env[`${prefix}AXI_KEY`]));
 
 /** How often a waiting `on` asks again. */
 const ASK_AGAIN_MS = 2_000;

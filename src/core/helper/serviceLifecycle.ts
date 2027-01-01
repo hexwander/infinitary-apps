@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { writePrivate } from "../devices/identity";
 import { linuxStartup, type SystemdRuntime } from "./linuxStartup";

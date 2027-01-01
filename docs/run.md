@@ -308,7 +308,11 @@ a POST on `TAILSCALE_COMMAND_PATH` (`docs/connection.md`),
 and the door asks the app's own `inf:devices:tailscale` requests as the person (`tailscaleDoor`,
 `src/core/axi/tailscaleDoor.ts`),
 so an organization's policy refuses it in the words Settings has.
-It is never the crew's, by `infinitary-axi`'s two checks (`docs/axi-commands.md`, "Never the crew's"): the command refuses a shell that carries a task's key, and the door refuses a program Infinitary started and one it cannot name.
+It is never the crew's,
+by `infinitary-axi`'s two checks (`docs/axi-commands.md`,
+"Never the crew's"):
+the command refuses a shell that carries a task's key,
+and the door refuses a program Infinitary started and one it cannot name.
 It does not ask that command's switch in Integrations, which is off on a new server and has no window to turn it on.
 
 - **`on`** prints Tailscale's sign-in page as a link and as a code to scan, waits, says when this computer is on the network and under which name, and exits 0.
