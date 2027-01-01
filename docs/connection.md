@@ -486,7 +486,11 @@ A reading over bytes that never filled the window measures what there was to sen
 The end of what the window held back is named by a ping as soon as it is written, so its answer measures the link rather than the quiet that may follow.
 However fast the link, the window never passes half of the 32 MiB `behind` limit (`aheadBytes`), so what goes ahead and the one order that waits beside it stay under the limit together.
 The window counts bytes as they cross the link: on a connection that compresses, a piece counts for about what it packs to (`sizeOnWire`, which packs it too), since the socket never says.
-A piece is at most 16 KiB there (`PACKED_PIECE_BYTES`), so packing it a second time takes well under a millisecond; judged by samples, longer pieces of text read as a faster link than it was, and a click waited behind too many of the pictures that followed.
+A piece is at most 16 KiB there (`PACKED_PIECE_BYTES`),
+so packing it a second time takes well under a millisecond;
+judged by samples,
+longer pieces of text read as a faster link than it was,
+and a click waited behind too many of the pictures that followed.
 Counted before compression, a card list that packs to a third would open the window three times too wide for the pictures after it, which do not pack, and a click would wait behind all of them.
 `aheadBytes` also bounds the bytes before compression, the next piece and the pings behind it included, since that is how the socket counts a message until it has packed it:
 a piece past it, with a long order waiting beside it, read as a computer that fell behind.
