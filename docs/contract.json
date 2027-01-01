@@ -201897,6 +201897,9 @@
                       "type": "string"
                     }
                   },
+                  "droppedWords": {
+                    "type": "string"
+                  },
                   "display": {
                     "type": "string",
                     "enum": [
