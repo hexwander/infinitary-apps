@@ -643,7 +643,14 @@ A click, hover or drag therefore moves the pointer first and asks the frame unde
 The captain's own press waits the same way before it is sent (`aimPress`), and never longer than that second, even on a page stopped on a dialog.
 Any other action waits a moment, and waits further when the address or title has already changed.
 
-What the page did is reported once each: dialogs (each dismissed, a page leaving is let go; the captain answers its own, "A page's dialog"), errors it logged or threw, windows it tried to open (refused), and requests the browser refused.
+What the page did is reported once each:
+dialogs (each dismissed;
+a page that asks before it is left is let go and told of,
+"A page's dialog";
+the captain answers its own),
+errors it logged or threw,
+windows it tried to open (refused),
+and requests the browser refused.
 A signed-out site's own request for `/_global-navigation/payloads.json` that answers 404 is left out of those errors, since it says nothing about the page.
 A load that found nothing listening says to start the project's server first, and a server's error status is named.
 
@@ -1464,7 +1471,30 @@ Every other dialog is Cancel at once, the page's call answered no:
 - a second dialog while one waits;
 - one for a window that cannot draw it: the core holds a dialog only once the captain's latest take, input or answer came from a window that lists the `browser-page-dialogs` change, so a dialog still waiting when the captain turns to an older window is Cancel too.
 
-A page leaving (`beforeunload`) is let go.
+A page leaving (`beforeunload`) is let go, whoever holds the browser, so its question is never drawn:
+Chrome on a Mac raises a page's window to draw one, over whatever the person is typing in (outside issue #1925).
+The page guard stops the browser's own event at a listener ahead of the page's and gives the page's handlers one of its own, which nothing waits on (`leaveGuard`, `src/main/host/pageLeaving.ts`).
+So the page's own leave code still runs,
+once and in its order,
+however it was added:
+a listener,
+the window's or the body's property,
+a handler in the body's tag,
+or a call borrowed from another frame or window of the page, one gone since included.
+When those handlers asked,
+and a person's or the crewmate's input had reached the page,
+the guard tells the host and the crewmate reads `beforeunload` among the dialogs,
+as if the browser had asked;
+each frame that asks is told once.
+A frame sandboxed without `allow-modals`,
+whose question the browser would never draw,
+is told too,
+since a page cannot read that flag.
+A page can tell the event is not the browser's own (`isTrusted`), and that gives it no way to raise the question.
+The guard adds its listener only with the page's first one,
+since a browser waits for the answer of any page that has one:
+a page that never asks and whose script hangs can still be left for another site.
+A body element that is never put in the page and is given the handler as an attribute is not covered; the check on the Dock stands behind it on a Mac ("The person's own browser on a Mac").
 Return control, Stop browser, the page closing or going, and the dialog closing on its own all end a waiting dialog as Cancel.
 What the dialog said is kept for nobody, as the rest of the captain's time is.
 
@@ -2029,6 +2059,12 @@ On a Mac, the installed engine's Chrome or Edge is the person's own app run from
   which Chrome refuses for a window in the Dock and takes as no change for one on the screen (`isOut`),
   so a zoomed window in the Dock never opens the person's own copy.
   So a task's window a person brings out of the Dock themselves goes back too; the page stays in the task's Browser tab.
+- A window that comes out within 1.5 s of a page's leave question (`LEAVE_QUESTION_MS`) is that question's,
+  and goes back to the Dock with nothing opened,
+  since Chrome tells the engine of the question before it raises a window to draw it (outside issue #1925).
+  The question is never drawn ("A page's dialog"), so this is only for one that gets past that.
+  A Dock click in that time puts the window back and opens nothing either.
+  No other dialog of a page brings its window out, so a Dock click just after one still opens the person's own browser.
 - With Stage Manager on,
   macOS answers a minimize and leaves a window that came out in its side strip,
   reading `normal`,
@@ -2144,6 +2180,21 @@ and a wait.
 It walks one order of each pair of the engine's moves that commute, a run and a delivery or runs in two documents (a sleep set), which reaches every order of what the host hears.
 `tests/browser/page-guard-copy.test.ts` runs the page guard in a real Chromium page, a browser of its own, across every combination of copy or cut, what is selected, what the page's copy handler does and whether the page then removes what it selected, and checks that a copy comes back exactly when Chromium put new words on the clipboard; a copy event the page's own script dispatches is never told.
 `tests/browser/page-guard-hold.test.ts` runs the same guard, never held, held, held and released, or told to hold by the page itself, across every combination of copy or cut command, its spelling, what is selected, what the page's copy handler does, and a write, through the page's own function, one from a window it opened, one from a window that window opened, or the browser's own command kept from before the guard ran, on a site holding the write grant; the clipboard changes only while the host holds the page, to exactly what Chromium's copy or write puts, and the page's call otherwise answers a refusal.
+`tests/browser/page-guard-leave.test.ts` runs the same guard beside the same page without it,
+across every way a page asks before it is left,
+alone and,
+but for a few that borrow a call from a frame removed later or a window the page opened,
+or ask in a frame the page reads before it loads,
+with every other in both orders,
+in a page written once,
+opened again or written over itself,
+touched by a person or not:
+Chromium never raises the question,
+the page's own handlers run as they do with no guard,
+the host is told exactly when Chromium would have asked,
+a page that finds the guard's own calls gets no handler past them,
+and a page that never asks gets no listener.
+Each window's guard there is the one the app sends it, on one browser's grants.
 `tests/browser/page-guard-read.test.ts` runs the same guard with the host's own answers, no as while the crewmate drives and yes as after Allow once, across `read` and `readText` through the page's own function, one from a window it opened (on the page's clipboard or that window's own), one from a window that window opened, or one from a frame, after the page forged the host's answer, replaced the `Promise`, `Map`, `Object` or array built-ins the guard calls, or shadowed `globalThis` to catch the host's answer, on a site holding the read grant; a no always ends the read as `NotAllowedError`, a yes gets the clipboard's words, and the host hears one ask per read.
 `tests/browser/page-guard-media.test.ts` runs the same guard with the host's own answers on a site holding the camera and microphone grants, with Chromium's stand-in devices, across the camera, the microphone or both, written plainly, as track constraints, as `null` or `document.all`, inherited, or through a getter or proxy that reads differently the second time, and through the page's own `getUserMedia`, one from a frame, or the older callback calls on the page's `Navigator`; the page gets a track only after a yes to an ask naming it, and a request that reads the same each time asks once, for what it wants.
 `tests/browser/page-guard-passkeys.test.ts` runs the same guard with the host's own answers on a page whose tab holds Chromium's virtual authenticator with a passkey for the site,

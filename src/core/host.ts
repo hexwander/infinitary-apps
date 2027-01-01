@@ -249,7 +249,8 @@ export type HostPageEvents = {
   /**
    * The page raised a dialog (docs/task-browser.md, "A page's dialog"): the
    * host holds the page's call until the core answers, then answers the
-   * dialog in the frame that raised it.
+   * dialog in the frame that raised it. A leave question the host kept from
+   * being drawn is over as it is told, and takes no answer.
    */
   onDialog: (dialog: HostPageDialog) => Promise<HostDialogAnswer>;
   /**
@@ -289,7 +290,8 @@ export type HostPageEvents = {
 /**
  * A page's dialog (`HostPageEvents.onDialog`): its kind as the engine names
  * it (`alert`, `confirm`, `prompt` or `beforeunload`), its message, the
- * address of the frame that raised it, a prompt's own filled-in answer, and
+ * address of the frame that raised it (the page's own, for a leave question
+ * the host kept from being drawn), a prompt's own filled-in answer, and
  * `ended`, which settles once the dialog is gone however it closed.
  */
 export type HostPageDialog = {
