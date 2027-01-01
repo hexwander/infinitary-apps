@@ -35,7 +35,7 @@ import {
   submodulesInside,
   takeOverInside,
 } from "../workspace/insideCopy";
-import { syncTaskClone, withCloneTurn } from "../workspace/taskClone";
+import { type CopyRun, ownObjects, syncTaskClone, withCloneTurn } from "../workspace/taskClone";
 import { UnsupportedWork } from "../workspace/workMove";
 import { pathExists } from "../workspace/worktreeLink";
 import type { CloudHosts, Hosts } from "./cloudDriver";
@@ -166,6 +166,8 @@ export type OpenTask = {
   folders: readonly string[];
   /** Those the app reads only the files of that a command names (`FilesPlace`). */
   lent?: readonly string[];
+  /** Ends this opening's copy of the project, and hears that it is made; no later opening has it. */
+  run?: CopyRun;
 };
 
 /** A task's open container. `enter` stands in for `bash`: `enter -c <command>` runs the command inside. */
@@ -386,10 +388,12 @@ export class TaskEnvironments {
           : { workspace: { mode, path: task.cwd } }),
         labels: { task: task.taskId },
       };
+      if (mode === "shared") await ownObjects(task.cwd, task.run);
       const room = this.#takeRoom(task.taskId, { runtime: task.runtime, spec });
       // A close that came first found no place in line to give up.
       if (this.#closing.has(task.taskId)) throw new Error(WORDS.closed);
       await room?.given;
+      task.run?.signal?.throwIfAborted();
       kept = { ...at, id, spec };
       // Written first: a container made just before the app ends is still found by its close.
       await writeKept(file, kept);
@@ -408,7 +412,8 @@ export class TaskEnvironments {
       ...(inside ? { inside } : {}),
     };
     this.#lost.delete(task.taskId);
-    this.#live.set(task.taskId, { ...opened, hosts, id, task, stopRelay });
+    const { run: _, ...again } = task;
+    this.#live.set(task.taskId, { ...opened, hosts, id, task: again, stopRelay });
     return at.runtime === CLOUD && inside
       ? { ...opened, inside: this.#wherever(task.taskId) }
       : opened;
@@ -464,15 +469,19 @@ export class TaskEnvironments {
     kept: Kept,
     asleep: boolean,
   ): Promise<{ start: Start; files: TaskFiles }> {
-    const { cwd, taskId, folders, lent = [] } = task;
-    const { start, address } = this.#copyIn(kept);
+    const { cwd, taskId, folders, lent = [], run } = task;
+    const { start } = this.#copyIn(kept);
     if (asleep) return { start, files: this.#filesIn(taskId, kept) };
+    // A large project's first copy takes longer than a lease, so it earns time as the crewmate's work does.
+    const copy = kept.entered ? this.#copyIn(kept) : this.#copyIn(kept, "work");
     // i18n-exempt: a shell script run inside
-    await scriptInside(start, 'mkdir -p -- "$@"', folders);
+    await scriptInside(copy.start, 'mkdir -p -- "$@"', folders);
     if (!kept.entered) {
       kept.entered = { kept: folders.filter((folder) => !lent.includes(folder)), lent };
       const entered = await withCloneTurn(cwd, async () => {
-        await enterInside(cwd, { id: kept.id, path: cwd, start, address });
+        const enter = () => enterInside(cwd, { ...copy, path: cwd }, run?.signal);
+        await (run?.during ? run.during(enter) : enter());
+        run?.signal?.throwIfAborted();
         await writeKept(this.#keptFile(taskId), kept);
         return true;
       });
@@ -483,10 +492,10 @@ export class TaskEnvironments {
     return { start, files };
   }
 
-  #copyIn(kept: Kept): InsideCopy {
+  #copyIn(kept: Kept, as: "look" | "work" = "look"): InsideCopy {
     const { id, spec, home } = kept;
     const hosts = this.#host(kept);
-    const host = () => (this.#resting.has(id) ? hosts.quiet : hosts.look);
+    const host = () => (this.#resting.has(id) ? hosts.quiet : hosts[as]);
     const path = spec.workspace?.path as string;
     return {
       id,
@@ -592,7 +601,10 @@ export class TaskEnvironments {
       const { stays, submodules = [] } = typeof held === "object" ? held : {};
       if (stays !== undefined) throw new UnsupportedWork(stays);
       const cwd = kept.entered && kept.spec.workspace?.path;
-      if (cwd) await withCloneTurn(cwd, () => takeOverInside(cwd, submodules));
+      if (!cwd) return;
+      // Commands run in the clone here from now on.
+      await ownObjects(cwd);
+      await withCloneTurn(cwd, () => takeOverInside(cwd, submodules));
     });
   }
 

@@ -5,6 +5,7 @@ import {
   type Start,
   scriptInside,
 } from "../../../worker-environments/lib/files.ts";
+import { APART } from "./borrowedClone";
 import { cloneSettingsDir, ownGitDir } from "./cloneSettings";
 import { git, gitConfigValue } from "./git";
 import { OPERATION_UNDER_WAY } from "./operationUnderWay";
@@ -227,17 +228,27 @@ const TAKES = ["-c", "receive.denyCurrentBranch=ignore", "-c", "receive.shallowU
 const CARRIED = ["refs/heads/*", "refs/tags/*", "refs/remotes/*", "refs/infinitary/*"];
 const same = (ref: string) => `+${ref}:${ref}`;
 
-function push(cwd: string, copy: InsideCopy, refspecs: readonly string[]): Promise<string> {
-  return git(cwd, [...EXT, "push", "--quiet", "--no-verify", copy.address(TAKES), ...refspecs]);
+function push(
+  cwd: string,
+  copy: InsideCopy,
+  refspecs: readonly string[],
+  signal?: AbortSignal,
+): Promise<string> {
+  const args = [...EXT, "push", "--quiet", "--no-verify", copy.address(TAKES), ...refspecs];
+  return git(cwd, args, signal ? { signal } : {});
 }
 
 /**
  * Lays the clone at `cwd` down inside, whole: its commits, branches and what
  * they follow, its saved work, and its edits. It starts over what an entry
  * cut short left, so until the caller notes that it ended, the clone here is
- * the copy that counts.
+ * the copy that counts. `signal` ends it, which leaves such an entry.
  */
-export async function enterInside(cwd: string, copy: InsideCopy): Promise<void> {
+export async function enterInside(
+  cwd: string,
+  copy: InsideCopy,
+  signal?: AbortSignal,
+): Promise<void> {
   const gitDir = await ownGitDir(cwd);
   const format = await git(gitDir, ["rev-parse", "--show-object-format"]);
   await scriptInside(copy.start, MAKE, [copy.path, format], await settingsText(gitDir));
@@ -246,12 +257,13 @@ export async function enterInside(cwd: string, copy: InsideCopy): Promise<void> 
   const env = { GIT_INDEX_FILE: mirrorIndex(cwd) };
   const tree = await git(cwd, ["write-tree"], { env });
   const stashes = await stashesOf(gitDir);
-  await push(cwd, copy, [
+  const refspecs = [
     ...CARRIED.map(same),
     "^refs/infinitary/out/*",
     `+${tree}:refs/infinitary/in/tree`,
     ...stashes.map((sha, at) => `+${sha}:refs/infinitary/in/stash/${100000 + at}`),
-  ]);
+  ];
+  await push(cwd, copy, refspecs, signal);
   const read = (args: string[]) => git(gitDir, args).catch(() => "");
   const head =
     (await read(["symbolic-ref", "--quiet", "HEAD"])) || (await read(["rev-parse", "HEAD"]));
@@ -281,6 +293,7 @@ export async function bringOut(cwd: string, copy: InsideCopy): Promise<void> {
     console.warn(`[workspace] git inside ${copy.path} could not read ${left.join(", ")}`);
   await git(cwd, [
     ...EXT,
+    ...APART,
     "fetch",
     "--quiet",
     "--prune",

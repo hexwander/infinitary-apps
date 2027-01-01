@@ -6,7 +6,7 @@ import { containedCrewSpec } from "../axi/crewCommandTool";
 import { APP_COMMAND_TOOL_NAME } from "../axi/names";
 import type { SessionSpec } from "../session/session";
 import type { BoundTool, ToolOutput } from "../session/tools";
-import { type BranchApart, syncTaskClone } from "../workspace/taskClone";
+import { type BranchApart, type CopyRun, syncTaskClone } from "../workspace/taskClone";
 import { taskCloneAt } from "../workspace/taskCloneFile";
 import { PROJECT_BRANCH_REF } from "../workspace/workspaceRefs";
 import { notEntered } from "./runtimeFacts";
@@ -26,6 +26,7 @@ export async function containedOpen(
   environments: Pick<TaskEnvironments, "open" | "refusal"> | undefined,
   spec: SessionSpec,
   folders: readonly string[],
+  run?: CopyRun,
 ): Promise<SessionSpec> {
   const { runsIn: runtime } = spec;
   if (!runtime) return spec;
@@ -40,8 +41,10 @@ export async function containedOpen(
       cwd: spec.cwd,
       folders,
       ...(spec.scratch ? { lent: [spec.scratch] } : {}),
+      ...(run ? { run } : {}),
     })
     .catch(async (caught: unknown) => {
+      if (run?.signal?.aborted) throw caught;
       // A runtime that stopped since the task began, as with its computer, is named with what helps.
       const refused = await environments.refusal(runtime, spec.owner);
       throw refused ? new SaidError(refused) : caught;

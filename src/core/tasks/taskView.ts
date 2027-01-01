@@ -58,6 +58,7 @@ export type LiveFacts = {
       >
     | undefined;
   startAttempt: { phase: "preparing" | "checking"; since: number } | undefined;
+  copying: boolean;
 };
 
 export type Graph = {
@@ -103,6 +104,7 @@ export function factsKey(facts: LiveFacts): string {
     facts.place,
     facts.computerMove,
     facts.startAttempt,
+    facts.copying,
   ]);
 }
 
@@ -266,7 +268,7 @@ export function viewOf(
       : undefined;
   const waiting = [...(start?.blockers ?? []), ...untagged];
   const liveBlockers = blockers.filter(TaskService.blockerHoldsClose);
-  const { repo, posture, place, startAttempt, computerMove } = facts;
+  const { repo, posture, place, startAttempt, copying, computerMove } = facts;
   const baseline = TaskService.isClosed(record)
     ? []
     : standingDependencyWaits(graph.byId, record.delivery, options.tasks);
@@ -444,6 +446,7 @@ export function viewOf(
     ...(cardMerges(waitingCard) ? { waitingCardMerges: true as const } : {}),
     ...(captainWait ? { captainWait } : {}),
     ...startMarksOf(record, startAttempt),
+    ...(copying ? { copying: true as const } : {}),
     ...(record.status === "active" && record.backlogSince != null
       ? {
           backlogSince: record.backlogSince,

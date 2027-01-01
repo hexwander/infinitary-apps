@@ -67,6 +67,7 @@ import { branchOfTask, defaultTaskBranch, taskBranches } from "../workspace/task
 import {
   bindCloneRemote,
   bringTaskBranch,
+  cloneFor,
   forgetReplacedClone,
   forgetTaskClone,
   giveToClone,
@@ -228,7 +229,7 @@ export class WorkingCopies {
   private readonly chains = new KeyedTurns();
   private readonly arriving = new Map<string, Arriving>();
   /** Tasks whose commands run in a container, as the order making their copy said. */
-  private readonly contained = new Set<string>();
+  private readonly contained = new Map<string, ContainerRuntime>();
   private readonly signedInTo: (host: string) => boolean;
   private readonly projectBlock: WorkingCopiesOptions["projectBlock"];
   private readonly gitCreated: WorkingCopiesOptions["gitCreated"];
@@ -284,7 +285,8 @@ export class WorkingCopies {
         knownHosts: this.knownHosts,
         pool: options.pool ?? {},
         fetchTimeoutMs: this.fetchTimeoutMs,
-        ownClone: (task) => this.contained.has(task),
+        ownClone: (task) => cloneFor(this.contained.get(task)),
+        freeBytes: this.freeBytes,
       },
     );
     keepAwayCopies(
@@ -646,7 +648,7 @@ export class WorkingCopies {
     const fact = await this.runtimeFact(runsIn);
     const refused = runtimeRefusal(fact, null);
     if (refused) throw new RuntimeNotReady(refused, fact);
-    this.contained.add(task);
+    this.contained.set(task, runsIn);
   }
 
   /**

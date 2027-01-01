@@ -141,7 +141,8 @@ object PhoneRecord {
     fun status(task: PhoneTask, now: Double, zone: ZoneId = ZoneId.systemDefault()): PhoneTaskFacts.Status {
         val read = waitStatus(task, PhoneTaskFacts.status(task, now), now, zone)
         val since = task.startAttempt?.since ?: if (task.activity == "starting") task.startedAt else null
-        val preparing = task.startAttempt?.phase == "preparing" || task.activity == "starting"
+        // The reading names the copy a start waits for.
+        val preparing = task.copying != true && (task.startAttempt?.phase == "preparing" || task.activity == "starting")
         val reason = when {
             task.startAttempt?.phase == "checking" -> checkingWords
             since != null && now - since >= 15_000 && preparing -> slowStartWords

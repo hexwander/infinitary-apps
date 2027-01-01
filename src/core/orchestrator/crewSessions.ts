@@ -57,6 +57,7 @@ import { INBOX_ATTEMPT_MAX, type InboxRow } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
 import { provisionTaskTemp } from "../tasks/taskTemp";
+import { copyRunOf } from "./copyRun";
 import { withAppCommands } from "./crewAppCommands";
 import type { CrewCore } from "./crewCore";
 import { waitsForItsOpen } from "./crewFacts";
@@ -367,7 +368,13 @@ export class CrewSessions {
       if (!spec.runsIn) Object.assign(spec, withCloneCommits(spec));
       spec.shell = await this.core.toolHooks.homeShell(task.id, spec, commitName);
       const { environments, paths } = this.core.options;
-      opening = () => containedOpen(environments, spec, containedFolders(paths, task.id));
+      opening = () =>
+        containedOpen(
+          environments,
+          spec,
+          containedFolders(paths, task.id),
+          copyRunOf(this.core, task),
+        );
     }
     if (this.core.disposed()) throw new Error("This computer is stopping.");
     spec.projectFilesSkipped = (files) => noteSkippedProjectFiles(this.core, task.id, files);

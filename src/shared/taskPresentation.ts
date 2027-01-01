@@ -82,6 +82,7 @@ export type TaskStatusInput = Pick<
       | "partsStatus"
       | "firstmate"
       | "modelSwitch"
+      | "copying"
     >
   > & {
     closedReason: string | null;
@@ -209,9 +210,9 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
   if (
     task.startAttempt?.phase === "preparing" ||
     task.startAttempt?.phase === "checking" ||
-    (task.status === "active" && task.activity === "starting")
+    (task.status === "active" && (task.copying || task.activity === "starting"))
   ) {
-    return reading("starting", "");
+    return reading("starting", task.copying ? m.taskStatusCopyingProject() : "");
   }
   // A switch to another model between its turns (docs/task-record.md,
   // "Switching a started task to another model"): working, on the switch.

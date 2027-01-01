@@ -119,7 +119,8 @@ public enum PhoneRecord {
     public static func status(_ task: PhoneTask, now: Double, zone: TimeZone = .current) -> PhoneTaskFacts.Status {
         let read = waitStatus(task, PhoneTaskFacts.status(task, now: now), now: now, zone: zone)
         let since = task.startAttempt?.since ?? (task.activity == "starting" ? task.startedAt : nil)
-        let preparing = task.startAttempt?.phase == "preparing" || task.activity == "starting"
+        // The reading names the copy a start waits for.
+        let preparing = task.copying != true && (task.startAttempt?.phase == "preparing" || task.activity == "starting")
         let reason = task.startAttempt?.phase == "checking" ? checkingWords
             : since.map { now - $0 >= 15_000 } == true && preparing ? slowStartWords
             : task.startNotice != nil ? ""

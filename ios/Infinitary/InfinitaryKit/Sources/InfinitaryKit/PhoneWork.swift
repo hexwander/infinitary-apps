@@ -105,6 +105,8 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
         public let short: Short
     }
     public internal(set) var startAttempt: StartAttempt?
+    /// Its project is being copied for the container or sandbox it runs in; absent otherwise and from an older Mac.
+    public let copying: Bool?
     public let requiredAction: RequiredAction?
     public internal(set) var activity: String?
     public let tier: String?

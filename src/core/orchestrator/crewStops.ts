@@ -135,6 +135,8 @@ export class CrewStops {
     if (mode === "cancel") {
       if (!task.turn.busy) {
         note("cancelled-idle");
+        // A reopening's copy of the project ends with it (`copyRunOf`).
+        task.turn.request("cancel");
         this.finish(task, "cancelled");
       } else if (!task.session) {
         task.turn.request("cancel");
@@ -342,6 +344,7 @@ export class CrewStops {
     runtime.turn.request("settle");
     return (async () => {
       await runtime.session?.abort().catch(() => {});
+      await runtime.copying;
       this.calls.releaseSession(runtime, true);
       this.core.tasks.delete(taskId);
     })();

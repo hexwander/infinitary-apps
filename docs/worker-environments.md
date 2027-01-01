@@ -30,6 +30,7 @@ A project can keep its crew's commands in a local container or in a virtual mach
   with their keys (`cloudKeys.ts`),
   their order, limits and yeses (`src/core/storage/cloudConnectionStore.ts`),
   what their machines cost (`src/core/storage/cloudSpendingStore.ts`) and the machines that run within them (`cloudMachines.ts`).
+- `src/core/workspace/taskClone.ts`: the clone a task gets in place of a worktree, and `borrowedClone.ts` beside it, one that nothing mounts.
 - `src/core/workspace/insideCopy.ts`: a working copy that lives inside, and its mirror here.
 - `src/core/environments/taskFiles.ts`: the task's folders that live inside.
 - `src/core/pi/insideTools.ts`: a Pi session's file tools on files inside.
@@ -172,6 +173,21 @@ a move or a cleanup reads them;
 the app fetches,
 and the container never writes to the project.
 
+- **A container's clone holds every object itself** (`git clone --no-hardlinks`).
+  A hard link would let the container change the project's own objects, and objects borrowed from another folder are not there inside it.
+- **A clone that nothing mounts borrows the project's objects** ("The copy inside"), so a cloud sandbox's start writes none of them to this computer's disk (`borrowedClone.ts`, `cloneFor`).
+  It names only the branches its task needs: its own, the one its work goes into, the one it starts from and `origin`'s default, with the tags its own holds.
+  `giveToClone` brings any other as it is asked for.
+  The project can drop a branch and then delete its objects, so it holds what the clone names on refs of the task's (`refs/infinitary/lent/<task>/`, `lend`) until the clone goes.
+  What comes from inside stays whole in a pack of the clone's own.
+  `ownObjects` gives such a clone every object before a container mounts it or a command runs in it here.
+- **Every copy first asks the disk** (`copyRoom.ts`).
+  It needs room for what it writes and as much again, at most the 10 GB below which the app stops what fills a disk, and otherwise writes nothing and says how much it needs and how much is free.
+- **A stop, cancel or close ends the copy** and removes its folder, its note, its settings and the refs that held its objects (`copyRunOf`, `src/core/orchestrator/copyRun.ts`).
+  This covers the clone and its first copy into an environment, whose container or machine is closed with it.
+  After a stop the task waits in the backlog for a Start.
+  A computer that runs work checks its disk the same way, but hears no stop while it makes the clone.
+- **While a copy is made the task says Copying the project** in place of only Starting, and is never told of as quiet.
 - Git refuses to bring commits to a branch the person has checked out in the project's folder; the commits then wait in the clone.
 - A person can commit to the task's branch in the project's folder, which a worktree's checkout would have kept from them.
   That branch is then left as it stands, the clone's own commits go on a ref of the task's (`refs/infinitary/clone/<task>/`), and the task's timeline names the branch.
@@ -211,6 +227,7 @@ A task that was inside and opens again where its driver shares a folder has its 
   The clone becomes a mirror in which no command runs, and everything the app reads of a task's work it reads there, as it does any clone's.
   `enterInside` lays the clone down inside with its commits, branches, saved work and uncommitted edits.
   `environment.json` says so with `entered` only once that has ended, and until then the clone is the copy that counts, so an entry cut short starts over.
+  The mirror borrows the project's objects ("The task's clone"), so what goes inside is what the task's own branches hold, and no other branch of the project.
 - **Git carries the work both ways**, over the driver's exec stream (`gitAddress`).
   `syncTaskClone` first makes the mirror what the copy is (`bringOut`), then brings its commits to the project as it does any clone's.
   The app fetches and nothing inside pushes, so the inside names no ref the app did not ask for, and no hook or setting of the copy is read here.
@@ -358,6 +375,7 @@ So the driver builds a template for each size it is first asked for, named such 
 - **Only the crewmate's work earns more time.**
   `work` moves the end to one lease after the last command, once half of the lease is over.
   `look`, the app's reading of what is inside, starts a stopped machine and earns it nothing, and `quiet`, such as git's relay, does neither.
+  The first copy of the project into a machine is asked as `work`, since a large one takes longer than a lease.
 - **The work comes home before the end.**
   Three minutes before it,
   or a quarter of a shorter lease,

@@ -35,6 +35,9 @@ export const CONTAINER_RUNTIMES = containerRuntimeSchema.options;
 export const isGuest = (runtime: ContainerRuntime) =>
   runtime === "tart-linux" || runtime === "tart-macos";
 
+/** What holds a task's commands has a copy of its own inside, so nothing ever mounts the working copy here. */
+export const copiesInside = (runsIn: EnvironmentKind) => runsIn === CLOUD || isGuest(runsIn);
+
 /** The program a person installs for each. */
 // i18n-exempt: product names, the same in every language
 export const RUNTIME_APPS: Readonly<Record<ContainerRuntime, string>> = {

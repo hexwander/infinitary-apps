@@ -118844,6 +118844,10 @@
                     "since"
                   ]
                 },
+                "copying": {
+                  "type": "boolean",
+                  "const": true
+                },
                 "startNotice": {
                   "type": "object",
                   "properties": {
@@ -121709,6 +121713,10 @@
               "since"
             ]
           },
+          "copying": {
+            "type": "boolean",
+            "const": true
+          },
           "startNotice": {
             "type": "object",
             "properties": {
@@ -124481,6 +124489,10 @@
                     "since"
                   ]
                 },
+                "copying": {
+                  "type": "boolean",
+                  "const": true
+                },
                 "startNotice": {
                   "type": "object",
                   "properties": {
@@ -127225,6 +127237,10 @@
                     "phase",
                     "since"
                   ]
+                },
+                "copying": {
+                  "type": "boolean",
+                  "const": true
                 },
                 "startNotice": {
                   "type": "object",
@@ -141183,6 +141199,10 @@
                 "since"
               ]
             },
+            "copying": {
+              "type": "boolean",
+              "const": true
+            },
             "startNotice": {
               "type": "object",
               "properties": {
@@ -143976,6 +143996,10 @@
                 "phase",
                 "since"
               ]
+            },
+            "copying": {
+              "type": "boolean",
+              "const": true
             },
             "startNotice": {
               "type": "object",
@@ -146772,6 +146796,10 @@
                     "phase",
                     "since"
                   ]
+                },
+                "copying": {
+                  "type": "boolean",
+                  "const": true
                 },
                 "startNotice": {
                   "type": "object",
@@ -232647,6 +232675,10 @@
                     "since"
                   ]
                 },
+                "copying": {
+                  "type": "boolean",
+                  "const": true
+                },
                 "startNotice": {
                   "type": "object",
                   "properties": {
@@ -235462,6 +235494,10 @@
                     "phase",
                     "since"
                   ]
+                },
+                "copying": {
+                  "type": "boolean",
+                  "const": true
                 },
                 "startNotice": {
                   "type": "object",

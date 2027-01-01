@@ -31,6 +31,7 @@ import { taskRemoteName } from "../workspace/git";
 import { type TaskBranchStem, taskBranchStem } from "../workspace/taskBranches";
 import type { DispatchBase, WorktreeAcquisition } from "../workspace/workspaceService";
 import { CloudHolds } from "./cloudHold";
+import { copyRunOf, copyStopped } from "./copyRun";
 import type { CrewBrief } from "./crewBrief";
 import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
@@ -647,6 +648,8 @@ export class CrewStarts {
           headSha ? { headSha } : branchFrom.base,
           preparedPublicationRemote(this.core.options.tasks.get(taskId)),
           record?.branch || this.branchStem(taskId, record, title),
+          undefined,
+          copyRunOf(this.core, task),
         );
       }
       cwd ??= task.workspace?.cwd ?? "";
@@ -974,7 +977,11 @@ export class CrewStarts {
           record.placement.snapshot.orderId,
           "ended",
         );
-      if (!current) throw new StartFailure(message, { cause: caught });
+      if (!current) {
+        await this.removeUnrecordedCopy(task);
+        throw new StartFailure(message, { cause: caught });
+      }
+      if (copyStopped(task, caught)) return this.endStoppedCopy(task, caught);
       const forge =
         caught instanceof ForgeAuthRequiredError || caught instanceof OrganizationBlocksError;
       // Its answer named the task, or the captain started it from the
@@ -1061,6 +1068,50 @@ export class CrewStarts {
     this.core.facts.broadcastCrewCounts();
     void this.core.turns.prepareFirstTurn(task, minted, [briefRowId], pictures.images);
     return { taskId, crewmate };
+  }
+
+  /**
+   * A stop, cancel or close ended this start while its project was copied (`copyRunOf`). Nothing
+   * began, so neither the copy nor an environment made for it stays. A stop leaves the task in the
+   * backlog for a Start; a cancel closes it.
+   */
+  private async endStoppedCopy(
+    task: TaskRuntime,
+    caught: unknown,
+  ): Promise<{ taskId: string; crewmate: string }> {
+    const { tasks, workspace, environments } = this.core.options;
+    await environments?.close(task.id).catch((left: unknown) => {
+      console.warn("[crew] a stopped start left its environment to a later close:", left);
+    });
+    if (task.workspace) await workspace.removeTaskWorktree(task.workspace).catch(() => {});
+    const current = this.core.tasks.get(task.id) === task;
+    if (!current || task.turn.closing) {
+      if (current) this.core.sessions.finish(task, "cancelled");
+      // i18n-exempt: what asked for the start hears it, as every other error of one whose task closed
+      throw new StartFailure("The task closed while its project was being copied.", {
+        cause: caught,
+      });
+    }
+    this.core.tasks.delete(task.id);
+    this.core.cards.deleteRowsForTask(task.id);
+    tasks.starts.returnStart(task.id, {
+      kind: "retry",
+      ...saidLine(said("projectsCopyStopped")),
+      backlog: true,
+    });
+    this.core.cards.scheduleBroadcast();
+    this.core.facts.broadcastCrewCounts();
+    return { taskId: task.id, crewmate: "queued" };
+  }
+
+  /**
+   * The working copy of a start whose task closed before its record named one: no close can remove
+   * it, and no crewmate worked in it.
+   */
+  private async removeUnrecordedCopy(task: TaskRuntime): Promise<void> {
+    if (!task.workspace || !task.turn.closing || this.core.tasks.has(task.id)) return;
+    if (this.core.options.tasks.get(task.id)?.workspaceState === "present") return;
+    await this.core.options.workspace.removeTaskWorktree(task.workspace).catch(() => {});
   }
 
   /**
