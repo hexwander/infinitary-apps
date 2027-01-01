@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
-import { killGroup } from "./jobManager";
+import { killTree } from "./killTree";
 
 /**
  * How a command the person saved ended: it exited with what it printed, it
@@ -84,7 +84,7 @@ export function runBoundedCommand(
     let bytes = 0;
     const stop = (outcome: BoundedOutcome) => {
       chunks.length = 0;
-      killGroup({ child, windows }, "SIGKILL");
+      killTree({ child, windows }, "SIGKILL");
       child.stdout?.destroy();
       done(outcome);
     };
