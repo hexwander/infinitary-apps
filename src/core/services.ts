@@ -1544,6 +1544,7 @@ async function buildServices(
   const firstLaunch = startFirstLaunch({
     host,
     paths,
+    db,
     standIns,
     settings,
     routing: { firstmateRoutableModels: homeRouting.firstmateRoutableModels, availableModels },
