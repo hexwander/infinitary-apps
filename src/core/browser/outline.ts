@@ -27,8 +27,8 @@
  */
 
 import { cutText } from "@shared/textCut";
-import { hideKeys } from "../keyFormats";
 import { browserCommand } from "./commandWords";
+import { HiddenValues } from "./hiddenValues";
 import { type PageKeyRule, pageKeyRule } from "./keyShapes";
 
 /** One accessibility node, as the host reads it off the page. */
@@ -422,7 +422,7 @@ export function unreadTypedOn(
  * says what a key is; the page's own come with them, since words anywhere on
  * a page name its recovery codes, its title and what is around a frame included.
  */
-export function unreadKeyOn(nodes: readonly BrowserNode[]): boolean {
+export function unreadKeyOn(nodes: readonly BrowserNode[], known?: HiddenValues): boolean {
   const drawn = nodes.find((node) => node.drawnText)?.drawnText;
   if (!drawn?.unread) return false;
   const words = drawn.pieces.flatMap((piece, at): BrowserNode[] =>
@@ -439,7 +439,7 @@ export function unreadKeyOn(nodes: readonly BrowserNode[]): boolean {
           },
         ],
   );
-  return keysHidden(words, nodes).hidden;
+  return keysHidden(words, nodes, known).hidden;
 }
 
 /** One line each, children folded into the line: a heading's or a button's text is its name. */
@@ -680,11 +680,13 @@ export type OutlineOptions = {
    * A key in a format a service issues (`keyFormats.ts`) reads as
    * `[key hidden]` wherever the page's words reach the crewmate - a name,
    * a value, an address, a tooltip - and so do words shaped like a key
-   * (`keyShapes.ts`) and recovery codes, though not in an address; a
-   * search or wait never finds one: once the captain has held the page, it
-   * may show a key he just made.
+   * (`keyShapes.ts`) and recovery codes, and an address that holds one of
+   * those; a search or wait never finds one: once the captain has held the
+   * page, it may show a key he just made.
    */
   hideKeys?: boolean;
+  /** What the page's browser has hidden before, which this read hides too and adds to. */
+  hiddenValues?: HiddenValues;
 };
 
 /**
@@ -696,11 +698,12 @@ export type OutlineOptions = {
 export function keysHidden(
   nodes: readonly BrowserNode[],
   around: readonly BrowserNode[] = [],
+  known?: HiddenValues,
 ): {
   nodes: BrowserNode[];
   hidden: boolean;
 } {
-  const rule = pageKeyRule(nodes, around);
+  const rule = pageKeyRule(nodes, around, known);
   const read = nodes.map((node) => nodeKeysHidden(node, rule));
   return { nodes: read.map((each) => each.node), hidden: read.some((each) => each.hidden) };
 }
@@ -818,7 +821,8 @@ export function outlinePage(
 ): Outline {
   const typing = options.typedOnly ? typedHidden(page, refs) : undefined;
   const read = typing?.nodes ?? page;
-  const hiding = options.hideKeys ? keysHidden(read) : { nodes: read, hidden: false };
+  const known = options.hiddenValues ?? new HiddenValues();
+  const hiding = options.hideKeys ? keysHidden(read, [], known) : { nodes: read, hidden: false };
   const nodes = hiding.nodes;
   const onPage = new Map(read.map((node) => [node.id, node]));
   const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -898,7 +902,7 @@ export function outlinePage(
         options.pageUrl,
         options.withholdQueries === true,
       );
-      const read = options.hideKeys ? hideKeys(address) : address;
+      const read = options.hideKeys ? known.hideAddress(address) : address;
       if (read !== address) linkKeys = true;
       line += ` → ${read}`;
     }
@@ -1001,7 +1005,7 @@ export function outlinePage(
       const host = frameHost(node.frameUrl);
       const inCheck = humanCheckOf(node.frameUrl) ?? check;
       const named = node.name ? ` ${quoted(node.name)}` : "";
-      const from = host ? ` from ${host}` : "";
+      const from = host ? ` from ${options.hideKeys ? known.hideAddress(host) : host}` : "";
       const head = `frame${named}${from}${inCheck && inCheck !== check ? `: ${HUMAN_CHECK_WORDS}` : ""}`;
       if (node.childIds.length === 0) {
         emit(depth, `${head} (its content could not be read)`, "frame", onScreen);

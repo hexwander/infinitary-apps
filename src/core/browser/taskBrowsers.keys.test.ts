@@ -221,6 +221,40 @@ describe('a key the page shows after a handback (docs/task-browser.md, "A signed
     expect(read.text).not.toContain(KEY);
   });
 
+  it("opens a link whose address reads hidden by its ref", async () => {
+    const { browser, page } = await shownKey();
+    page.boxes.set(52, { x: 10, y: 400, width: 60, height: 30 });
+    page.nodeList.push({
+      id: "5",
+      role: "link",
+      name: "Edit",
+      ignored: false,
+      childIds: [],
+      target: 52,
+      properties: { url: `https://keys.example/tokens/${KEY}/edit` },
+    });
+    const read = await browser.inspect({});
+    const ref = /link "Edit" \[(g\d+:e\d+)\] → \/tokens\/\[key hidden\]\/edit/.exec(read.text)?.[1];
+    const clicked = await browser.act({ action: "click", ref: ref as string });
+    expect(page.effects).toContain("click 40,415");
+    expect(clicked.text).toContain('Clicked link "Edit"');
+  });
+
+  it("gives a page it cannot read no id in the pages list, and the one it can its own", async () => {
+    const id = "5c1f7a90-3b2e-4d68-9a17-c04e6f8b2d35";
+    const { browser, page } = await shownKey();
+    page.nodeList = keyNodes("none yet");
+    page.pageTitle = "Documents";
+    page.current = `https://keys.example/documents/${id}`;
+    expect((await browser.pages()).text).toContain(`https://keys.example/documents/${id}`);
+    page.nodes = async () => {
+      throw new Error("the page is gone");
+    };
+    const listed = await browser.pages();
+    expect(listed.text).toContain(`https://keys.example/documents/${KEY_HIDDEN}`);
+    expect(listed.text).not.toContain(id);
+  });
+
   it("lists a request to the page's address with the key hidden in the network list", async () => {
     const { browser, page } = await shownKey();
     page.opened.onNetwork({

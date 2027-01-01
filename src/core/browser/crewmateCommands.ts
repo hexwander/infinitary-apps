@@ -15,6 +15,7 @@ import {
   NUMBER_WORDS,
   outlineOptions,
   type PageEntry,
+  pageWords,
   quoted,
   shown,
   signedIn,
@@ -28,7 +29,7 @@ import { checkOpenable } from "./destinations";
 import type { DiagnosticsList } from "./diagnostics";
 import { crewmateEngineRefusal } from "./engineRefusal";
 import { captureFileName, writePicture } from "./evidenceFiles";
-import { pageKeyRule } from "./keyShapes";
+import { hidePageKeys, pageKeyRule } from "./keyShapes";
 import {
   HIDDEN_VALUE_WORDS,
   keysHidden,
@@ -85,7 +86,7 @@ const UNREAD_FIELD_WORDS =
  * (docs/task-browser.md, "A signed-in page"): what it is, and what to do
  * when the task needs it.
  */
-export const KEYS_HIDDEN_WORDS = `What reads ${KEY_HIDDEN} is a key the page shows, or words shaped like one, such as a long code or id, which may be one the captain just made: on a page that may show their account it is never read out. If the task needs it, keep it in Secrets without reading it: run ${BRING_PAGE_KEY}, and the captain's press moves it. A page that gives its key only through its own Copy button cannot be moved this way: ask the captain on a card.`;
+export const KEYS_HIDDEN_WORDS = `What reads ${KEY_HIDDEN} is a key the page shows, or words shaped like one, such as a long code or id, which may be one the captain just made: on a page that may show their account it is never read out. If the task needs it, keep it in Secrets without reading it: run ${BRING_PAGE_KEY}, and the captain's press moves it. A page that gives its key only through its own Copy button cannot be moved this way: ask the captain on a card. A link whose address reads ${KEY_HIDDEN} still opens by its ref.`;
 
 /**
  * What the crewmate reads in place of a page the captain hid at Return
@@ -329,6 +330,32 @@ function pageHead(browser: Browser): {
   };
 }
 
+/** How long an answer waits for a page it names but does not read. */
+const NAMED_PAGE_READ_MS = 2_000;
+
+/**
+ * Judge the words of every page an answer names, but the one it reads itself
+ * (`reads`), so their addresses hide what those words do. A page that cannot
+ * be read in time has its address judged as words after a key's label are.
+ */
+async function judgeNamedPages(browser: Browser, reads?: PageEntry): Promise<void> {
+  if (!signedIn(browser)) return;
+  const judge = async (entry: PageEntry): Promise<void> => {
+    let timer: NodeJS.Timeout | undefined;
+    const bound = new Promise<undefined>((resolve) => {
+      timer = setTimeout(resolve, NAMED_PAGE_READ_MS);
+    });
+    const nodes = await Promise.race([entry.page.nodes().catch(() => undefined), bound]);
+    clearTimeout(timer);
+    const { hiddenValues } = browser;
+    if (nodes) pageKeyRule(typedHidden(nodes, entry.refs).nodes, [], hiddenValues);
+    else
+      hidePageKeys(addressOf(browser, entry), true, undefined, (value) => hiddenValues.note(value));
+    pageWords(browser, entry.page.title());
+  };
+  await Promise.all(browser.pages.filter((entry) => entry !== reads).map(judge));
+}
+
 /**
  * The facts a page answer opens with, typed: the page, its ref book and,
  * where the answer read the outline, how many controls carry a ref; its
@@ -370,12 +397,16 @@ export async function answer(
   const entry = browser.current;
   const nodes = entry.hidden ? [] : await entry.page.nodes();
   await browser.notices.settled();
+  await judgeNamedPages(browser, entry.hidden ? undefined : entry);
+  const hide = hiderOf(browser);
   // A load's words are read once the page is, so a download it became has started by then.
-  const lead = typeof leadWords === "function" ? leadWords() : leadWords;
+  const leadOf = () => (typeof leadWords === "function" ? leadWords() : leadWords);
   // Read after the page: Chrome says a load stopped before it says that load
   // brought the hidden page back.
-  if (entry.hidden) return hiddenAnswer(browser, notice, lead);
+  if (entry.hidden) return hiddenAnswer(browser, notice, leadOf());
   const outline = outlinePage(nodes, entry.refs, outlineOptions(browser));
+  // After the outline, so an address the lead names hides what the page's words do.
+  const lead = leadOf();
   const window = windowOf(outline.lines, ask);
   const samePage = action?.entry === entry && action.refs === entry.refs;
   const head = pageHead(browser);
@@ -392,8 +423,7 @@ export async function answer(
     );
   }
   // A second page opening or closing changes which page this answer reads.
-  rest.push(...browser.notices.pageNotes);
-  browser.notices.pageNotes.length = 0;
+  rest.push(...browser.notices.takePageNotes(hide));
   if (entry.chooser) {
     rest.push(
       `The page asks for ${entry.chooser.multiple ? "files" : "a file"}: attach ${entry.chooser.multiple ? "them" : "one"} from your working copy with ${browserCommand(entry.chooser.multiple ? "upload <path>..." : "upload <path>")}, or ask the captain on a card for a file you do not have.`,
@@ -403,7 +433,7 @@ export async function answer(
   if (entry.moved) rest.push(`The page moved to ${shown(browser, entry.moved)}.`);
   entry.moved = undefined;
   const errors = browser.notices.errors.length;
-  rest.push(...browser.notices.drain(signedIn(browser)));
+  rest.push(...browser.notices.drain(signedIn(browser), hide));
   rest.push("");
   const previous = entry.answered;
   const view =
@@ -425,6 +455,11 @@ export async function answer(
   };
 }
 
+/** What an answer hides in an address, and in the browser's own words about one. */
+function hiderOf(browser: Browser): (text: string) => string {
+  return (text) => (signedIn(browser) ? browser.hiddenValues.hideAddress(text) : text);
+}
+
 /** `answer` on a page the captain hid: where it is and what the browser itself has to say, and nothing the page shows. */
 function hiddenAnswer(browser: Browser, notice: string, lead: string): BrowserAnswer {
   const entry = browser.current;
@@ -435,8 +470,8 @@ function hiddenAnswer(browser: Browser, notice: string, lead: string): BrowserAn
   const errors = browser.notices.errors.length;
   const rest = [
     ...(notice ? [notice] : []),
-    ...browser.notices.pageNotes.splice(0),
-    ...browser.notices.drain(true),
+    ...browser.notices.takePageNotes(hiderOf(browser)),
+    ...browser.notices.drain(true, hiderOf(browser)),
     HIDDEN_PAGE_WORDS,
   ];
   return {
@@ -529,6 +564,7 @@ export class CrewmateCommands {
       if (!browser) return this.noBrowser(taskId);
       const entry = browser.pages[input.page - 1];
       if (!entry) {
+        await judgeNamedPages(browser);
         return refused(
           `This browser has ${browser.pages.length === 1 ? "one page" : `${browser.pages.length} pages`}, so there is no page ${input.page}. ${pagesLine(browser)}`,
         );
@@ -650,7 +686,8 @@ export class CrewmateCommands {
       browser.did = `read the ${show} list`;
       return this.guarded(taskId, browser, "read diagnostics", async () => {
         const hidden = signedIn(browser);
-        const text = browser.current.diagnostics.read(show, hidden);
+        await judgeNamedPages(browser);
+        const text = browser.current.diagnostics.read(show, hidden, browser.hiddenValues);
         const head = pageHead(browser);
         const notice = browser.notices.take().trim();
         const did = `Read the ${show} list.`;
@@ -666,7 +703,7 @@ export class CrewmateCommands {
             .join("\n"),
           page: factsOf(browser, did, 0),
           body: [head.also, notice].filter(Boolean).join("\n"),
-          diagnostics: browser.current.diagnostics.list(show, hidden),
+          diagnostics: browser.current.diagnostics.list(show, hidden, browser.hiddenValues),
         };
       });
     }
@@ -792,7 +829,7 @@ export class CrewmateCommands {
             `it shows a key, which reads as ${KEY_HIDDEN} in your answers, and a picture would show it. Read the page with ${browserCommand("snapshot")} instead, which says how to keep that key in Secrets, or ask the captain on a card.`,
           );
         }
-        if (unreadKeyOn(nodes)) {
+        if (unreadKeyOn(nodes, browser.hiddenValues)) {
           // i18n-exempt: only a crewmate reads it
           return notTaken(
             `it shows a key your outline does not list, since the page hides it from screen readers or shows a dialog over it, and a picture would show it. Read the page with ${browserCommand("snapshot")} instead, or ask the captain on a card.`,
@@ -851,7 +888,10 @@ export class CrewmateCommands {
         );
       }
       const entry = browser.pages[page - 1];
-      if (!entry) return refused(`There is no page ${page}. ${pagesLine(browser)}`);
+      if (!entry) {
+        await judgeNamedPages(browser);
+        return refused(`There is no page ${page}. ${pagesLine(browser)}`);
+      }
       const site = siteOf(addressOf(browser, entry));
       browser.did = `closed the page at ${site}`;
       this.core.dropPage(taskId, browser, entry);
@@ -861,7 +901,10 @@ export class CrewmateCommands {
         // A page that is already gone has nothing left to close.
       }
       return this.guarded(taskId, browser, "read the page", async () =>
-        answer(browser, `Closed page ${page} (${site}); your commands act on page 1.`),
+        answer(
+          browser,
+          () => `Closed page ${page} (${hiderOf(browser)(site)}); your commands act on page 1.`,
+        ),
       );
     }
     if (!this.core.browsers.has(taskId)) {
@@ -878,6 +921,7 @@ export class CrewmateCommands {
   async pages(taskId: string): Promise<BrowserAnswer> {
     const browser = this.core.browsers.get(taskId);
     if (!browser) return this.noBrowser(taskId);
+    await judgeNamedPages(browser);
     const pages = browser.pages.map((entry, index) => ({
       place: index + 1,
       title: titleOf(browser, entry),
@@ -976,7 +1020,7 @@ export class CrewmateCommands {
     const options = outlineOptions(browser);
     const read = await browser.current.page.nodes();
     const page = options.typedOnly ? typedHidden(read, browser.current.refs).nodes : read;
-    const nodes = options.hideKeys ? keysHidden(page).nodes : page;
+    const nodes = options.hideKeys ? keysHidden(page, [], browser.hiddenValues).nodes : page;
     const at = page.findIndex((item) => item.target === entry.target);
     const node = nodes[at];
     const onPage = page[at];
@@ -985,7 +1029,12 @@ export class CrewmateCommands {
         `${labelOf(entry)} is not on the page now (hidden or removed); run ${browserCommand("snapshot")} to see the page as it is.`,
       );
     }
-    const passage = passageOf(onPage, browser.current.refs, options, pageKeyRule(page));
+    const passage = passageOf(
+      onPage,
+      browser.current.refs,
+      options,
+      pageKeyRule(page, [], browser.hiddenValues),
+    );
     if (passage.hidden) {
       return answer(browser, `${labelOf(entry)} ${HIDDEN_VALUE_WORDS}.`, {
         kind: "around",
