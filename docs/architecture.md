@@ -671,6 +671,11 @@ The `branch` the first mate writes when filing or starting the task is final: th
 The first mate reads the destination's instructions through the plan or a crewmate, applies the relevant standing directions and uses its runbook's words for gaps (`docs/runbooks.md`, "Built-ins").
 A task with no written name starts with `inf/` and a slug of its title: Latin letters, accents dropped, and digits, lowercased and joined by hyphens, at most 48 characters cut at a hyphen, and the task's key when the title has none.
 Only for an unnamed task the app adds a hyphen and a code from the task's id, its first four characters, and one more for as long as that name is taken: by a branch or a remote-tracking branch of the repository, or as the saved branch of another task of the same project, closed ones included.
+The task's own pushed branch,
+which only the remote-tracking copy holds after a takeover or a fresh clone,
+is not taken:
+its working copy starts from that commit when the record says the branch was pushed (`PushedTaskBranch`,
+`src/core/workspace/taskBranches.ts`).
 A branch the repository already marks as the task's, left by a start that did not finish or whose answer was lost, is the name chosen then, whatever name a later attempt sends.
 Under the restart rule, a start marks a branch Git made but the previous start did not mark only when it is checked out in the task's own working copy of the same project, no other task's mark or saved name claims it, and it is the name that start would choose; any other branch is left as it was (`branchForWorktree`).
 The filing tool refuses invalid Git names and the names reserved for batches (`infinitary-batch`,
