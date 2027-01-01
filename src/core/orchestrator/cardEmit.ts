@@ -33,6 +33,7 @@ import type { CardServiceHost, CardStack } from "./cardStackTypes";
 import type { CardThreads } from "./cardThreads";
 import { footerActions } from "./footerActions";
 import { waitingCardWords } from "./idleWakes";
+import { followApproval } from "./planCards";
 import { checkPutOffUntil, putOffCheckHostOf } from "./putOffChecks";
 import type { PutOffs } from "./putOffs";
 import { revisionLine } from "./revisionLine";
@@ -533,6 +534,7 @@ export class CardEmits {
       if (staged) this.stack.stage.hold(updated, { shown: staged });
       else if (onStage(updated)) this.stack.carried.revised(updated);
       this.stack.cards.set(resolved, updated);
+      followApproval(this.host, existing, updated);
       // A crewmate's revision of a card the captain put aside brings it back
       // when that crewmate's turn ends, never mid-turn (INF-926).
       if (existing.minimized && !aside && context.author === "crewmate")
