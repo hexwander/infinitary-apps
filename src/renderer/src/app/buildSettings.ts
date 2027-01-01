@@ -14,5 +14,5 @@ export function homeTakesBuildMenu(mac: ThisMac | null): boolean {
 
 /** Whether it also says how many heavy runs wait on each computer there; an older home refuses the request every time. */
 export function homeTakesBuildWaits(mac: ThisMac | null): boolean {
-  return !isView(mac) || mac.buildWaits === true;
+  return !isView(mac) || mac.role === "view";
 }

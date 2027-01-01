@@ -59,7 +59,7 @@ export function useBuildWaits(
     };
     const read = () => {
       const asking = ++asked;
-      if (performance.now() - heardAt.current > RESOURCE_MAX_AGE_MS) loseCounts();
+      if (performance.now() - heardAt.current > RESOURCE_MAX_AGE_MS) keep(null);
       const newest = () => {
         if (!live || asking < answered) return false;
         answered = asking;
@@ -70,14 +70,14 @@ export function useBuildWaits(
           if (!newest()) return;
           heardAt.current = performance.now();
           keep(said.ok ? said : null);
-          if (!said.ok || !buildWaitsChoice(said)) return rest();
-          if (askedAgain) return;
+          
+          if (askedAgain || !said.ok) return;
           askedAgain = true;
           if (said.computers.some((each) => each.waiting === undefined))
             again = setTimeout(read, AGAIN_MS);
         },
         () => {
-          if (newest()) loseCounts();
+          if (newest()) keep(null);
         },
       );
     };
