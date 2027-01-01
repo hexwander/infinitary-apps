@@ -43,6 +43,9 @@ async function environment(more: Record<string, string>) {
   const {
     DISPLAY: _display,
     WAYLAND_DISPLAY: _wayland,
+    // A person's own shell: one that carries a task's key is refused (src/main/tailscaleCommand.ts).
+    INFINITARY_AXI_KEY: _key,
+    FM3000_AXI_KEY: _olderKey,
     ...env
   } = hermeticEnv({
     userDataDir: data,
