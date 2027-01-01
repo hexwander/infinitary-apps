@@ -82,7 +82,6 @@ import com.getinfinitary.kit.PhoneIntent
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneRowMoves
-import com.getinfinitary.kit.PhoneRowOpening
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneTask
 import com.getinfinitary.kit.PhoneTaskFacts
@@ -178,23 +177,8 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
 
     fun closeSearch() { query = ""; tag = null; searchOpen = false }
 
-    /**
-     * A row follows the Mac's `openTask` order: a task with cards put aside brings them all back, on the phone and every
-     * computer, then shows the decision it waits on, a required step put off, or its newest card, on Home; otherwise
-     * its record.
-     */
-    fun open(task: PhoneTask) {
-        val aside = if (session.canChange) PhoneBoard.minimized(task, cards) else emptyList()
-        for (card in aside) session.launch { attempt { bringBack(card.id) } }
-        when (val opening = PhoneBoard.opening(task, cards, back = aside.map { it.id }.toSet(), canChange = session.canChange)) {
-            is PhoneRowOpening.card -> { focus.letThrough(opening.id); session.show(opening.id) }
-            PhoneRowOpening.showCard -> scope.launch {
-                attempt { PhoneAnswer.read(session.change(PhoneRequest.`run`, listOf(JsonPrimitive(task.id), JsonPrimitive("show-card")))).accepted(session.mac.value.name) }
-                    .onFailure { openTask(task.id) }
-            }
-            else -> openTask(task.id)
-        }
-    }
+    val press = remember(session, focus, scope) { TaskPress(session, focus, scope) }
+    fun open(task: PhoneTask) = press.row(task) { openTask(task.id) }
 
     var asking by remember { mutableStateOf<RowAsk?>(null) }
     fun say(why: String) = session.say(why)
@@ -318,7 +302,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
         problem?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.warning, modifier = Modifier.padding(horizontal = PhoneTheme.space4)) }
 
         if (asksShown) {
-            AsksList(asks, query.isNotBlank() || tag != null, { asksOpen = if (it in asksOpen) asksOpen - it else asksOpen + it }, { openTask(it.id) }, Modifier.weight(1f))
+            AsksList(asks, query.isNotBlank() || tag != null, { asksOpen = if (it in asksOpen) asksOpen - it else asksOpen + it }, { press.key(it) { openTask(it.id) } }, Modifier.weight(1f))
             return@Column
         }
         if (list.isEmpty) {

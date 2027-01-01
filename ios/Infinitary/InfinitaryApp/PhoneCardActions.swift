@@ -242,7 +242,7 @@ extension PhoneCardPane {
         host.onPointExit = { pointAt = false }
         host.onLink = { url in openURL(url) }
         host.onDraft = onDraft
-        host.onTask = onTask
+        host.onTask = onKey
         // A clip plays in this card's strip only while it is the shown card (docs/card-authoring.md "Sound clips").
         host.onSound = { payload in if shown && !card.isPast { CardSound.shared.play(card: card.id, payload: payload, session: session) } }
         host.onQuestioned = { step in if shown { followQuestion(step) } }
