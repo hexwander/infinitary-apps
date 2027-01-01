@@ -25,6 +25,7 @@ export type ShellHomeHost = {
   ownPush: (channel: PushChannel, payload: unknown) => void;
   readAgainHere: () => void;
   linkBackHere: () => void;
+  sayWaitingToOwn: () => void;
   dropLinks: () => void;
 };
 
@@ -95,6 +96,8 @@ export class ShellHome {
           onReload: () => this.host.readAgainHere(),
           // A drop the link dialed through: the window asks its one-time reads again.
           onBack: () => this.host.linkBackHere(),
+          // A new connection knows nothing the last one was told.
+          onWelcome: () => this.host.sayWaitingToOwn(),
           // A door that no longer takes its key: the window asks directly, and reads again.
           onLost: () => {
             if (this.host.mode?.kind !== "home" || this.host.mode.window !== opened) return;
@@ -104,6 +107,7 @@ export class ShellHome {
             opened.close();
             this.host.mode.window = null;
             goDirect();
+            this.host.sayWaitingToOwn();
             this.host.readAgainHere();
           },
           ...(this.options.localWindow?.link ? { link: this.options.localWindow.link } : {}),
