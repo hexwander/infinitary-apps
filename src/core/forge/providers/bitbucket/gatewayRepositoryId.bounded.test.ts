@@ -152,7 +152,7 @@ async function fixture({ readable = true } = {}) {
     repoId: "repo-1",
     worktreeDir: dir,
     branch: "inf/task-2",
-    shape: { into: "release/2" },
+    shape: { kind: "fix", into: "release/2" },
   });
   const options = { apiBaseUrl, token: async () => "bitbucket-api-token-fixture" };
   const at = { kind: "bitbucket", host: "bitbucket.org", dir } as const;
