@@ -9,7 +9,7 @@ import {
   withCredit,
 } from "@shared/batches";
 import { OUTSIDE_PULL_REQUEST_TRAILER } from "../releaseNotes/catalog";
-import { heldIn, nearestAncestor } from "../workspace/ancestry";
+import { nearestAncestor, readablyHeldIn } from "../workspace/ancestry";
 import { resolveCommitName } from "../workspace/commitName";
 import { generatedPaths, git, REMOTE_TIMEOUT_MS } from "../workspace/git";
 import { matchRewritten } from "../workspace/landedRange";
@@ -963,8 +963,9 @@ export async function fetchDefault(input: {
  * (docs/forge.md, "A change rebuilt on an open batch"). Undefined for no
  * match; null when the change's branch is no longer at `head` or the default
  * branch cannot be read, so a later pass reads again. Throws as `headHere` does,
- * and when git cannot read the versions' history: undefined there would settle
- * that the change stands on no batch.
+ * and when a git is stopped or does not start: undefined there would settle
+ * that the change stands on no batch. A version whose history this clone cannot
+ * read is one the change does not build on, and the others answer as ever.
  */
 export async function batchVersionIn(input: {
   repoDir: string;
@@ -978,7 +979,7 @@ export async function batchVersionIn(input: {
   if (!(await headHere(input))) return null;
   const defaultTip = await fetchDefault({ ...input, ref: BUILT_DEFAULT_REF }).catch(unread);
   if (!defaultTip) return null;
-  const merged = await heldIn(input.repoDir, input.versions, defaultTip);
+  const merged = await readablyHeldIn(input.repoDir, input.versions, defaultTip);
   return nearestAncestor(
     input.repoDir,
     input.head,
