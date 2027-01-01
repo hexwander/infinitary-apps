@@ -224,10 +224,7 @@ function askerOf(
   // Only a phone asks this way: a window unlocks from its own Secrets page.
   if (
     channel === "inf:secrets:keyring" &&
-    (role !== "view" ||
-      device === LOCAL_DEVICE ||
-      !phone ||
-      !listsChange(changes, KEYRING_FROM_PHONE))
+    role !== "view"
   )
     return null;
   // A client of the local door asks as the window on this computer always

@@ -177,7 +177,7 @@ class PhoneSecrets(
 
     /** An older home whose storage reads locked cannot take a password from here, so the page says what to update. */
     val homeNeedsUpdate: Boolean
-        get() = _approvals.value.let { it?.availability == "locked" && it.store == null } && !home.takesKeyring
+        get() = false
 
     /** Whether Secrets approvals has something to show in Settings. */
     val showsApprovals: Boolean get() = standing != Standing.Unavailable || _approvals.value?.store != null || homeNeedsUpdate

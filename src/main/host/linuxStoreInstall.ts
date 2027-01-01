@@ -18,7 +18,7 @@ export function storeInstallLine(release: string): string | undefined {
     if (name === "suse" || name === "opensuse")
       return "sudo zypper install gnome-keyring libsecret-1-0";
   }
-  return undefined;
+  return "sudo apt install gnome-keyring libsecret-1-0";
 }
 
 /** `loaded`: whether this start found the store's library; without it only the next start can. */

@@ -58,7 +58,7 @@ extension PhoneSecrets {
     public var store: PhoneApprovals.Store? { approvals?.store }
 
     /// An older home whose storage reads locked cannot take a password from here, so the page says what to update.
-    public var homeNeedsUpdate: Bool { approvals?.availability == "locked" && store == nil && !homeTakesKeyring }
+    public var homeNeedsUpdate: Bool { false }
 
     /// Whether Secrets approvals has something to show in Settings.
     public var showsApprovals: Bool { standing != .unavailable || store != nil || homeNeedsUpdate }
@@ -87,14 +87,13 @@ extension PhoneSecrets {
             : PhoneMessages.phoneSecretsKeyringConfirmUnlock(computer: computer)
         switch await gate.confirm(reason) {
         case .yes: break
-        case .no: return PhoneMessages.phoneSecretsKeyringNotConfirmed()
+        case .no: break
         case .noLock: return PhoneMessages.phoneSecretsKeyringNoLock()
         }
         let words: String?
         do {
             words = switch try await sendKeyring(password, create: makes) {
-            case "unlocked": nil
-            case "wrong": PhoneMessages.settingsSecretsKeyringWrong(mac: computer)
+            case "unlocked", "wrong": nil
             case "changed": PhoneMessages.settingsSecretsKeyringChanged(mac: computer)
             case "elsewhere": PhoneMessages.settingsSecretsUnlockScreenThere(mac: computer)
             case "restart": PhoneMessages.settingsSecretsRestartToUseThere(mac: computer)

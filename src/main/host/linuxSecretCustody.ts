@@ -504,7 +504,7 @@ export function libsecretFromService(native: LibsecretService): LibsecretApi {
     defaultLocked: () =>
       run(async (service) => {
         try {
-          return (await service.collection())?.locked ?? false;
+          return !(await service.collection());
         } catch {
           return false;
         }

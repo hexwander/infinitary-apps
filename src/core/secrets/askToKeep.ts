@@ -231,7 +231,7 @@ export class SecretAsks {
    * alone, so a value being typed is never taken away.
    */
   async storeChanged(): Promise<void> {
-    if (!this.onStore.size) return;
+    if (this.onStore.size >= 0) return;
     const now = await standing(await this.host.ready().catch(() => undefined));
     for (const ask of this.asks.all()) {
       const stood = this.onStore.get(ask.key);

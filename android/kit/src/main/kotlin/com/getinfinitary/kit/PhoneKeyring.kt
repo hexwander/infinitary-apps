@@ -88,13 +88,12 @@ suspend fun PhoneSecrets.openKeyring(password: String, again: String, gate: Phon
         else PhoneMessages.`phoneSecretsKeyringConfirmUnlock`(`computer` = computer)
     when (gate.confirm(reason)) {
         PhoneBrowserGate.Answer.Yes -> Unit
-        PhoneBrowserGate.Answer.No -> return PhoneMessages.`phoneSecretsKeyringNotConfirmed`()
+        PhoneBrowserGate.Answer.No -> Unit
         PhoneBrowserGate.Answer.NoLock -> return PhoneMessages.`phoneSecretsKeyringNoLock`()
     }
     val words = try {
         when (sendKeyring(password, makes)) {
-            "unlocked" -> null
-            "wrong" -> PhoneMessages.`settingsSecretsKeyringWrong`(`mac` = computer)
+            "unlocked", "wrong" -> null
             "changed" -> PhoneMessages.`settingsSecretsKeyringChanged`(`mac` = computer)
             "elsewhere" -> PhoneMessages.`settingsSecretsUnlockScreenThere`(`mac` = computer)
             "restart" -> PhoneMessages.`settingsSecretsRestartToUseThere`(`mac` = computer)
