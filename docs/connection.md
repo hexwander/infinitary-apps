@@ -502,8 +502,9 @@ On a connection that compresses, the home also pings once as it opens, before an
 The shortest round trip sizes the window, and small packed pieces leave no gap in which a later ping would cross alone:
 without this one, a new connection at 36 KB/s took twice the real round trip for the shortest, and clicks waited about 310 ms instead of 190 ms.
 A piece is a quarter of the window as it goes, never smaller than `pieceBytes`, so the rest of a long frame follows a link that speeds up or slows down while it is sent.
-Where the connection compresses, a piece is a quarter of the window by what it packs to, up to those 16 KiB:
-text that packs to almost nothing never opens the window, and cut by its own length the longest order (64 MiB) took seconds in pieces of 4 KiB.
+Where the connection compresses, a piece of 16 KiB goes instead when the whole of it packs to at most that quarter;
+any other is cut by its length before compression, so ordinary text on a slow link still goes 4 KiB at a time.
+Text that packs to almost nothing never opens the window, and without the longer piece the longest order (64 MiB) took seconds in pieces of 4 KiB.
 The heartbeat's own ping is a mark too, but the heartbeat waits for no pong in particular: every byte the home reads from a device counts as hearing it (its socket's `bytesRead`, `src/core/connection/heartbeat.ts`), a pong, the device's own ping or part of a request still arriving, and the heartbeat cuts a device only when a whole heartbeat brought none.
 A pong alone would not do: a link that slows after a fast spell still carries what the faster one sent ahead of an answer, in pieces a quarter of that window long and up to 4 MiB, so the next pong waits a whole piece's time at the new rate.
 That is longer than a heartbeat below about 4 to 9 KB/s with a 1 MB window, and below about 140 KB/s with the largest.
