@@ -933,7 +933,11 @@ The host reads that from typed facts - the captain returned control, the browser
   What lies past five layers, and the path of an address over 16,384 characters, reads hidden.
   A `data:` address, which holds its own content, is given by its kind alone.
   Neither counts as a key by itself, so neither refuses a picture.
-  A value over 256 characters, or past 16 lengths with the same first 6 characters, is known by its own first 16 to 256 characters, and what follows them reads hidden too; one under 16 characters is always kept whole.
+  A value over 256 characters,
+  or past 16 lengths with the same first 6 characters,
+  is known by its own first 16 to 256 characters,
+  and what follows them reads hidden too;
+  one under 16 characters is always kept whole.
   The browser keeps a digest of each value, keyed by a secret of its own, never the value, and forgets them when it ends; past 20,000 values the oldest goes.
   The crewmate follows a link whose address reads hidden by its ref, and cannot quote the address.
 - Recovery codes read as `[key hidden]` too, though they are far shorter than a key (`PageCodes` in `src/core/browser/recoveryCodes.ts`), in the same places as words shaped like a key.

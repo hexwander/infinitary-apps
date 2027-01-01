@@ -368,6 +368,9 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     TEXT_MAX: physical("a console line is clipped and its rest not kept; an address is kept to 4,096 characters, hidden, then clipped where it is shown"),
   },
   "src/core/browser/hiddenValues.ts": {
+    HEAD_MIN: physical(
+      "a shorter value is always remembered whole; a longer one past the lengths kept is known by at least this much of its start, and what follows reads hidden",
+    ),
     VALUE_MIN: physical(
       "a shorter value is not remembered, since it is too often an ordinary number; it still reads hidden where the page's words show it",
     ),
