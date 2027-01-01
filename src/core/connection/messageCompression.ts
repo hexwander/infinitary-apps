@@ -25,28 +25,21 @@ export const MESSAGE_COMPRESSION = {
   clientNoContextTakeover: true,
 } satisfies PerMessageDeflateOptions;
 
-/** How much of a long piece `sizeOnWire` packs: under a tenth of a millisecond's work, spread over the piece. */
-const SAMPLES = 8;
-const SAMPLE_BYTES = 1024;
+/**
+ * The longest piece of a frame on a connection that compresses. Long enough
+ * that packing each by itself costs a long list little, and short enough to
+ * pack a second time for its length (`sizeOnWire`).
+ */
+export const PACKED_PIECE_BYTES = 16 * 1024;
 
 /**
- * About how many bytes `data` takes on a connection that compresses, for
- * pacing: the socket packs it later and never says how long it came out. A
- * long piece is judged by samples across it, so this costs the same however
- * long it is.
+ * How many bytes `data` takes on a connection that compresses, for pacing:
+ * the socket packs it later and never says how long it came out. Packed
+ * whole, never judged by samples: those pack worse than the piece does, so
+ * text would read as a faster link than it is, and a click sent once pictures
+ * follow it would wait behind too many of them.
  */
 export function sizeOnWire(data: Buffer): number {
   if (data.length < LEAST_BYTES) return data.length;
-  let sample = data;
-  if (data.length > SAMPLES * SAMPLE_BYTES) {
-    const step = (data.length - SAMPLE_BYTES) / (SAMPLES - 1);
-    sample = Buffer.concat(
-      Array.from({ length: SAMPLES }, (_, n) => {
-        const at = Math.floor(n * step);
-        return data.subarray(at, at + SAMPLE_BYTES);
-      }),
-    );
-  }
-  const packed = deflateRawSync(sample, MESSAGE_COMPRESSION.zlibDeflateOptions).length;
-  return Math.min(data.length, Math.ceil((packed / sample.length) * data.length));
+  return Math.min(data.length, deflateRawSync(data, MESSAGE_COMPRESSION.zlibDeflateOptions).length);
 }

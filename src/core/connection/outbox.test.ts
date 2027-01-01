@@ -7,6 +7,7 @@ import { WebSocket } from "ws";
 import { denseText } from "../../../tests/helpers/denseText";
 import { FramePartsReader } from "./frameParts";
 import { replacedFrame } from "./journal";
+import { PACKED_PIECE_BYTES } from "./messageCompression";
 import {
   CLICK_ANSWER_MAX_BYTES,
   encodedOnce,
@@ -753,6 +754,8 @@ describe("how much the outbox lets go ahead on a connection that compresses", ()
       }
       // As the link without compression keeps: three round trips and a few pieces.
       expect(Math.max(...waits)).toBeLessThanOrEqual(3 * trip + (3 * 4 * 1024) / rate);
+      // No piece is longer than may be packed a second time for its length, though the window had room for longer.
+      expect(Math.max(...link.arrived.map(({ bytes }) => bytes))).toBe(PACKED_PIECE_BYTES);
     }
   });
 

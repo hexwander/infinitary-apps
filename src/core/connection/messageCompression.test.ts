@@ -321,6 +321,8 @@ describe("how long a piece is judged to be on the link", () => {
       [picture, 180_000, 200_000],
       [list, list.length * 0.1, list.length * 0.45],
       [list + picture, 190_000, 330_000],
+      // A card's text repeats itself further apart than samples of it would show.
+      [denseText(4_000).repeat(4), 3_000, 3_500],
     ] as const) {
       const judged = sizeOnWire(Buffer.from(piece));
       expect(judged).toBeGreaterThanOrEqual(least);

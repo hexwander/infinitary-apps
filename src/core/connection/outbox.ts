@@ -3,7 +3,7 @@ import { REPLACED_PUSH_CHANNEL } from "@shared/connection";
 import { WebSocket } from "ws";
 import { BETWEEN_PARTS, partsHeader } from "./frameParts";
 import { replacedFrame, WHOLE_LISTS } from "./journal";
-import { sizeOnWire } from "./messageCompression";
+import { PACKED_PIECE_BYTES, sizeOnWire } from "./messageCompression";
 
 /**
  * What the home writes to one device, and a computer to its home
@@ -434,7 +434,11 @@ export class Outbox {
 
   /** The longest piece a frame is cut into now. */
   private partSize(): number {
-    return this.parts ? Math.min(this.pieceSize(), this.longestPart) : this.pieceSize();
+    return Math.min(
+      this.pieceSize(),
+      this.parts ? this.longestPart : Number.POSITIVE_INFINITY,
+      this.ws.extensions ? PACKED_PIECE_BYTES : Number.POSITIVE_INFINITY,
+    );
   }
 
   /**
