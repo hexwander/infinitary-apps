@@ -7,6 +7,7 @@
   "tailscaleGetApp": "代わりに、このコンピューターに Tailscale アプリを入れ、そこでサインインしてください：",
   "tailscaleIsOff": "このコンピューターの内蔵 Tailscale はオフです。",
   "tailscaleIsOn": "このコンピューターは {name} としてあなたの Tailscale ネットワークに参加しています。",
+  "tailscaleNoAccount": "無料のTailscaleアカウントが必要です。",
   "tailscalePhoneNext": "スマートフォンで、同じアカウントを使って Infinitary の Tailscale をオンにするか、Tailscale アプリを使ってください。スマートフォンでスキャンするコードを表示するには、これを実行します：",
   "tailscaleSignInLeft": "内蔵 Tailscale はオンですが、このコンピューターはまだサインインしていません。完了するには、これを実行します：",
   "tailscaleSignInPage": "このコンピューターをあなたの Tailscale ネットワークに追加するには、いずれかのデバイスでこのページを開くか、コードをスキャンして、サインインしてください：",

@@ -7,6 +7,7 @@
   "tailscaleGetApp": "Zamiast tego zainstaluj na tym komputerze aplikację Tailscale i zaloguj się w niej:",
   "tailscaleIsOff": "Wbudowany Tailscale jest na tym komputerze wyłączony.",
   "tailscaleIsOn": "Ten komputer jest w twojej sieci Tailscale jako {name}.",
+  "tailscaleNoAccount": "Potrzebne jest bezpłatne konto Tailscale.",
   "tailscalePhoneNext": "Na telefonie włącz Tailscale w Infinitary albo użyj aplikacji Tailscale z tym samym kontem. Aby zobaczyć kod do zeskanowania telefonem, uruchom:",
   "tailscaleSignInLeft": "Wbudowany Tailscale jest włączony, ale ten komputer nie jest jeszcze zalogowany. Aby dokończyć, uruchom:",
   "tailscaleSignInPage": "Aby dodać ten komputer do swojej sieci Tailscale, otwórz tę stronę na dowolnym urządzeniu albo zeskanuj jej kod i zaloguj się:",

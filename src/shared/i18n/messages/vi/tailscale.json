@@ -7,6 +7,7 @@
   "tailscaleGetApp": "Thay vào đó, hãy cài ứng dụng Tailscale trên máy tính này và đăng nhập trong ứng dụng:",
   "tailscaleIsOff": "Tailscale tích hợp đang tắt trên máy tính này.",
   "tailscaleIsOn": "Máy tính này đang ở trong mạng Tailscale của bạn với tên {name}.",
+  "tailscaleNoAccount": "Cần có tài khoản Tailscale miễn phí.",
   "tailscalePhoneNext": "Trên điện thoại, hãy bật Tailscale trong Infinitary, hoặc dùng ứng dụng Tailscale, với cùng tài khoản. Để lấy mã cho điện thoại quét, hãy chạy:",
   "tailscaleSignInLeft": "Tailscale tích hợp đang bật, nhưng máy tính này chưa đăng nhập. Để hoàn tất, hãy chạy:",
   "tailscaleSignInPage": "Để đưa máy tính này vào mạng Tailscale của bạn, hãy mở trang này trên bất kỳ thiết bị nào, hoặc quét mã của trang, rồi đăng nhập:",

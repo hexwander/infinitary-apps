@@ -7,6 +7,7 @@
   "tailscaleGetApp": "대신 이 컴퓨터에 Tailscale 앱을 설치하고 그 앱에서 로그인하세요:",
   "tailscaleIsOff": "이 컴퓨터의 내장 Tailscale이 꺼져 있어요.",
   "tailscaleIsOn": "이 컴퓨터는 {name}(으)로 Tailscale 네트워크에 연결되어 있어요.",
+  "tailscaleNoAccount": "무료 Tailscale 계정이 필요합니다.",
   "tailscalePhoneNext": "휴대폰에서 같은 계정으로 Infinitary의 Tailscale을 켜거나 Tailscale 앱을 사용하세요. 휴대폰으로 스캔할 코드를 보려면 실행하세요:",
   "tailscaleSignInLeft": "내장 Tailscale은 켜져 있지만 이 컴퓨터는 아직 로그인하지 않았어요. 마치려면 실행하세요:",
   "tailscaleSignInPage": "이 컴퓨터를 Tailscale 네트워크에 추가하려면 아무 기기에서나 이 페이지를 열거나 코드를 스캔한 뒤 로그인하세요:",

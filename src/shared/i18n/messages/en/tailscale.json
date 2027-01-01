@@ -7,6 +7,7 @@
   "tailscaleGetApp": "Get the Tailscale app on this computer instead, and sign in there:",
   "tailscaleIsOff": "Built-in Tailscale is off on this computer.",
   "tailscaleIsOn": "This computer is on your Tailscale network as {name}.",
+  "tailscaleNoAccount": "A free Tailscale account is needed.",
   "tailscalePhoneNext": "On your phone, turn on Tailscale in Infinitary, or use the Tailscale app, with the same account. For the code your phone scans, run:",
   "tailscaleSignInLeft": "Built-in Tailscale is on, but this computer is not signed in yet. To finish, run:",
   "tailscaleSignInPage": "To put this computer on your Tailscale network, open this page on any device, or scan its code, and sign in:",

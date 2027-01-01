@@ -221,7 +221,7 @@ async function untilOn(first: TailscaleStatus, io: TailscaleIo): Promise<number>
         page = status.authUrl;
         await io.say([
           m.tailscaleSignInPage(),
-          m.phoneTailscaleNoAccount(),
+          m.tailscaleNoAccount(),
           "",
           ...terminalCode(phoneCodeModules(page)),
           "",

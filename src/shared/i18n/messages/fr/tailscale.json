@@ -7,6 +7,7 @@
   "tailscaleGetApp": "Installez plutôt l’app Tailscale sur cet ordinateur et connectez-vous-y :",
   "tailscaleIsOff": "Tailscale intégré est désactivé sur cet ordinateur.",
   "tailscaleIsOn": "Cet ordinateur est sur votre réseau Tailscale sous le nom {name}.",
+  "tailscaleNoAccount": "Un compte Tailscale gratuit est nécessaire.",
   "tailscalePhoneNext": "Sur votre téléphone, activez Tailscale dans Infinitary, ou utilisez l’app Tailscale, avec le même compte. Pour obtenir le code que votre téléphone scanne, exécutez :",
   "tailscaleSignInLeft": "Tailscale intégré est activé, mais cet ordinateur n’est pas encore connecté à un compte. Pour terminer, exécutez :",
   "tailscaleSignInPage": "Pour ajouter cet ordinateur à votre réseau Tailscale, ouvrez cette page sur n’importe quel appareil, ou scannez son code, et connectez-vous :",

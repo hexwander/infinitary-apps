@@ -7,6 +7,7 @@
   "tailscaleGetApp": "请改为在这台电脑上安装 Tailscale 应用，并在其中登录：",
   "tailscaleIsOff": "这台电脑上的内置 Tailscale 已关闭。",
   "tailscaleIsOn": "这台电脑已加入你的 Tailscale 网络，名称为 {name}。",
+  "tailscaleNoAccount": "需要一个免费的 Tailscale 账号。",
   "tailscalePhoneNext": "在手机上，用同一个账号开启 Infinitary 里的 Tailscale，或使用 Tailscale 应用。要获取供手机扫描的二维码，请运行：",
   "tailscaleSignInLeft": "内置 Tailscale 已开启，但这台电脑尚未登录。要完成登录，请运行：",
   "tailscaleSignInPage": "要将这台电脑加入你的 Tailscale 网络，请在任意设备上打开这个页面，或扫描它的二维码，然后登录：",

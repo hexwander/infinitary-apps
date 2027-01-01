@@ -7,6 +7,7 @@
   "tailscaleGetApp": "ثبّت تطبيق Tailscale على هذا الحاسوب بدلًا من ذلك، وسجّل الدخول فيه:",
   "tailscaleIsOff": "Tailscale المدمج متوقف على هذا الحاسوب.",
   "tailscaleIsOn": "هذا الحاسوب على شبكة Tailscale الخاصة بك باسم {name}.",
+  "tailscaleNoAccount": "يلزم حساب Tailscale مجاني.",
   "tailscalePhoneNext": "على هاتفك، شغّل Tailscale داخل Infinitary، أو استخدم تطبيق Tailscale، بالحساب نفسه. للحصول على الرمز الذي يمسحه هاتفك، شغّل:",
   "tailscaleSignInLeft": "Tailscale المدمج يعمل، لكن هذا الحاسوب لم يسجّل الدخول بعد. لإكمال ذلك، شغّل:",
   "tailscaleSignInPage": "لإضافة هذا الحاسوب إلى شبكة Tailscale الخاصة بك، افتح هذه الصفحة على أي جهاز، أو امسح رمزها، ثم سجّل الدخول:",

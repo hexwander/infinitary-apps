@@ -81,7 +81,7 @@ describe("infinitary tailscale", () => {
     expect(said.out).toEqual([
       m.settingsDevicesTailscaleStarting(),
       m.tailscaleSignInPage(),
-      m.phoneTailscaleNoAccount(),
+      m.tailscaleNoAccount(),
       "",
       ...terminalCode(phoneCodeModules(PAGE)),
       "",

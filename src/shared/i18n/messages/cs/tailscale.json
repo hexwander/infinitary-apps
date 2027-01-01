@@ -7,6 +7,7 @@
   "tailscaleGetApp": "Místo toho si na tento počítač nainstalujte aplikaci Tailscale a přihlaste se v ní:",
   "tailscaleIsOff": "Vestavěný Tailscale je na tomto počítači vypnutý.",
   "tailscaleIsOn": "Tento počítač je ve vaší síti Tailscale jako {name}.",
+  "tailscaleNoAccount": "Je potřeba bezplatný účet Tailscale.",
   "tailscalePhoneNext": "V telefonu zapněte Tailscale v Infinitary nebo použijte aplikaci Tailscale se stejným účtem. Kód, který telefon naskenuje, zobrazíte příkazem:",
   "tailscaleSignInLeft": "Vestavěný Tailscale je zapnutý, ale tento počítač ještě není přihlášený. Dokončíte to příkazem:",
   "tailscaleSignInPage": "Chcete-li tento počítač přidat do své sítě Tailscale, otevřete tuto stránku na libovolném zařízení nebo naskenujte její kód a přihlaste se:",
