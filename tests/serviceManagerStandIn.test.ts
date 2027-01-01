@@ -160,7 +160,7 @@ describe.skipIf(process.platform === "win32")("the stand-in service manager", ()
     const home = scratchDir("stand-in-home-");
     const standIn = serviceManagerStandIn(home);
     const left = join(home, "left");
-    // As the app's own watcher does: a program the run started ends by itself, a second after it.
+    // As the dns-sd stand-in does: a program the run started ends by itself, a little after it.
     const { start } = jobRunning(standIn, home, [
       "/bin/sh",
       "-c",

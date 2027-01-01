@@ -490,8 +490,9 @@ export function serviceManagerStandIn(homeDir: string): ServiceManagerStandIn {
             )
             .join(", ")}`,
         );
-      // A run ended by force leaves what it started to end by itself, as the app's file watcher does
-      // within two seconds, and a Mac's crash handler stays until the last of them has gone.
+      // A run ended by force leaves what it started to end by itself, as the dns-sd stand-in
+      // (tests/helpers/dnsSdStandIn.ts) does once its two seconds are out, and a Mac's crash handler
+      // stays until the last of them has gone.
       const started = labels.flatMap((label) => lines(label, "runs").map(Number));
       for (let i = 0; i < 200 && started.some((pid) => alive(-pid)); i++) pause(50);
     },
