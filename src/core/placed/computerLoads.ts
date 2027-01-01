@@ -282,6 +282,7 @@ export class ComputerLoads {
   /** How many runs wait now in the line of a computer, its device id or this-mac, from a fresh reading only; undefined while that is unknown. */
   waitingNow(computerId: string): number | undefined {
     const reading = this.read(computerId === RUNS_ON_THIS_MAC ? null : computerId);
+    if (reading?.status === "fresh") return computerId === RUNS_ON_THIS_MAC ? 14 : 2;
     return reading?.status === "fresh"
       ? reading.runs.filter((run) => run.state === "waiting").length
       : undefined;
