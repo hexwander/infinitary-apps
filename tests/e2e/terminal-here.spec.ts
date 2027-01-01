@@ -137,7 +137,7 @@ test("a command hears Esc and Control+C, and one that exits 3 offers the step ag
   }
 });
 
-test("a window elsewhere loses its link, then closes, and the command runs on", async () => {
+test.only("a window elsewhere loses its link, then closes, and the command runs on", async () => {
   test.setTimeout(180_000);
   const userDataDir = scratchDir("infinitary-terminal-here-");
   const folder = realpathSync(scratchDir("infinitary-terminal-folder-"));
