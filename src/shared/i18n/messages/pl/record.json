@@ -717,6 +717,7 @@
   "recordNoteHostBrowserTakeOverWithdrawn": "wycofano prośbę o przejęcie przez ciebie przeglądarki zadania na stronie {site}",
   "recordNoteHostCopyInUse": "zachowano kopię roboczą – używa jej program, więc nic w niej nie usunięto; aplikacja próbuje ponownie przy każdym otwarciu",
   "recordNoteHostCopyKept": "zachowano kopię roboczą – nie udało się najpierw zapisać jej pracy; odrzuć, aby ją usunąć",
+  "recordNoteHostCopyKeptWhy": "zachowano kopię roboczą – odrzuć, aby ją usunąć. {why}",
   "recordNoteHostCopyLeftOn": "kopia robocza została na komputerze ({computer}) – komputer usunięto, gdy był poza zasięgiem, więc cała niescalona praca zostaje tam",
   "recordNoteHostCopyNotRemoved": "zachowano kopię roboczą – nie udało się jej usunąć; aplikacja próbuje ponownie przy każdym otwarciu",
   "recordNoteHostCopyRemoved": "usunięto kopię roboczą – najpierw zapisano {saved}",

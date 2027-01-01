@@ -694,6 +694,7 @@
   "recordNoteHostBrowserTakeOverWithdrawn": "retirou o pedido para você assumir o navegador dela em {site}",
   "recordNoteHostCopyInUse": "cópia de trabalho mantida - um programa está usando a cópia, então nada nela foi excluído; o app tenta de novo sempre que é aberto",
   "recordNoteHostCopyKept": "cópia de trabalho mantida - não foi possível salvar o trabalho dela antes; descarte a tarefa para removê-la",
+  "recordNoteHostCopyKeptWhy": "cópia de trabalho mantida - descarte a tarefa para removê-la. {why}",
   "recordNoteHostCopyLeftOn": "cópia de trabalho deixada em {computer} - o computador foi removido enquanto estava fora de alcance, então todo trabalho não mesclado fica lá",
   "recordNoteHostCopyNotRemoved": "cópia de trabalho mantida - não foi possível removê-la; o app tenta de novo sempre que é aberto",
   "recordNoteHostCopyRemoved": "cópia de trabalho removida, depois de salvar {saved}",

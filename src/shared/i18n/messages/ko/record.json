@@ -648,6 +648,7 @@
   "recordNoteHostBrowserTakeOverWithdrawn": "{site}에서 브라우저를 넘겨받아 달라는 요청을 철회했어요",
   "recordNoteHostCopyInUse": "작업 사본을 남겨 뒀어요 - 프로그램이 사용하고 있어서 아무것도 삭제하지 않았어요. 앱을 열 때마다 다시 시도해요",
   "recordNoteHostCopyKept": "작업 사본을 남겨 뒀어요 - 작업 내용을 먼저 저장하지 못했어요. 제거하려면 폐기하세요",
+  "recordNoteHostCopyKeptWhy": "작업 사본을 남겨 뒀어요 - 제거하려면 폐기하세요. {why}",
   "recordNoteHostCopyLeftOn": "{computer}에 작업 사본이 남아 있어요 - 연락이 닿지 않는 동안 컴퓨터가 제거되어 병합되지 않은 작업은 그곳에 남아요",
   "recordNoteHostCopyNotRemoved": "작업 사본을 남겨 뒀어요 - 제거하지 못했어요. 앱을 열 때마다 다시 시도해요",
   "recordNoteHostCopyRemoved": "작업 사본을 제거했어요 - 먼저 {saved}을(를) 저장했어요",

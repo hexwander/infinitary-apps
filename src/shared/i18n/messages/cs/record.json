@@ -717,6 +717,7 @@
   "recordNoteHostBrowserTakeOverWithdrawn": "stáhl svou žádost o převzetí svého prohlížeče na webu {site}",
   "recordNoteHostCopyInUse": "pracovní kopie zachována – používá ji nějaký program, takže z ní nebylo nic smazáno; aplikace to zkusí znovu při každém otevření",
   "recordNoteHostCopyKept": "pracovní kopie zachována – jeho práci se nepodařilo nejdřív uložit; zahozením ji odstraníte",
+  "recordNoteHostCopyKeptWhy": "pracovní kopie zachována – zahozením ji odstraníte. {why}",
   "recordNoteHostCopyLeftOn": "pracovní kopie ponechána na počítači {computer} – byla odstraněna, když byl mimo dosah, takže nesloučená práce tam zůstává",
   "recordNoteHostCopyNotRemoved": "pracovní kopie zachována – nepodařilo se ji odstranit; aplikace to zkusí znovu při každém otevření",
   "recordNoteHostCopyRemoved": "pracovní kopie odstraněna – nejdřív uloženo: {saved}",

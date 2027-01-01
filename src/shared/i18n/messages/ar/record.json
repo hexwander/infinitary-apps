@@ -763,6 +763,7 @@
   "recordNoteHostBrowserTakeOverWithdrawn": "سحبت طلبها أن تتولى متصفحها على {site}",
   "recordNoteHostCopyInUse": "أُبقيت نسخة العمل - يستخدمها برنامج، لذلك لم يُحذف منها شيء؛ يحاول التطبيق مجددًا في كل مرة يُفتح فيها",
   "recordNoteHostCopyKept": "أُبقيت نسخة العمل - تعذّر حفظ عملها أولًا؛ اختر «تجاهل» لإزالتها",
+  "recordNoteHostCopyKeptWhy": "أُبقيت نسخة العمل - اختر «تجاهل» لإزالتها. {why}",
   "recordNoteHostCopyLeftOn": "بقيت نسخة العمل على {computer} - أُزيل الحاسوب وهو خارج المتناول، لذا يبقى هناك أي عمل لم يُدمج",
   "recordNoteHostCopyNotRemoved": "أُبقيت نسخة العمل - تعذّرت إزالتها؛ يحاول التطبيق مجددًا في كل مرة يُفتح فيها",
   "recordNoteHostCopyRemoved": "أُزيلت نسخة العمل - بعد حفظ {saved} أولًا",

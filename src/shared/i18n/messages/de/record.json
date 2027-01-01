@@ -671,6 +671,7 @@
   "recordNoteHostBrowserTakeOverWithdrawn": "hat die Bitte zurückgezogen, dass du ihren Browser auf {site} übernimmst",
   "recordNoteHostCopyInUse": "Arbeitskopie behalten – ein Programm verwendet sie, daher wurde darin nichts gelöscht; die App versucht es bei jedem Öffnen erneut",
   "recordNoteHostCopyKept": "Arbeitskopie behalten – ihre Arbeit ließ sich vorher nicht sichern; Verwerfen entfernt sie",
+  "recordNoteHostCopyKeptWhy": "Arbeitskopie behalten – Verwerfen entfernt sie. {why}",
   "recordNoteHostCopyLeftOn": "Arbeitskopie auf {computer} zurückgelassen – der Computer wurde entfernt, während er außer Reichweite war, deshalb bleibt nicht zusammengeführte Arbeit dort",
   "recordNoteHostCopyNotRemoved": "Arbeitskopie behalten – sie ließ sich nicht entfernen; die App versucht es bei jedem Öffnen erneut",
   "recordNoteHostCopyRemoved": "Arbeitskopie entfernt – {saved} vorher gesichert",

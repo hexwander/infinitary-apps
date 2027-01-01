@@ -694,6 +694,7 @@
   "recordNoteHostBrowserTakeOverWithdrawn": "a retiré sa demande de prise en main de son navigateur, sur {site}",
   "recordNoteHostCopyInUse": "copie de travail conservée – un programme l’utilise, donc rien n’y a été supprimé ; l’app réessaie à chaque ouverture",
   "recordNoteHostCopyKept": "copie de travail conservée – son travail n’a pas pu être enregistré d’abord ; abandonnez la tâche pour la supprimer",
+  "recordNoteHostCopyKeptWhy": "copie de travail conservée – abandonnez la tâche pour la supprimer. {why}",
   "recordNoteHostCopyLeftOn": "copie de travail laissée sur {computer} – l’ordinateur a été retiré alors qu’il était hors de portée, tout travail non fusionné y reste donc",
   "recordNoteHostCopyNotRemoved": "copie de travail conservée – elle n’a pas pu être supprimée ; l’app réessaie à chaque ouverture",
   "recordNoteHostCopyRemoved": "copie de travail supprimée, après enregistrement de {saved}",
