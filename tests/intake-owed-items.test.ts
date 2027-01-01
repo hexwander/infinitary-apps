@@ -1503,6 +1503,7 @@ describe("owed-items.mjs reads, bounded: following it saves every page the round
                 pushes: [],
                 permissions: {},
                 pages: {},
+                openReadAt: Infinity,
                 handoff: {},
                 turns: {},
                 discordRead: [],
