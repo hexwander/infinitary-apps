@@ -356,8 +356,9 @@ export type ServiceManagerStandIn = {
   /** Every start or stop it was asked for, by its words, in order; readings are left out. */
   asks: () => string[];
   /**
-   * Ends every supervisor and its job, through each supervisor; throws naming any still running, or
-   * any run whose supervisor ended before seeing it exit.
+   * Ends every supervisor and its job, through each supervisor, and waits up to ten seconds for what
+   * each run started, in the process group the run began; throws naming any still running, or any
+   * run whose supervisor ended before seeing it exit.
    */
   stopAll: () => void;
 };
@@ -489,6 +490,10 @@ export function serviceManagerStandIn(homeDir: string): ServiceManagerStandIn {
             )
             .join(", ")}`,
         );
+      // A run ended by force leaves what it started to end by itself, as the app's file watcher does
+      // within two seconds, and a Mac's crash handler stays until the last of them has gone.
+      const started = labels.flatMap((label) => lines(label, "runs").map(Number));
+      for (let i = 0; i < 200 && started.some((pid) => alive(-pid)); i++) pause(50);
     },
   };
 }
