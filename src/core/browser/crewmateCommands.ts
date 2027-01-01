@@ -346,7 +346,7 @@ async function judgeNamedPages(browser: Browser, reads?: PageEntry): Promise<voi
   const judge = async (entry: PageEntry): Promise<void> => {
     let timer: NodeJS.Timeout | undefined;
     const bound = new Promise<undefined>((resolve) => {
-      timer = setTimeout(resolve, NAMED_PAGE_READ_MS);
+      timer = setTimeout(() => resolve(undefined), NAMED_PAGE_READ_MS);
     });
     const nodes = await Promise.race([entry.page.nodes().catch(() => undefined), bound]);
     clearTimeout(timer);

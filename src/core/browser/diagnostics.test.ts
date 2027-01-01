@@ -14,7 +14,7 @@ describe("page diagnostics", () => {
       page.request({ kind: "request", id: "1", method: "GET", type: "Fetch", url });
       const read = page.read("network", true, known);
       for (const part of [value.slice(0, 4), value.slice(-4)]) expect(read).not.toContain(part);
-      expect(page.list("network", true, known).rows[0]).toMatchObject({
+      expect(page.list("network", true, known).rows?.[0]).toMatchObject({
         url: expect.stringMatching(/^.{1,300}$/),
       });
     }
