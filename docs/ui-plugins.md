@@ -183,7 +183,13 @@ A STANDING DIRECTION's id is such a reference too (`docs/knowledge.md`,
 its entry carries `direction`,
 with the revision the host line that names it read,
 and its link is marked `data-inf-direction` and takes no dot and no title.
-Its `entry` message carries a `gesture` (`rest` with the link's box, `leave`, `open`) and that `revision`; a message with no `gesture`, from a frame built before them, is an `open`.
+Its `entry` message carries a `gesture` (`rest` with the link's box,
+`leave`,
+`open` with the box too,
+so a phone can show the words beside the link) and that `revision`;
+a message with no `gesture`,
+from a frame built before them,
+is an `open`.
 The host takes one only for an id and a revision it told that document (`frameController.ts`), which is never told the direction's words; that moved the hash too.
 A card body's KEYBOARD is the bridge's to complete (FI3-800 piece 6; `docs/keyboard.md` "Cards and frames"): after the host's `keys` message - sent to a mount that opens pictures (`onImage`) or hears Escape (`FrameMountSpec.onEscape`), so a panel's pictures stay off the Tab order - each picture a click would open is a Tab stop that Enter or Space opens, and an Escape nothing in the body used posts the one-way `escape`.
 A task key the keyboard moves focus to posts `rest` as the pointer's does.
