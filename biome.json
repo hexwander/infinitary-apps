@@ -1069,6 +1069,7 @@
         "!tests/package-check-attempts.test.ts",
         "!tests/linux-check-image.test.ts",
         "!tests/linux-check-image-fill.test.ts",
+        "!tests/linux-profile-upgrade.test.ts",
         "!tests/on-screen.test.ts",
         "!tests/own-session-steps.test.ts",
         "!tests/wsl-evidence.test.ts",
