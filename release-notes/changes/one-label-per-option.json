@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "one-label-per-option",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Picking one option no longer lights up copies of it",
+      "body": "A card could list the same choice in several places. Picking it marked every copy and repeated their words in your answer. The app now asks the author to keep one label per option before it shows you the card.",
+      "noPicture": "The app sends the card back to its author before it appears.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -501,6 +501,39 @@ export function cardChoiceQuestions(body: string): CardChoiceQuestion[] {
 
 const wordsOf = (node: DomNode): string => textOf(node).replace(/\s+/g, " ").trim();
 
+function repeatedOptionLabelRefusal(body: string): string | undefined {
+  const document = parseDocument(body, { decodeEntities: true });
+  const labelsFor = new Map<string, number>();
+  const options: ControlNode[] = [];
+  const walk = (nodes: DomNode[]): void => {
+    for (const node of nodes as ControlNode[]) {
+      if (!ELEMENT_TYPES.has(node.type)) continue;
+      const tag = node.name?.toLowerCase() ?? "";
+      const attrs = node.attribs ?? {};
+      if (NON_COPY.has(tag) || (tag === "fieldset" && attrs.disabled !== undefined)) continue;
+      if (tag === "label" && attrs.for)
+        labelsFor.set(attrs.for, (labelsFor.get(attrs.for) ?? 0) + 1);
+      if (tag === "input" && attrs.name && attrs.disabled === undefined) {
+        const type = attrs.type?.toLowerCase();
+        if (type === "radio" || type === "checkbox") options.push(node);
+      }
+      walk(node.children ?? []);
+    }
+  };
+  walk(document.children as unknown as DomNode[]);
+  for (const option of options) {
+    const { id = "", name, value } = option.attribs ?? {};
+    let count = labelsFor.get(id) ?? 0;
+    for (let up = option.parent; up; up = up.parent)
+      if (up.name === "label" && up.attribs?.for === undefined) count++;
+    if (count > 1) {
+      // i18n-exempt: a refusal served to the authoring model alone, which stays English
+      return `the option "${id || value || "on"}" in the question "${name}" has ${count} labels that all pick the same answer; keep one label for the input and put any other explanation in plain text.`;
+    }
+  }
+  return undefined;
+}
+
 /** Reads the words bound to a control: a `<label for>` naming it, else the label around it, empty when none. */
 function labelReader(nodes: DomNode[]): (control: ControlNode) => string {
   const labelFor = new Map<string, string>();
@@ -910,6 +943,8 @@ export function lintCardShape(card: ShapedCard): string | undefined {
   if (escaped) return escaped;
 
   if (decision) {
+    const repeated = repeatedOptionLabelRefusal(card.body);
+    if (repeated) return repeated;
     const preanswered = preansweredRefusal(card.body);
     if (preanswered) return preanswered;
     const writeIn = writeInRefusal(card.body);

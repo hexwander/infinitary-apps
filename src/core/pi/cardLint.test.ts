@@ -556,6 +556,58 @@ describe("lintCardShape (both boundaries)", () => {
     ).toContain('the required question "ship" arrives already answered');
   });
 
+  describe("one label per decision option", () => {
+    it("refuses a repeated list of labels for the same radios at both boundaries", () => {
+      const options = ["Keep", "Revise", "Split", "Drop"];
+      const labels = options.map((value) => `<label for="${value}">${value}</label>`).join("");
+      const card = decision({
+        body: [
+          "<fieldset data-inf-options-only><legend>What should we do?</legend>",
+          ...options.map(
+            (value) =>
+              `<input type="radio" name="review" id="${value}" value="${value}"${value === "Keep" ? " data-inf-recommended" : ""}>`,
+          ),
+          `<section>${labels}</section>`.repeat(7),
+          "</fieldset>",
+        ].join(""),
+        actions: [
+          { id: "later", label: "Not now" },
+          { id: "send", label: "Send", default: true },
+        ],
+      });
+      const refusal = lintCardShape(card);
+      expect(refusal).toContain('the option "Keep" in the question "review" has 7 labels');
+      expect(refusal).toContain("keep one label");
+      expect(lintFirstmateCard(card, context())).toBe(refusal);
+      expect(lintCrewmateCard(card)).toBe(refusal);
+    });
+
+    it("counts a wrapping label and a separate label for the same checkbox", () => {
+      const body =
+        '<label><input type="checkbox" name="include" id="chart">Chart</label><label for="chart">Include the chart</label>';
+      expect(lintCardShape(decision({ body }))).toContain("keep one label");
+    });
+
+    it("allows the same words on different controls and a label that also names its input", () => {
+      const body =
+        '<label for="first"><input type="checkbox" name="first" id="first">Keep</label><input type="checkbox" name="second" id="second"><label for="second">Keep</label>';
+      expect(lintCardShape(decision({ body }))).toBeUndefined();
+    });
+
+    it("leaves notes, unnamed controls, disabled questions and text fields alone", () => {
+      const labels = '<label for="chart">Chart</label>'.repeat(2);
+      const box = '<input type="checkbox" name="include" id="chart">';
+      expect(lintCardShape(note({ body: labels + box }))).toBeUndefined();
+      for (const control of [
+        '<input type="checkbox" id="chart">',
+        `<fieldset disabled>${box}</fieldset>`,
+        '<input type="text" name="title" id="chart">',
+      ]) {
+        expect(lintCardShape(decision({ body: labels + control }))).toBeUndefined();
+      }
+    });
+  });
+
   describe("required choice questions arrive unpicked (contract 4.56)", () => {
     const LEAD =
       "<p>Pick who can see the report.</p><p>Every other report goes to the whole project weekly.</p>";
