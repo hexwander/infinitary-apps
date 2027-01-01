@@ -79,6 +79,11 @@ test("Automatic starts a task in a cloud sandbox where a direction sends it, and
       await expect.poll(async () => (await placedTask(page, first))?.started).toBe(true);
       expect(standIn.machines.size).toBe(0);
       await ask.getByRole("button", { name: m.cardCloudAskAllow(), exact: true }).click();
+      // The press is sent once its time for Undo is over, and the next task needs the yes saved.
+      await expectNoCard(
+        page,
+        m.cardCloudAskTitle({ project: AUTOMATIC_PROJECT, provider: "E2B" }),
+      );
     });
 
     await test.step("the next starts there, lacks something, and goes on here with no card", async () => {
