@@ -14,6 +14,7 @@
  */
 import { streamSimple } from "@earendil-works/pi-ai/api/openai-codex-responses";
 import { OPENAI_CODEX_MODELS } from "@earendil-works/pi-ai/providers/openai-codex.models";
+import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
 import type { FmEvent } from "@shared/events";
 import { feedLineFrom } from "@shared/feed";
 import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
@@ -66,7 +67,7 @@ async function readings(from: Response | { url: string }): Promise<Record<string
   if (!model) throw new Error("Pi's bundled catalog has no Codex model.");
   const message = await streamSimple(
     from instanceof Response ? model : { ...model, baseUrl: from.url },
-    { messages: [{ role: "user", content: "hi", timestamp: 1 }] },
+    normalizeContext({ messages: [{ role: "user", content: "hi", timestamp: 1 }] }),
     {
       apiKey: madeUpToken(),
       maxRetries: 0,
@@ -97,7 +98,7 @@ async function readings(from: Response | { url: string }): Promise<Record<string
 
 function expectAll(name: string, found: Record<string, boolean>, refused: boolean): void {
   const wrong = Object.keys(found).filter((reader) => found[reader] !== refused);
-  if (wrong.length) expect.fail(`${name} should read ${refused}, but not by ${wrong.join(", ")}`);
+  expect(wrong, `readers that take ${name} for the opposite of refused: ${refused}`).toEqual([]);
 }
 
 it("reads an HTTP answer as a refused sign-in exactly when it is a 401", async () => {
@@ -167,7 +168,7 @@ it("keeps the service's own words beside the app's, and a refused sign-in's as t
     if (!model) throw new Error("Pi's bundled catalog has no Codex model.");
     const answered = await streamSimple(
       model,
-      { messages: [{ role: "user", content: "hi", timestamp: 1 }] },
+      normalizeContext({ messages: [{ role: "user", content: "hi", timestamp: 1 }] }),
       {
         apiKey: madeUpToken(),
         maxRetries: 0,
