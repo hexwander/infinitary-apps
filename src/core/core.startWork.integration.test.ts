@@ -147,6 +147,7 @@ it("a quit ends inside its limit though none of the nine ever ends", {
   const free = await quit();
   holdBack("every");
   const never = await quit();
+  console.log(`MEASURED quit with nothing held ${Math.round(free)} ms, with all nine held for good ${Math.round(never)} ms, limit ${QUIT_SEND_MS} ms`);
   expect(never).toBeGreaterThanOrEqual(QUIT_SEND_MS - 50);
   // A time over a limit says something of the app only on a quiet computer.
   if (GRADES_BUDGETS) {
