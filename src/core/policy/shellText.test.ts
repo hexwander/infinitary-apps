@@ -26,6 +26,31 @@ describe("text a POSIX shell would change", () => {
     [`f() { ${NOTE} "Costs $5.00."; }; f`, "$5.00"],
     [`${NOTE} "$(cat <<EOF\nCosts $5.00.\nEOF\n)"`, "$5.00"],
     [`T="Costs $5.00."; ${NOTE} "$T"`, "$T"],
+    [`T="Costs $5.00."; ${NOTE} $T`, "$T"],
+    [`A="Costs $KEY."; B="$A"; ${NOTE} "$B"`, "$B"],
+    [`for t in "Run \`make\` first."; do ${NOTE} "$t"; done`, "$t"],
+    [`set -- "Run \`make\` first."; ${NOTE} "$1"`, "$1"],
+    [`say() { ${NOTE} "$1"; }; say "Run \`make\` first."`, "$1"],
+    [`say() { local t="$1"; ${NOTE} "$t"; }; say "Run \`make\` first."`, "$t"],
+    [`say() { ${NOTE} "$1"; }; f() { say "$@"; }; f "Run \`make\` first."`, "$1"],
+    [`${NOTE} 'It's broken: run \`make\` and don't wait'`, "'"],
+    [`${NOTE} 'It's broken; make it'`, "'"],
+    [`${NOTE} 'Read the crews' plan, then \`make\`.'`, "'"],
+    [`T='It's broken, so don't wait'; ${NOTE} "$T"`, "$T"],
+    [`${NOTE} Run \`make\` first`, "`make`"],
+    [`${NOTE} "Set \${(U)KEY} first."`, `\${(U)KEY}`],
+    [`${NOTE} "Set \${=KEY} first."`, `\${=KEY}`],
+    [`${NOTE} "Set $=KEY first."`, "$=KEY"],
+    [`${NOTE} "Set $~KEY first."`, "$~KEY"],
+    [`${NOTE} "Set $^KEY first."`, "$^KEY"],
+    [`${NOTE} "Set $+KEY first."`, "$+KEY"],
+    [`${NOTE} "Set $=1 first."`, "$=1"],
+    [`${NOTE} "Set \${KEY:=it} first."`, `\${KEY:=it}`],
+    [`${NOTE} "Run \${ make; } first."`, `\${ make; }`],
+    [`${NOTE} "Run \${| make; } first."`, `\${| make; }`],
+    [`infinitary-secrets-axi request --reason "Costs $5.00." -- "$HOME/run"`, "$5.00"],
+    [`infinitary-stops-axi add --label "Costs $5.00." "kill $PID"`, "$5.00"],
+    [`infinitary-browser-axi screenshot --reason "Costs $5.00."`, "$5.00"],
     [
       `infinitary-forge-axi write --method POST --path "/x" --body "{\\"body\\":\\"Set $KEY.\\"}"`,
       "$KEY",
@@ -47,6 +72,16 @@ describe("text a POSIX shell would change", () => {
     `say() { ${NOTE} "$1"; }; say 'Costs $5.00.'`,
     `say() { ${NOTE} "$@"; }; say 'Costs $5.00.'`,
     `make; ${NOTE} "make ended with $?."`,
+    `say() { local t="$1"; ${NOTE} "$t"; }; say 'Costs $5.00.'`,
+    `set -- 'Costs $5.00.'; ${NOTE} "$1"`,
+    `F="$HOME/my notes/a.md"; infinitary-task-axi report --text "$(cat "$F")"`,
+    `SHA="$(git rev-parse HEAD)"; AT="$SHA"; ${NOTE} "Built at $AT."`,
+    `typeset n=a; ${NOTE} "Built \${(U)n}."`,
+    `${NOTE} 'Done.' 2>&1 | tail -1`,
+    `infinitary-task-axi report --text 'Costs $5.00.' \\\n  --summary 'Done.'`,
+    `infinitary-task-axi report --text=$(cat report.md)`,
+    `infinitary-stops-axi add --label 'The server' "kill $PID"`,
+    `infinitary-browser-axi open "$URL"`,
     `infinitary-task-axi report --text "$(cat "$TMPDIR/report.md")"`,
     `infinitary-task-axi report --text-file "$HOME/report.md" --summary 'Done.'`,
     `. ./lib.sh; infinitary-forge-axi read --path "$R/actions/runs?per_page=5" --fields id`,
@@ -70,6 +105,19 @@ describe("text PowerShell would change", () => {
     [`${NOTE} \u201cSet $KEY first.\u201d`, "$KEY"],
     [`${NOTE} @"\nSet $KEY first.\n"@`, "$KEY"],
     [`& "C:\\app\\infinitary-task-axi.cmd" progress --text "Set $KEY."`, "$KEY"],
+    [`$r = ${NOTE} "Set $KEY."`, "$KEY"],
+    [`$r=${NOTE} "Set $KEY."`, "$KEY"],
+    [`$null = ${NOTE} "Set $KEY."`, "$KEY"],
+    [`return ${NOTE} "Set $KEY."`, "$KEY"],
+    [`${NOTE} "It is $null, not $true."`, "$null"],
+    [`${NOTE} "It is $true or $false."`, "$true"],
+    [`$t = "Set $KEY."; ${NOTE} "$t"`, "$t"],
+    [`$t = "Set $KEY."; ${NOTE} $t`, "$t"],
+    [`function Say($text) { ${NOTE} "$text" }; Say "Set $KEY."`, "$text"],
+    [`function Say { ${NOTE} "$args" }; Say "Set $KEY."`, "$args"],
+    [`${NOTE} 'It's broken: run $(make) and don't wait'`, "'"],
+    [`${NOTE} 'It\u2019s broken'`, "'"],
+    [`${NOTE} Run $(make) first`, "$(make)"],
   ])("finds it in %s", (line, written) => {
     expect(found(line, "powershell")).toBe(written);
   });
@@ -80,6 +128,11 @@ describe("text PowerShell would change", () => {
     `${NOTE} "It costs \`$14.99."`,
     `$sha = git rev-parse HEAD; ${NOTE} "Built at $sha."`,
     `foreach ($n in 1..2) { ${NOTE} "Round $n done." }`,
+    `$r = ${NOTE} 'Costs $5.00.'`,
+    `${NOTE} 'Costs $5.00.' > $null`,
+    `${NOTE} 'Costs $5.00.' 2>&1 | Out-Null`,
+    `make; ${NOTE} "make ended with $LASTEXITCODE."`,
+    `1..2 | ForEach-Object { ${NOTE} "Round $_ done." }`,
     `function Say($text) { ${NOTE} "$text" }; Say 'Costs $5.00.'`,
     `infinitary-task-axi report --text "$(Get-Content -Raw report.md)"`,
     `infinitary-task-axi report --text-file "$env:TEMP\\report.md"`,
@@ -91,11 +144,13 @@ describe("text PowerShell would change", () => {
 it("says what the shell would replace, that nothing ran and each way that passes", () => {
   const changed = { command: "infinitary-task-axi", written: "$14.99" };
   const posix = changedTextRefusal(changed, "posix");
-  expect(posix).toContain("replace $14.99 in infinitary-task-axi's double-quoted text");
+  expect(posix).toContain("replace $14.99 in the text you gave infinitary-task-axi");
   expect(posix).toContain("nothing on this line ran");
   for (const way of ["single quotes", "'\\''", "--text-file", '"$SHA"', '"$(cat FILE)"'])
     expect(posix).toContain(way);
   const powershell = changedTextRefusal(changed, "powershell");
   for (const way of ["single quotes", "as ''", "--text-file", '"$sha"', "Get-Content -Raw"])
     expect(powershell).toContain(way);
+  const early = { ...changed, written: "'" };
+  expect(changedTextRefusal(early, "posix")).toContain("apostrophe ends the single-quoted text");
 });

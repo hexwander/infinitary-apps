@@ -268,7 +268,7 @@ describe.each<Backend>(["pi", "claude"])("a %s seat with no task channel", (back
     expect(spec.appCommandTool).toBe(true);
     expect(granted).toEqual([]);
     expect(spec.instructions.base).toContain(`commands you run with your \`${toolName}\` tool`);
-    expect(spec.instructions.base).toContain("infinitary-task-axi report --text '<The report");
+    expect(spec.instructions.base).toContain('infinitary-task-axi report --text "<The report');
   });
 });
 

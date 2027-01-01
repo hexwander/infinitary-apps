@@ -114,7 +114,7 @@ describe("a line whose shell would change an app command's text", () => {
       const asked: GateAction[] = [];
       const ask = async (a: GateAction) => {
         asked.push(a);
-        return ran(a);
+        return { ...ran(a), step: mode === "ask" ? ("consent" as const) : ("reviewer" as const) };
       };
       expect(await gateCall({ mode }, ask, action(whole))).toMatchObject({ run: true });
       expect(asked.length).toBe(mode === "full" ? 0 : 1);

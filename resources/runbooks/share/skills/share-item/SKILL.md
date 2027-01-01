@@ -124,7 +124,7 @@ So copy no folder of theirs over it, and undo nothing GitHub gained.
    When it says how the captain's own copy stood is unknown, compare their folder with yours and take over what is new yourself.
 2. Settle each place it lists under `clashes`.
    Read the three sides, write the file as it should be, and keep what both meant where you can.
-   Never pick a side silently: draft with `--settles "<path>=<words>"`, saying what each side did and what this version does, also when GitHub's side stands.
+   Never pick a side silently: draft with `--settles '<path>=<words>'`, saying what each side did and what this version does, also when GitHub's side stands.
 3. Set `version` in its manifest: the listed number's `fix` when something wrong now works, `adds` when it does something new, `breaks` when the panel reads more or something is gone.
 4. Read what changed for people from the task records and commit messages the answer names, and check each claim against the files.
    Where a record and the files differ, go by the files.
@@ -165,7 +165,7 @@ Never write in the captain's own folder: only their click on your card changes i
    Look for anything the captain would want to know before running it: what the item now reads, sends, opens or changes.
 3. Settle each file under `clashes`, where both sides changed one place.
    Write it as it should be and keep what both meant where you can; what the captain keeps to themselves stays.
-   Never pick a side silently: draft with `--settles "<path>=<words>"`, saying what each side did and what the file holds now.
+   Never pick a side silently: draft with `--settles '<path>=<words>'`, saying what each side did and what the file holds now.
    Leave out a change that would harm the captain, any `server.ts`, and any change to a file the captain's own `server.ts` imports, the same way, and say why.
 4. Keep it for the captain's click:
 

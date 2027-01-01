@@ -1,18 +1,21 @@
 import {
   ASSIGNMENT,
+  assigned,
+  bareCharacter,
   type Command,
   type Expansion,
   LEADING,
   type Reading,
   short,
+  singleQuote,
   type Word,
 } from "./shellLine.ts";
 
 class PosixReader {
   readonly commands: Command[] = [];
-  readonly set = new Map<string, Expansion[]>();
-  private arguments = false;
-  private functions = false;
+  readonly set = new Map<string, Word[]>();
+  private arguments: Word[] | undefined;
+  private readonly functions = new Set<string>();
   private i = 0;
   /** How many double quotes the reading stands in, a substitution's own commands starting afresh. */
   private quotes = 0;
@@ -32,6 +35,7 @@ class PosixReader {
       set: this.set,
       args: this.arguments,
       functions: this.functions,
+      parameters: new Set(),
     };
   }
 
@@ -68,7 +72,6 @@ class PosixReader {
       if (words.length === 0 && done.bare) {
         if (done.text === "{") {
           braces.push(defines);
-          this.functions ||= defines;
           defines = false;
           return;
         }
@@ -82,6 +85,7 @@ class PosixReader {
       words.push(done);
       if (words.length === 2 && words[0]?.text === "function") {
         defines = true;
+        this.functions.add(words[1]?.text ?? "");
         words = [];
       }
     };
@@ -107,6 +111,8 @@ class PosixReader {
       } else if (ch === " " || ch === "\t" || ch === "\r") {
         endWord();
         this.i++;
+      } else if (ch === "\\" && line[this.i + 1] === "\n") {
+        this.i += 2; // the line goes on, and no word starts here
       } else if (ch === "#" && !word) {
         while (this.i < line.length && line[this.i] !== "\n") this.i++;
       } else if (ch === "(") {
@@ -115,6 +121,7 @@ class PosixReader {
           word &&
           (words.length === 0 || words[0]?.text === "function")
         ) {
+          this.functions.add(word.text);
           word = undefined;
           words = [];
           defines = true;
@@ -166,8 +173,9 @@ class PosixReader {
     if (ch === "'") {
       const close = line.indexOf("'", this.i + 1);
       const to = close < 0 ? line.length : close;
+      singleQuote(word, "opens");
       word.text += line.slice(this.i + 1, to);
-      word.bare = false;
+      singleQuote(word, "closes");
       this.i = to + 1;
     } else if (ch === '"') {
       word.bare = false;
@@ -190,9 +198,11 @@ class PosixReader {
     else if (ch === "$") this.dollar(word, inFunction);
     else if (ch === "`") this.backtick(word, inFunction);
     else {
-      word.text += ch;
+      bareCharacter(word, ch);
       this.i++;
+      return;
     }
+    if (ch !== "'") delete word.last;
   }
 
   /** Double-quoted text, or a brace expansion's own words, through its closing character. */
@@ -270,29 +280,35 @@ class PosixReader {
       this.i = close < 0 ? line.length : close + 1;
       add("command", short(line.slice(from, this.i)));
     } else if (next === "{") {
-      const name = /^\$\{[#!]?(\w+|[@*?!$#-])/.exec(rest)?.[1];
+      // zsh takes flags in brackets and one-character modifiers before the name.
+      const name = /^\$\{(?:\([^)]*\))?[#!=~^+]*(\w+|[@*?!$#-])/.exec(rest)?.[1];
       this.i += 2;
       const inner: Word = { text: "", expansions: [], bare: false };
       this.quoted(inner, "}", inFunction);
       if (/^[A-Za-z_]/.test(name ?? "")) {
-        if (/^\$\{\w+:?=/.test(rest)) this.keep(name);
         add("name", short(line.slice(from, this.i)), name);
       } else if (/^[\d@*#]/.test(name ?? "")) add("args", short(line.slice(from, this.i)));
       else if (/^[$-]/.test(name ?? "")) add("other", short(line.slice(from, this.i)));
+      // Any other form runs something, such as bash's "${ command; }", or is a shell's own.
+      else if (!name) add("command", short(line.slice(from, this.i)));
       word.expansions.push(...inner.expansions);
     } else {
-      const name = /^\$([A-Za-z_]\w*)/.exec(rest)?.[1];
-      const amount = /^\$\d(?:[\d.,]*\d)?/.exec(rest)?.[0];
-      this.i += name ? name.length + 1 : amount ? 2 : 1;
-      if (name) add("name", `$${name}`, name);
-      else if (amount) add("digit", amount);
-      else if ("@*#".includes(next) && next) {
-        this.i++;
-        add("args", `$${next}`);
-      } else if ("$-".includes(next) && next) {
-        this.i++;
-        add("other", `$${next}`);
-      } else word.text += "$";
+      // zsh takes the same marks here; any other shell leaves them as text.
+      const marks = /^[=~^+]*/.exec(rest.slice(1))?.[0] ?? "";
+      const after = rest.slice(1 + marks.length);
+      const name = /^[A-Za-z_]\w*/.exec(after)?.[0];
+      const amount = /^\d(?:[\d.,]*\d)?/.exec(after)?.[0];
+      const one = (marks ? /^[@*#$?!-]/ : /^[@*#$-]/).exec(after)?.[0];
+      const written = `$${marks}${name ?? amount ?? one ?? ""}`;
+      this.i += 1;
+      if (!name && !amount && !one) {
+        word.text += "$";
+        return;
+      }
+      this.i += marks.length + (name?.length ?? 1);
+      if (name) add("name", short(written), name);
+      else if (amount) add("digit", written);
+      else add(/[@*#]/.test(one ?? "") ? "args" : "other", written);
     }
   }
 
@@ -333,8 +349,8 @@ class PosixReader {
       this.keep(name);
   }
 
-  private keep(name: string | undefined, expansions: readonly Expansion[] = []): void {
-    if (name) this.set.set(name, [...(this.set.get(name) ?? []), ...expansions]);
+  private keep(name: string | undefined, values: readonly Word[] = []): void {
+    if (name) this.set.set(name, [...(this.set.get(name) ?? []), ...values]);
   }
 
   /** Keep the names a command leaves set for the ones after it. */
@@ -345,21 +361,22 @@ class PosixReader {
       while (ASSIGNMENT.test(words[at]?.text ?? "")) at++;
     const rest = words.slice(at);
     const first = rest[0]?.text ?? "";
-    const assigned = () => {
-      for (const { text, expansions } of rest) {
-        const name = ASSIGNMENT.exec(text)?.[1];
-        if (name) this.keep(name, expansions);
+    const assign = () => {
+      for (const each of rest) {
+        const one = assigned(each);
+        if (one) this.keep(one.name, [one.value]);
       }
     };
     const named = (from: number) => {
       for (const { text } of rest.slice(from)) if (/^[A-Za-z_]\w*$/.test(text)) this.keep(text);
     };
-    if (rest.every(({ text }) => ASSIGNMENT.test(text))) assigned();
-    else if (/^(?:export|local|declare|typeset|readonly|integer)$/.test(first)) assigned();
-    else if (first === "for" || first === "select") this.keep(rest[1]?.text);
+    if (rest.every(({ text }) => ASSIGNMENT.test(text))) assign();
+    else if (/^(?:export|local|declare|typeset|readonly|integer)$/.test(first)) assign();
+    else if (first === "for" || first === "select") this.keep(rest[1]?.text, rest.slice(3));
     else if (/^(?:read|mapfile|readarray|getopts|vared)$/.test(first)) named(1);
     else if (first === "printf" && rest[1]?.text === "-v") this.keep(rest[2]?.text);
-    else if (first === "set") this.arguments ||= rest.length > 1;
+    else if (first === "set" && (rest[1]?.text === "--" || /^[^-+]|^$/.test(rest[1]?.text ?? "-")))
+      this.arguments = [...(this.arguments ?? []), ...rest.slice(1)];
   }
 }
 

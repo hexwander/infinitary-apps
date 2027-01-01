@@ -21,26 +21,30 @@ import {
 /** The two families of shell a crewmate's line runs in: zsh, bash and dash read alike here. */
 export type LineShell = "posix" | "powershell";
 
-/** A change the shell would make: in which command, and the expansion as written. */
+/** A change the shell would make: in which command, and the expansion as written or an apostrophe. */
 export type ChangedText = { command: string; written: string };
 
 /**
- * The commands that carry a crewmate's words into the app or out to where others read them. The
- * rest take a program to run, a path or a page's fields, where a variable is the point.
+ * The commands that carry a crewmate's words into the app or out to where others read them, and
+ * the flags that do in commands that otherwise take a program, a path or a page's fields, where a
+ * variable is the point.
  */
-const TEXT_COMMANDS: ReadonlySet<string> = new Set([
-  "infinitary-task-axi",
-  "infinitary-card-axi",
-  "infinitary-change-axi",
-  "infinitary-forge-axi",
-  "infinitary-knowledge-axi",
-  "infinitary-panel-axi",
-  "infinitary-integrations-axi",
-  "infinitary-feedback-axi",
-  "infinitary-share-axi",
+const TEXT_COMMANDS: ReadonlyMap<string, RegExp | undefined> = new Map([
+  ["infinitary-task-axi", undefined],
+  ["infinitary-card-axi", undefined],
+  ["infinitary-change-axi", undefined],
+  ["infinitary-forge-axi", undefined],
+  ["infinitary-knowledge-axi", undefined],
+  ["infinitary-panel-axi", undefined],
+  ["infinitary-integrations-axi", undefined],
+  ["infinitary-feedback-axi", undefined],
+  ["infinitary-share-axi", undefined],
+  ["infinitary-secrets-axi", /^--(?:reason|name|place|how)$/],
+  ["infinitary-stops-axi", /^--label$/],
+  ["infinitary-browser-axi", /^--reason$/],
 ]);
 
-/** The first expansion in an app command's words the crewmate did not ask for, or undefined. */
+/** The first change a shell would make to an app command's text unasked, or undefined. */
 export function changedText(line: string, shell: LineShell): ChangedText | undefined {
   // Most lines name no app command, so they are not read at all.
   if (!/(?:infinitary|fm)-[a-z]+-axi/.test(line)) return undefined;
@@ -49,16 +53,56 @@ export function changedText(line: string, shell: LineShell): ChangedText | undef
     const at = command.words.findIndex((word) => textCommand(word) !== undefined);
     const name = at >= 0 && textCommand(command.words[at] as Word);
     if (!name || !command.words.slice(0, at).every(mayLead)) continue;
+    const only = TEXT_COMMANDS.get(name);
     for (let i = at + 1; i < command.words.length; i++) {
       const word = command.words[i] as Word;
-      const flag = /^(--[a-z-]+)=/.exec(word.text)?.[1] ?? command.words[i - 1]?.text ?? "";
+      const before = command.words[i - 1]?.text ?? "";
+      const flag = /^(--[a-z-]+)=/.exec(word.text)?.[1] ?? before;
+      if (only && !only.test(flag)) continue;
+      if (word.apostrophe || (!only && endsEarly(word, flag, command.words[i + 1])))
+        return { command: name, written: APOSTROPHE };
       const changed = word.expansions.find(
-        (each) => each.quoted && !meant(each, word, flag, command, reading),
+        (each) => !passes(each, word, flag, command, reading, new Set()),
       );
       if (changed) return { command: name, written: changed.written };
     }
   }
   return undefined;
+}
+
+const APOSTROPHE = "'";
+
+/**
+ * A flag's single-quoted value with a plain word after it, as `'the crews' plan'` leaves: every
+ * flag takes one value, so the quote that ended it was an apostrophe.
+ */
+function endsEarly(word: Word, flag: string, next: Word | undefined): boolean {
+  return (
+    !!word.single && /^--[a-z-]+$/.test(flag) && !!next?.text && !/^(?:-|[\d*]?>)/.test(next.text)
+  );
+}
+
+/**
+ * Whether an expansion may fill in. Outside quotes a variable is always meant, though what the
+ * line put in it may not be, and a command is when it is a flag's whole value.
+ */
+function passes(
+  each: Expansion,
+  word: Word,
+  flag: string,
+  command: Command,
+  reading: Reading,
+  seen: Set<string>,
+): boolean {
+  if (meant(each, word, flag, command, reading, seen)) return true;
+  if (each.quoted) return false;
+  if (each.kind === "command") return whole(word) && /^--[a-z-]+$/.test(flag);
+  return each.kind === "name" ? !reading.set.has(each.name ?? "") : each.kind === "other";
+}
+
+/** A word that is one expansion alone, after its `--flag=` if it has one. */
+function whole(word: Word): boolean {
+  return word.text.replace(/^--[a-z-]+=/, "").trim() === "" && word.expansions.length === 1;
 }
 
 function textCommand(word: Word): string | undefined {
@@ -78,9 +122,9 @@ function mayLead(word: Word): boolean {
 
 /**
  * Whether the line itself shows an expansion was meant: a variable it sets, a function's own
- * arguments inside a function, a command's exit code or process number, a
- * value that is one file's words or one command's JSON. A path, an
- * address or an id may also hold a variable set outside the line, since no sentence goes there.
+ * arguments inside a function, a command's exit code or process number, a value that is one file's
+ * words or one command's JSON. A path, an address or an id may also hold a variable set outside
+ * the line, since no sentence goes there.
  */
 function meant(
   each: Expansion,
@@ -88,35 +132,69 @@ function meant(
   flag: string,
   command: Command,
   reading: Reading,
+  seen: Set<string>,
 ): boolean {
   const path = PATH_FLAG.test(flag) || namesFile(word.text, flag);
+  const keeps = (values: readonly Word[]) =>
+    values.every((value) => keptValue(value, command, reading, seen));
   switch (each.kind) {
-    case "command": {
+    case "command":
       if (VALUE_FLAG.test(flag) || PATH_FLAG.test(flag)) return true;
-      const whole = word.text.trim() === "" && word.expansions.length === 1;
       return (
-        whole &&
+        whole(word) &&
         (JSON_FLAG.test(flag) ||
-          (each.file?.every((one) => inFolder(one) || meant(one, word, "", command, reading)) ??
+          (each.file?.every(
+            (one) => inFolder(one) || meant(one, word, "--file", command, reading, seen),
+          ) ??
             false))
       );
-    }
     case "other":
       return path;
     case "digit":
     case "args":
-      return ownArguments(each, command.inFunction || reading.args);
+      if (/^\$\d[\d.,]*\d/.test(each.written)) return false; // `$14.99` is an amount anywhere
+      if (!command.inFunction && !reading.args) return false;
+      if (seen.has(ARGUMENTS)) return true; // a function may hand its own on
+      seen.add(ARGUMENTS);
+      return keeps([...(command.inFunction ? callers(reading) : []), ...(reading.args ?? [])]);
     case "name": {
-      const given = reading.set.get(each.name ?? "");
-      if (!given) return path || VALUE_FLAG.test(flag);
-      return given.every(
-        (one) =>
-          one.kind !== "digit" ||
-          !one.quoted ||
-          ownArguments(one, reading.args || reading.functions),
-      );
+      const name = each.name ?? "";
+      const given = reading.set.get(name);
+      if (path || VALUE_FLAG.test(flag)) return true;
+      if (!given) return false;
+      if (seen.has(name)) return true;
+      seen.add(name);
+      return keeps(given) && (!reading.parameters.has(name) || keeps(callers(reading)));
     }
   }
+}
+
+/** Stands for a function's or the line's own arguments among the names already followed. */
+const ARGUMENTS = "$@";
+
+/** What the line hands the functions it defines. */
+function callers({ commands, functions }: Reading): Word[] {
+  return commands.flatMap(({ words: [first, ...rest] }) =>
+    first && (functions.has(first.text) || functions.has(first.text.toLowerCase())) ? rest : [],
+  );
+}
+
+/**
+ * Whether a value the line keeps for later holds what was written. A sentence is judged as an app
+ * command's own text is, and so is what the value takes from another the line gives; a plain
+ * value, a path and one command's answer are meant.
+ */
+function keptValue(value: Word, command: Command, reading: Reading, seen: Set<string>): boolean {
+  const sentence = /\s/.test(value.text) && !/^(?:[/~.]|[A-Za-z]:[\\/])/.test(value.text);
+  const inFunction = command.inFunction || reading.functions.size > 0;
+  return (
+    !value.apostrophe &&
+    value.expansions.every((each) => {
+      if (meant(each, value, "", { ...command, inFunction }, reading, seen)) return true;
+      if ((sentence && each.quoted) || each.kind === "digit" || each.kind === "args") return false;
+      return each.kind !== "name" || !reading.set.has(each.name ?? "");
+    })
+  );
 }
 
 /** `@path` for a flag that takes a file either way, or `--input`'s bare path. */
@@ -129,11 +207,6 @@ function namesFile(text: string, flag: string): boolean {
 /** A folder or a name for a passing file, in the path of a file whose words are sent. */
 function inFolder(each: Expansion): boolean {
   return each.kind === "other" || /^(?:TMPDIR|PWD)$/.test(each.name ?? "");
-}
-
-/** `$1` where there are arguments to stand for; `$14.99` is an amount even there. */
-function ownArguments(each: Expansion, given: boolean): boolean {
-  return given && !/^\$\d[\d.,]*\d/.test(each.written);
 }
 
 /** A flag whose value the app opens or writes, rather than keeps. */
@@ -149,10 +222,12 @@ export function changedTextRefusal({ command, written }: ChangedText, shell: Lin
   const posix = shell === "posix";
   // i18n-exempt: served to the crewmate's model, never shown
   return [
-    `Your shell would replace ${written} in ${command}'s double-quoted text before the app reads it, so nothing on this line ran.`,
+    written === APOSTROPHE
+      ? `An apostrophe ends the single-quoted text you gave ${command}, so your shell would read the words after it as its own, and nothing on this line ran.`
+      : `Your shell would replace ${written} in the text you gave ${command} before the app reads it, so nothing on this line ran.`,
     `Put the text in single quotes, where the shell changes nothing, writing an apostrophe inside as ${posix ? "'\\''" : "''"}; or save it to a file and give that flag's file form, such as --text-file for --text, which suits long text and words from outside.`,
     posix
-      ? `To fill a value in on purpose, set it in a named variable first on the same line, such as SHA=$(git rev-parse HEAD), and write "$SHA"; a whole value of "$(cat FILE)" passes too.`
-      : 'To fill a value in on purpose, set it in a named variable first on the same line, such as $sha = git rev-parse HEAD, and write "$sha"; a whole value of "$(Get-Content -Raw FILE)" passes too.',
+      ? `To fill a value in on purpose, set it in a named variable first on the same line, such as SHA=$(git rev-parse HEAD), holding that value alone, and write "$SHA"; a whole value of "$(cat FILE)" passes too.`
+      : 'To fill a value in on purpose, set it in a named variable first on the same line, such as $sha = git rev-parse HEAD, holding that value alone, and write "$sha"; a whole value of "$(Get-Content -Raw FILE)" passes too.',
   ].join(" ");
 }
