@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "linux-sign-in-tokens-were-readable",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Linux computers with no screen: check your code host sign-ins",
+      "body": "Before 0.8.25, on a Linux computer that works for you without a screen, the app did not use the TPM. Unless a keyring was open, the tokens of that computer's code host sign-ins, such as GitHub or GitLab, were readable in that user's own files. Update to 0.8.25 or later and restart the app to seal them. That needs an open keyring or, where no keyring exists, a TPM the app can use; otherwise, as with a locked keyring, they stay readable. If someone else could read those files or a backup, revoke the old token, then sign in again. On GitHub, revoking ends all the app's sign-ins to that account.",
+      "noPicture": "It tells people what to do about sign-ins kept before 0.8.25; nothing on screen changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}
