@@ -182,6 +182,7 @@
   "integrationsGoogleBlocked": "Die Richtlinie deiner Organisation erlaubt keinen der MCP-Server von Google, deshalb ist keine Anmeldung bei Google möglich.",
   "integrationsGoogleBlockedDetail": "Die Richtlinie deiner Organisation erlaubt keinen der MCP-Server von Google, deshalb werden Gmail, Kalender, Drive, Docs, Tabellen und Google Chat nicht erreicht. Deine Anmeldung bleibt erhalten. Entferne sie oder bitte deine Organisation, sie zu erlauben.",
   "integrationsGoogleChecking": "Wird geprüft …",
+  "integrationsGoogleClientAbout": "Die Client-Datei enthält deine eigene Google-Verbindung, einen sogenannten Client. Du hast sie beim Einrichten hinzugefügt.",
   "integrationsGoogleClientFileIncomplete": "In dieser Client-Datei fehlen Client-ID oder Geheimnis. Lade sie auf Googles Seite erneut herunter.",
   "integrationsGoogleClientFileNotJson": "Das ist keine Google-Client-Datei. Lade auf Googles Seite die Datei deines Clients mit Download JSON herunter und lege sie dann hier ab.",
   "integrationsGoogleClientFileWeb": "Diese Datei gehört zu einem Client für eine Webanwendung. Erstelle auf Googles Seite einen Desktop-App-Client und lege dann dessen Datei hier ab.",

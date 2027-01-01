@@ -182,6 +182,7 @@
   "integrationsGoogleBlocked": "Your organization's policy allows none of Google's MCP servers, so Google cannot be signed in to.",
   "integrationsGoogleBlockedDetail": "Your organization's policy allows none of Google's MCP servers, so Gmail, Calendar, Drive, Docs, Sheets and Google Chat are not reached. Your sign-in is kept. Remove it, or ask your organization to allow them.",
   "integrationsGoogleChecking": "Checking…",
+  "integrationsGoogleClientAbout": "The client file holds your own Google connection, called a client. You added it in setup.",
   "integrationsGoogleClientFileIncomplete": "That client file has no client ID or secret. Download it again from Google's page.",
   "integrationsGoogleClientFileNotJson": "That isn't a Google client file. On Google's page, download your client's file with Download JSON, then drop it here.",
   "integrationsGoogleClientFileWeb": "That file is for a web application client. Make a Desktop app client on Google's page, then drop its file here.",

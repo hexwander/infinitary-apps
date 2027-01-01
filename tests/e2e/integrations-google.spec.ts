@@ -267,7 +267,9 @@ test("development and released builds set up the person's own Google client by k
  * Cancel keeps the first file and whose new file is the client Google's page
  * names, with one client secret left in Secrets; Remove client file then
  * leaves neither file nor secret and opens the setup, whose Cancel returns to
- * the chip. No external browser is opened.
+ * the chip. No external browser is opened. The follow-up to that fix: a person
+ * who has not connected cannot tell what a client file is, so a line under both
+ * buttons says it and describes them.
  * Prerequisites: the hermetic launcher with disposable Secrets.
  * Shared resources: none.
  */
@@ -303,6 +305,13 @@ test("a client file kept before connecting is replaced and removed by keys", asy
     await pressKey(chip, "Enter");
     await keepClientFile(setup, OWN_CLIENT_FILE);
     await expect(notice).toBeFocused();
+    await expect(
+      notice.getByText(m.integrationsGoogleClientAbout(), { exact: true }),
+    ).toBeVisible();
+    for (const words of [m.integrationsGoogleClientReplace(), m.integrationsGoogleClientRemove()])
+      await expect(
+        notice.getByRole("button", { name: words, exact: true }),
+      ).toHaveAccessibleDescription(m.integrationsGoogleClientAbout());
     await press(notice, m.integrationsGoogleClientReplace());
     await expect(setup).toBeFocused();
     await expect(notice).toHaveCount(0);
@@ -592,6 +601,9 @@ test("the Google row moves a sign-in to the person's own client by keys", async 
     await expect(
       notice.getByRole("button", { name: m.integrationsGoogleClientRemove(), exact: true }),
     ).toHaveCount(0);
+    await expect(
+      notice.getByText(m.integrationsGoogleClientAbout(), { exact: true }),
+    ).toBeVisible();
     await pressKey(
       notice.getByRole("button", { name: m.integrationsGoogleClientReplace(), exact: true }),
       "Enter",
@@ -653,6 +665,8 @@ test("one Google sign-in from Settings by keys, and a message arriving fires a r
     await expect(notice).toHaveAccessibleName(NOTICE.title);
     // The line that says to sign in on the first mate's computer is a view's alone.
     await expect(notice.locator("[data-integration-notice-there]")).toHaveCount(0);
+    // With no client file kept there is no button for one, so no line about it either.
+    await expect(notice.locator("[data-integration-notice-client]")).toHaveCount(0);
     // What it uses and where it goes: the AI provider, other computers, saved task records.
     for (const item of NOTICE.groups.flatMap((group) => group.items))
       await expect(notice).toContainText(item.text);
