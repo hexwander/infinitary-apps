@@ -237,7 +237,12 @@ export class FirstmateSessionEvents {
       };
       this.host.options.broadcastEvent(labeled);
       this.host.turn.error = labeled.error;
-      this.host.turn.failureKind ??= turnFailureReason(event.error, true, event.summaryRefused);
+      this.host.turn.failureKind ??= turnFailureReason(
+        event.error,
+        true,
+        event.summaryRefused,
+        event.cutOff,
+      );
       // A policy that withholds bypass holds every model of the client alike,
       // so its card's own words are the way out, never another model.
       const words = event.bypassWithheld ? undefined : turnRefusalWords(event.error, event);
@@ -249,7 +254,7 @@ export class FirstmateSessionEvents {
         if (this.host.turn.pausing) return;
       }
       if (!conversationSpent(this.host.turn) || this.host.contextRecoveryAttempted()) {
-        this.host.seat.raiseSessionFailureCard(event.error, event.summaryRefused);
+        this.host.seat.raiseSessionFailureCard(event.error, event.summaryRefused, event.cutOff);
       }
     } else if (event.type === "turn_end" || event.type === "tool_end") {
       if (event.type === "turn_end" && !this.host.turn.failed && !this.host.turn.interrupted) {

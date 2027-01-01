@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
+import type { CutOff } from "@shared/authFailure";
 import { sameBudget } from "@shared/budget";
 import { CLAUDE_ACCESS_RENEW_WORDS, claudeAccessRefusedText } from "@shared/claudeAccess";
 import { isCustomApiProvider } from "@shared/customApi";
@@ -1644,11 +1645,11 @@ export class FirstmateSeat {
   }
 
   /** Auth-vs-generic dispatch for every failure channel (create, throw, provider). */
-  raiseSessionFailureCard(message: string, summaryRefused?: true): void {
+  raiseSessionFailureCard(message: string, summaryRefused?: true, cutOff?: CutOff): void {
     // The lane serves the words again by itself (`releaseAfterProviderFailure`),
     // so the card would ask the captain for nothing; the feed line tells the cut.
     if (commandWaitedOn(message) !== undefined) return;
-    if (turnFailureReason(message, true, summaryRefused) === "sign_in") {
+    if (turnFailureReason(message, true, summaryRefused, cutOff) === "sign_in") {
       const account = this.seatAccount();
       const access = account ? this.options.flagship?.accessOf(account) : undefined;
       this.options.supervisor.cards.hostCards.addAuthDecisionCard(

@@ -181,7 +181,7 @@ export async function startCodexStandIn(
   };
 }
 
-function madeUpToken(): string {
+export function madeUpToken(): string {
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64");
   return `${part({ alg: "none" })}.${part({ "https://api.openai.com/auth": { chatgpt_account_id: "acct-standin" } })}.sig`;
 }

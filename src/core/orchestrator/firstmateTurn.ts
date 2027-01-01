@@ -199,7 +199,9 @@ export function endedTurn(
   return {
     kind: threw ? "broke" : "failed",
     failure: {
-      reason: turn.failureKind ?? turnFailureReason(turn.error, turn.failed, turn.summaryRefused),
+      reason:
+        turn.failureKind ??
+        turnFailureReason(turn.error, turn.failed, turn.summaryRefused, turn.cutOff),
       error: turn.error,
       cutOff: turn.cutOff,
       refusal:
@@ -223,8 +225,10 @@ export function turnFailureReason(
   error: string | undefined,
   providerFailed: boolean,
   summaryRefused?: true,
+  cutOff?: CutOff,
 ): TurnFailureReason {
   if (summaryRefused) return "provider";
+  if (cutOff?.class === "signed_out") return "sign_in";
   // Classified from the raw message: the model-labelled one moves a status
   // code out of the position the auth classifier reads.
   const message = error ?? "";
