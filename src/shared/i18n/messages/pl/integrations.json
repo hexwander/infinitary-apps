@@ -188,6 +188,7 @@
   "integrationsGoogleBlocked": "Zasady twojej organizacji nie zezwalają na żaden z serwerów MCP Google, więc nie można zalogować się do Google.",
   "integrationsGoogleBlockedDetail": "Zasady twojej organizacji nie zezwalają na żaden z serwerów MCP Google, więc nie ma dostępu do Gmaila, Kalendarza, Dysku, Dokumentów, Arkuszy ani Google Chat. Twoje logowanie zostaje zachowane. Usuń je albo poproś swoją organizację o zezwolenie na te serwery.",
   "integrationsGoogleChecking": "Sprawdzanie…",
+  "integrationsGoogleClientAbout": "Plik klienta zawiera twoje własne połączenie z Google, nazywane klientem. To twój plik dodany podczas konfiguracji.",
   "integrationsGoogleClientFileIncomplete": "W tym pliku klienta nie ma identyfikatora ani sekretu klienta. Pobierz go ponownie ze strony Google.",
   "integrationsGoogleClientFileNotJson": "To nie jest plik klienta Google. Na stronie Google pobierz plik swojego klienta przyciskiem „Download JSON”, a potem upuść go tutaj.",
   "integrationsGoogleClientFileWeb": "Ten plik jest dla klienta typu „aplikacja internetowa”. Utwórz na stronie Google klienta typu „Desktop app”, a potem upuść jego plik tutaj.",
