@@ -70,6 +70,8 @@ extension PhoneCardPane {
     /// What the end zone keeps while the chrome comes back: the scroller's own inset from the screen's edge, 8 points while
     /// hidden, leaves a step before its height does, and UIKit pulled words at their end back by that step, 1 to 3 points.
     var returnRoom: CGFloat { messageContext.chromeHidden ? 0 : PhoneTheme.space2 }
+    /// The blank the scroller keeps past its words until the chrome is back.
+    var endMargin: CGFloat { tucked && messageContext.chromeEndRoom ? endZone + returnRoom : 0 }
     /// How far the card's bottom edge stands above the stage's foot: none at rest; while hidden, what the end zone's
     /// ride has brought in.
     var edgeRise: CGFloat { tucked && messageContext.chromeHidden ? messageContext.chromeRide * messageContext.chromeSpan : 0 }
