@@ -732,8 +732,7 @@ ${Object.entries(browserFacts).map(([name, value]) => `    public static let ${n
   }
   // What a page itself hears: what the reads a panel or card may declare re-read on, and its store's, its cards' and
   // the feed's. A push only native code's panel list reads stays out of every page: script the app runs in an iOS page
-  // ends the activation of a tap made just before it (WebKit bug 324512), so the list a panel's first press brings
-  // back (`panel-pressed-once`) would refuse that tap's own `files.show`.
+  // ends the activation of a tap made just before it (WebKit bug 324512), and no page needs that list.
   const readsDeclared = readCatalog as unknown as Record<string, { invalidate: Invalidation }>;
   const pagePushes = [...new Set(["inf:event", "inf:cards", "inf:plugins:db",
     ...[...PANEL_READ_NAMES, "sql"].flatMap((name) => rereadsOn(readsDeclared[name]!))])].sort();
