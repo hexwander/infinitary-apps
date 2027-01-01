@@ -702,6 +702,34 @@ describe("how much the outbox lets go ahead of an answer", () => {
 
 // INF-24860's goal: "clicks do not wait longer". The window counted bytes before compression, so when a card list
 // gave way to pictures, which do not pack, a click waited about twice as long as on a link that packs nothing.
+describe("how long the pieces of a frame already being sent are", () => {
+  // Cut as the frame joined the line, every piece of a 2.41 MB card list stayed as short as the slow link took, and
+  // once the link was fast again the rest went in hundreds of them, each packed by itself.
+  it("follows the link as it speeds up and slows down", () => {
+    const pieceBytes = 4 * 1024;
+    const link = linked({ pieceBytes, rate: 36, trip: 50 });
+    link.out.parts = true;
+    const text = "a".repeat(8 * 1024 * 1024);
+    link.out.send(text);
+    const during = (ms: number) => {
+      const from = link.arrived.length;
+      for (let n = 0; n < ms; n++) link.tick();
+      return link.arrived.slice(from).map(({ bytes }) => bytes);
+    };
+    expect(Math.max(...during(2_000))).toBe(pieceBytes);
+    link.rate = 4_000;
+    expect(Math.max(...during(1_000))).toBeGreaterThan(8 * pieceBytes);
+    link.rate = 36;
+    during(20_000);
+    expect(Math.max(...during(2_000))).toBe(pieceBytes);
+    link.rate = 64_000;
+    while (link.out.waiting > 0) link.tick();
+    const [header, ...parts] = link.arrived;
+    expect(header?.bytes).toBeLessThan(64);
+    expect(parts.reduce((total, { bytes }) => total + bytes, 0)).toBe(text.length);
+  });
+});
+
 describe("how much the outbox lets go ahead on a connection that compresses", () => {
   const packed = (data: Buffer) => deflateRawSync(data, { level: 1 }).length;
   const list = Array.from(
@@ -739,9 +767,10 @@ describe("how much the outbox lets go ahead on a connection that compresses", ()
       link.tick();
       leads.push(link.out.unanswered);
     }
-    // The piece that reaches the limit goes whole, a quarter of the window at most.
-    expect(Math.max(...leads)).toBeGreaterThanOrEqual(aheadBytes);
-    expect(Math.max(...leads)).toBeLessThan(aheadBytes * 1.25);
+    // Near it, so the link stays busy, and never past it by the piece that reaches it: with an order waiting beside
+    // it, that piece had the home cut a computer that was reading.
+    expect(Math.max(...leads)).toBeGreaterThan(aheadBytes / 2);
+    expect(Math.max(...leads)).toBeLessThanOrEqual(aheadBytes);
   });
 });
 

@@ -487,11 +487,12 @@ The end of what the window held back is named by a ping as soon as it is written
 However fast the link, the window never passes half of the 32 MiB `behind` limit (`aheadBytes`), so what goes ahead and the one order that waits beside it stay under the limit together.
 The window counts bytes as they cross the link: on a connection that compresses, a piece counts for about what it packs to (`sizeOnWire`, which packs samples of it), since the socket never says.
 Counted before compression, a card list that packs to a third would open the window three times too wide for the pictures after it, which do not pack, and a click would wait behind all of them.
-`aheadBytes` also bounds the bytes before compression, which is how the socket holds a message until it has packed it.
+`aheadBytes` also bounds the bytes before compression, the next piece and the pings behind it included, since that is how the socket counts a message until it has packed it:
+a piece past it, with a long order waiting beside it, read as a computer that fell behind.
 On a connection that compresses, the home also pings once as it opens, before any message.
 The shortest round trip sizes the window, and small packed pieces leave no gap in which a later ping would cross alone:
 without this one, a new connection at 36 KB/s took twice the real round trip for the shortest, and clicks waited about 310 ms instead of 190 ms.
-A piece is a quarter of the window, never smaller than `pieceBytes`.
+A piece is a quarter of the window as it goes, never smaller than `pieceBytes`, so the rest of a long frame follows a link that speeds up or slows down while it is sent.
 The heartbeat's own ping is a mark too, but the heartbeat waits for no pong in particular: every byte the home reads from a device counts as hearing it (its socket's `bytesRead`, `src/core/connection/heartbeat.ts`), a pong, the device's own ping or part of a request still arriving, and the heartbeat cuts a device only when a whole heartbeat brought none.
 A pong alone would not do: a link that slows after a fast spell still carries what the faster one sent ahead of an answer, in pieces a quarter of that window long and up to 4 MiB, so the next pong waits a whole piece's time at the new rate.
 That is longer than a heartbeat below about 4 to 9 KB/s with a 1 MB window, and below about 140 KB/s with the largest.
