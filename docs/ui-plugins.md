@@ -1003,6 +1003,8 @@ The page starts from what the panel kept (`rail.kept`), and the rail puts its bo
 An F6 ask, or a header button's or command's press, that comes before the new page is born waits for it: the frame takes focus and the page hears the ask once it is born.
 A waiting F6 ask gives way if the person pressed another key or clicked meanwhile (`pressesSoFar`, docs/keyboard.md, "Cards and frames"); a command's press does not, since the letters typed after Find a task are meant for the panel.
 While a key's press waits, the window holds the plain letters typed after it, with Backspace taking one back, and hands them over once its frame has focus and no more letters reach the window for a tenth of a second; the page types them into the field its ask focuses, followed by any letter typed into the page in the second before that field took focus, which the page notes from its boot, before its module loads, so Find a task's words land in the search whole (`typedAhead.ts`, `typeAhead` and `noteStrayLetters` in `frameRealm/panelProps.ts`); any other key or a pointer press ends the hold and goes where it would have gone, and a page not born within five seconds gets none of them.
+In a paired browser a page out of sight first starts once the first card can be read ([browser-door.md](browser-door.md#what-a-visit-reads-first)),
+and one let go starts again from the modules the browser kept.
 Only the window lets a page go; the phone keeps a panel's page as it was, so it pushes no `kept` and its pages keep nothing.
 
 Rails folded away are not a case of their own: a panel shown on a rail folded away keeps its page however long the rails stay folded, at rest or not, while one already collapsed, off its rail or gathered there is let go as anywhere else.
