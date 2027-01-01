@@ -8,6 +8,7 @@ import { withoutSignIn } from "@shared/forge";
 import { refusalLine } from "@shared/gitRefusals";
 import { cutText } from "@shared/textCut";
 import { RENAMED_FROM_LIMIT, UNPUSHED_LIMIT, type Unpushed } from "@shared/workCopies";
+import { BackgroundWork, background } from "../background";
 import { operationRefs } from "../forge/gitEndpoint/appOperation";
 import { bundledGit, gitOperationKey, gitRouteParameters, hostEnv, hostPath } from "../hostEnv";
 import { processRoots } from "../placed/processRoots";
@@ -139,10 +140,7 @@ export async function git(
     return fetch();
   });
   if (!args.includes("--no-auto-maintenance")) {
-    const cleanup = cleanAfterFetch(repoDir);
-    cleaning.add(cleanup);
-    const settle = () => cleaning.delete(cleanup);
-    cleanup.then(settle, settle);
+    cleaning.start("clean-up-after-fetch", cleanAfterFetch(repoDir));
   }
   return said;
 }
@@ -213,7 +211,7 @@ const cleanups = new GitCleanups({
 export const holdCleanups = (): (() => void) => cleanups.hold();
 
 /** The cleanups fetches asked for that have not ended, for `cleanupsSettled`. */
-const cleaning = new Set<Promise<void>>();
+const cleaning = new BackgroundWork(background);
 
 /**
  * Resolves once every cleanup a fetch asked for has ended. Whoever removes a
@@ -221,9 +219,7 @@ const cleaning = new Set<Promise<void>>();
  * cleanup still running there fails and warns after the folder is gone, and
  * under vitest a warning after the test file ended fails the whole run.
  */
-export async function cleanupsSettled(): Promise<void> {
-  while (cleaning.size > 0) await Promise.allSettled([...cleaning]);
-}
+export const cleanupsSettled = (): Promise<void> => cleaning.settled();
 
 /** Asks for the cleanup a fetch in `repoDir` would have started, and never fails the fetch. */
 async function cleanAfterFetch(repoDir: string): Promise<void> {

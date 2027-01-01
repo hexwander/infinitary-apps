@@ -9,10 +9,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
+import { fakeHost, quotaFixture, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { retireClosedCopy } from "./computers/copyClose";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { appPathsFor } from "./paths";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { openDatabase } from "./storage/db";

@@ -1,4 +1,5 @@
 import { performance } from "node:perf_hooks";
+import { background } from "../background";
 import type { AppDatabase } from "./db";
 import {
   clearPendingQueryIndexes,
@@ -597,6 +598,7 @@ export function schedulePendingQueryIndexes(
 
   let cancelled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let endTurn = (_go: boolean) => {};
 
   const nextTurn = (): Promise<boolean> =>
     new Promise((resolve) => {
@@ -604,13 +606,14 @@ export function schedulePendingQueryIndexes(
         resolve(false);
         return;
       }
+      endTurn = resolve;
       timer = setTimeout(() => {
         timer = undefined;
         resolve(!cancelled && db.open);
       }, 0);
     });
 
-  void (async () => {
+  const build = async () => {
     if (!(await nextTurn())) return;
 
     let warmMs = 0;
@@ -664,7 +667,8 @@ export function schedulePendingQueryIndexes(
       log?.(`[start] deferred query indexes (${built.join(", ")}): ${warmPart}built ${buildMs} ms`);
     }
     ready?.();
-  })();
+  };
+  background.start("build-query-indexes", build());
 
   return () => {
     cancelled = true;
@@ -672,5 +676,7 @@ export function schedulePendingQueryIndexes(
       clearTimeout(timer);
       timer = undefined;
     }
+    // The build waiting for that turn ends too.
+    endTurn(false);
   };
 }

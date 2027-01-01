@@ -19,7 +19,13 @@ import {
   seedAccountStore,
 } from "../../tests/e2e/accountFixtures";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "../../tests/e2e/mockModels";
-import { fakeHost, listening, quotaFixture, waitFor } from "../../tests/helpers/bootedCore";
+import {
+  fakeHost,
+  listening,
+  quotaFixture,
+  startCore,
+  waitFor,
+} from "../../tests/helpers/bootedCore";
 import { recordNewerMigration } from "../../tests/helpers/database";
 import {
   lacks,
@@ -38,7 +44,7 @@ import { RemoteLoginRefusedError } from "./devices/remoteLogin";
 import { ArrivingHeldError } from "./homeMove/arrivingHeld";
 import { JOINING_FILE, JOINING_STEPS_FILE, JoinHeldError } from "./homeMove/joinHere";
 import { absentKeychain, type HostCapabilities, type HostTaskBrowser } from "./host";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { KnowledgeService } from "./knowledge/knowledgeService";
 import { cutOffOnce } from "./orchestrator/outageWakes";
 import { PurgedFolderHolds } from "./orchestrator/purgedFolders";

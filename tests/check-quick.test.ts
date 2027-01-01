@@ -63,6 +63,7 @@ describe("check:quick's steps", () => {
       [],
     );
     const always = [
+      "scripts/background-starts.ts",
       "scripts/docs-site-languages.ts",
       "scripts/generate-review-fingerprints.ts",
       "scripts/limits.ts",

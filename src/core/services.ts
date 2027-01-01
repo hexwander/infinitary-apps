@@ -10,6 +10,7 @@ import { closeInterruptedSetups } from "./accounts/clientSetup";
 import { startHomeAccountCards } from "./accounts/homeAccountCards";
 import { startHomeAccountUpkeep } from "./accounts/homeAccountUpkeep";
 import { initAttachmentsDir } from "./attachments";
+import { BackgroundWork, background } from "./background";
 import { afterDueTimers, recoverAtBoot, sweepAtBoot } from "./bootRecovery";
 import { startHomeBrowsers } from "./browser/homeBrowsers";
 import { openTaskChannel } from "./browser/homeTaskBrowsers";
@@ -252,6 +253,7 @@ async function buildServices(
   // Optional query index builds run after startCore returns (INF-9443, INF-9464).
   const db = await openDatabaseForStart(paths.userData);
   startTimings.mark("database-open");
+  const startWork = new BackgroundWork(background);
   // The one decision ledger (P6): routing, account and whose-turn sort rows,
   // one writer.
   const ledger = new DecisionStore(db);
@@ -1087,8 +1089,8 @@ async function buildServices(
   // The keys an earlier version kept outside Secrets, a Google sign-in's, an
   // MCP server's or a decision model's, move into it now, and the integration
   // keys an earlier run was still ending leave it.
-  void moveIntegrationKeys();
-  void moveDecisionKeys();
+  startWork.start("move-integration-keys", moveIntegrationKeys());
+  startWork.start("move-decision-keys", moveDecisionKeys());
   // Each sign-in where projects live keeps its token in Secrets from now on,
   // and one an earlier version kept in its own file moves in at an unpaused
   // start (`startHomeSignIns` says why a paused one waits). With no native
@@ -1190,7 +1192,8 @@ async function buildServices(
     },
   });
   sweepAtBoot({ supervisor, workspace, now: ticker.now, version: host.app.version });
-  void sweepHomeContainers({ environments, tasks, homeData: paths.userData });
+  const containers = sweepHomeContainers({ environments, tasks, homeData: paths.userData });
+  startWork.start("sweep-left-containers", containers);
   // What a closed task left on disk goes on its owners' clocks (docs/task-retention.md).
   const keptFiles = startHomeTaskFiles(homeDevices, homeName, supervisor, jobs, {
     paths,
@@ -1421,7 +1424,7 @@ async function buildServices(
     ticker,
     broadcast: broadcastEvent,
   });
-  void removeLeftStores(paths.userData, (line) => console.warn(`[infinitary] ${line}`));
+  startWork.start("remove-left-stores", removeLeftStores(paths.userData));
   const savedOutsideData = startHomeSavedOutsideData({
     paths,
     outsideReads,
@@ -1672,6 +1675,7 @@ async function buildServices(
       return Promise.all([usageStopped, browsersSaved]).then(() => {});
     },
     stopWorkPresentation: () => workPresentation.dispose(),
+    startWork,
     stopStartReads: startReads.stop,
     stopContainerAsks: () => void environments.questions.end(),
     stopGitRoute: () => {
