@@ -671,9 +671,24 @@ because the description says when to call the verb,
 which a template cannot show and a help read comes too late to tell.
 A shown list gives its flag twice, as help's flag forms say to repeat it once per item.
 Progress is the one verb with both: its template shows `--plan-json <{label: string; short: string; state: 'done'|'current'|'next'|'skipped'}[]>` and note_progress's description sits under it, since a session copying the template called progress first with no plan and never between steps.
-Five more verbs show the optional flag most of their calls add, which a session otherwise read help to find: `report --summary '<summary>'`, `tasks --key '<One task by key or id>'`, `infinitary-forge-axi read --path '<path>' --fields '<fields>' --fields '<fields>'`, followup's `--short-title`, open's `--presentation` and emit's `--id` and `--body-file`.
+Five more verbs show the optional flag most of their calls add,
+which a session otherwise read help to find:
+`report --summary '<summary>'`,
+`tasks --key '<One task by key or id>'`,
+`infinitary-forge-axi read --path '<path>' --fields '<fields>' --fields '<fields>'`,
+followup's `--short-title`,
+open's `--presentation` and emit's `--id` and `--body-file`.
 Report also shows `[--needs-firstmate '<needs_firstmate>']`, since a session that knew the flag only by name sent it with no value and then sent the whole report again.
-The flags a session's next call added after reading a verb's help, read from a day of alpha sessions, sit in brackets: report's check_back as `[--check-back-minutes <minutes> --check-back-waiting-for '<What you wait for.>']`, tasks' `--field` and `--limit`, emit's `--actions` and `--asking`, check's `--diagnosis` with its shape, write's `--body` and `--allowance`, workflow's `--job-id` and `--limit`, and artifact's `--list`.
+The flags a session's next call added after reading a verb's help,
+read from a day of alpha sessions,
+sit in brackets:
+report's check_back as `[--check-back-minutes <minutes> --check-back-waiting-for '<What you wait for.>']`,
+tasks' `--field` and `--limit`,
+emit's `--actions` and `--asking`,
+check's `--diagnosis` with its shape,
+write's `--body` and `--allowance`,
+workflow's `--job-id` and `--limit`,
+and artifact's `--list`.
 Tasks' `--limit` reads `<1-100 list rows (default 30) or history entries>`, its field's description built from the task query's own cap and default, since sessions shown `<limit>` sent 1,200 and 200,000 and were refused.
 A verb's entry may also name sentences of its tool's own text that sit under its template (`rulesUnder`),
 each found by its opening words in the tool's description or in a field's,
