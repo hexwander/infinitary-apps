@@ -1409,8 +1409,8 @@ export class CardStore {
     return this.evidence.unreleasedAnswer(cardId, lifecycleId);
   }
 
-  offersUpTo(...args: Parameters<CardEvidenceStore["offersUpTo"]>) {
-    return this.evidence.offersUpTo(...args);
+  writtenOffer(...args: Parameters<CardEvidenceStore["writtenOffer"]>) {
+    return this.evidence.writtenOffer(...args);
   }
 
   lastAvailableOffer(cardId: string, lifecycleId: string): string | undefined {

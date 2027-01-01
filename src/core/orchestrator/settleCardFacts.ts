@@ -252,8 +252,8 @@ const BESIDE_MERGE = {
  */
 export function settleCardFacts(card: Card, read: SettleFactsReading): Card {
   // The follow-up rows follow the record like the strip (INF-4031), and go when none is open. A
-  // card of its task's change that went up with none gains them, since what a change leaves open
-  // is filed only after: one with a merge or its Send for review, and one the app merges alone.
+  // card that went up with none gains them, since what a change leaves open is filed only after:
+  // one with any merge or a Send for review, and one the app merges alone for its task's change.
   const takesFacts = takesTaskFacts(card);
   const alone = read.mergesAlone?.(card) === true;
   if (read.followups && (takesFacts || alone)) {

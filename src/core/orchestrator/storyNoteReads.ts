@@ -119,9 +119,9 @@ export class StoryNoteReads {
 
   /**
    * Whether a card shows its task's own change with the app merging it, or
-   * having merged it: the app took that merge from this card
-   * (`CrewmateCardMerges.showMerging`), and its merge line has stood on every
-   * version since. The line alone does not say so, since a merge of a pull
+   * having merged it: its author's newest version offered that merge, and the
+   * app took the button and put a merge line in its place
+   * (`CrewmateCardMerges.showMerging`). The line alone does not say so, since a merge of a pull
    * request the task only reviewed, a contribution and any note still up as
    * its task merged carry it too.
    */
@@ -131,13 +131,8 @@ export class StoryNoteReads {
       return false;
     const known = this.alone.get(id);
     if (known?.offerId === offerId) return known.alone;
-    const offers = this.host.options.cardStore.offersUpTo(id, lifecycleId, offerId);
-    const taken = offers.findIndex((offer) => offer.actions.length > 0);
-    const from = offers[taken];
-    const alone =
-      from !== undefined &&
-      ownMerge(from) &&
-      offers.slice(0, taken).every((offer) => hasMergeLine(offer.body));
+    const written = this.host.options.cardStore.writtenOffer(id, lifecycleId, offerId);
+    const alone = written !== undefined && ownMerge(written);
     this.alone.set(id, { offerId, alone });
     return alone;
   }
