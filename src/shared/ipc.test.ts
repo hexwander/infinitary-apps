@@ -1068,6 +1068,7 @@ describe("ipc contract", () => {
       "inf:work:private-sites",
       "inf:work:progress",
       "inf:work:read-card",
+      "inf:work:read-tasks",
       "inf:work:read-workflow",
       "inf:work:reader-integrations",
       "inf:work:reader-use-integration",
