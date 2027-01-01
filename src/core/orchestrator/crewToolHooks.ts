@@ -64,7 +64,6 @@ import {
 import type { WebReadInput } from "../web/publicPage";
 import { withCommitName } from "../workspace/commitName";
 import { withCopyReadings } from "../workspace/copyReadings";
-import { shellForFolderRemotes } from "../workspace/git";
 import { cardMutationText } from "./cardMutationText";
 import { declareRunCheck } from "./checkRepair";
 import { servedConversationRounds } from "./conversationWindowRead";
@@ -575,7 +574,9 @@ export class CrewToolHooks {
     }
     // Its git reaches a code host only through the app's endpoint, with this
     // task's own key (docs/forge.md, "Crew git through the app").
-    shell = await shellForFolderRemotes(withTaskGitKey(shell, taskId), spec.cwd);
+    shell = withTaskGitKey(shell, taskId);
+    const folderRemotes = this.core.options.folderRemotes;
+    if (folderRemotes) shell = await folderRemotes(shell, spec.cwd);
     return commitName ? withCommitName(shell, await commitName(spec.cwd, taskId)) : shell;
   }
 
