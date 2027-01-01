@@ -185,7 +185,6 @@ function isReturn(event: KeyboardEvent): boolean {
   return (
     event.type === "keydown" &&
     event.key === "Enter" &&
-    !event.repeat &&
     !event.isComposing &&
     !(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
   );

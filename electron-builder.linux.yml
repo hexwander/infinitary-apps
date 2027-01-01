@@ -78,7 +78,7 @@ linux:
     - "!node_modules/@koromix/koffi-linux-*/musl_*/**"
     - "!node_modules/better-sqlite3/prebuilds/!(linux-${arch}).node"
     - "!node_modules/@earendil-works/pi-tui/native/linux/prebuilds/linux-!(${arch})/**"
-    - "!node_modules/node-pty/prebuilds/!(linux-${arch})/**"
+    - "!node_modules/node-pty/prebuilds/**"
 
 # Each package requires the system's git: Linux ships no git of its own
 # (src/core/workspace/bundledGit.ts). It requires Xvfb too: running work for
