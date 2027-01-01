@@ -9,13 +9,16 @@ import {
   RUNTIME_APPS,
   type RuntimeFact,
 } from "@shared/runsIn";
+import { limaNeeds } from "@shared/runsInWords";
 import type { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
+import { failureOf } from "../../../worker-environments/lib/protocol.ts";
 import { type SaidPart, saidPart } from "../../shared/i18n/said";
 import { SaidError } from "../../shared/i18n/saidError";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
 import { onSearchPath } from "../userBin";
 import { PROGRAMS } from "./containerDriver";
+import { type LimaLook, limaFact, limaLook, limaMissing } from "./limaFacts";
 import type { TaskEnvironments } from "./taskEnvironments";
 
 /** How long a runtime's own program may take to say how it is before it counts as not answering. */
@@ -31,26 +34,38 @@ export async function runtimeFact(
   ask: () => Promise<unknown>,
   env: NodeJS.ProcessEnv = hostEnv(),
   processor: string = arch(),
+  look?: LimaLook,
 ): Promise<RuntimeFact> {
+  if (runtime === "lima") {
+    const fact = limaFact(look ?? (await limaLook(hostPlatform(), processor, env)));
+    if (fact.state !== "ready") return { runtime, ...fact };
+    const state = await answered(ask, (error) =>
+      // One too old, or that does not run here, is put right as a missing one is.
+      failureOf(error).retry === false ? "missing" : "stopped",
+    );
+    return { runtime, ...(state === "missing" ? limaMissing(processor) : { state }) };
+  }
   const holds = isGuest(runtime)
     ? hostPlatform() === "darwin" && processor === "arm64"
     : hostPlatform() !== "win32";
   if (!holds) return { runtime, state: "unsupported" };
   if (!onSearchPath(PROGRAMS[runtime].command, env, hostPlatform()))
     return { runtime, state: "missing" };
+  return { runtime, state: await answered(ask, () => "stopped") };
+}
+
+/** How a runtime's program took a question: `ready` for an answer, and for none in time `stopped`. */
+async function answered<Failed extends RuntimeFact["state"]>(
+  ask: () => Promise<unknown>,
+  failed: (error: unknown) => Failed,
+): Promise<"ready" | "stopped" | Failed> {
   let limit: NodeJS.Timeout | undefined;
   const late = new Promise<"stopped">((resolve) => {
     limit = setTimeout(() => resolve("stopped"), FACT_MS);
   });
-  const state = await Promise.race([
-    ask().then(
-      () => "ready" as const,
-      () => "stopped" as const,
-    ),
-    late,
-  ]);
+  const state = await Promise.race([ask().then(() => "ready" as const, failed), late]);
   clearTimeout(limit);
-  return { runtime, state };
+  return state;
 }
 
 /** How a caller asks a runtime of this computer how it is. */
@@ -93,10 +108,10 @@ export function notEntered(runtime: EnvironmentKind): SaidPart {
  * and what lets it; undefined where it can. `there` names another computer,
  * null is the one saying it.
  */
-export function runtimeRefusal(
-  { runtime: name, state }: RuntimeFact,
-  there: string | null,
-): SaidPart | undefined {
+export function runtimeRefusal(fact: RuntimeFact, there: string | null): SaidPart | undefined {
+  const { runtime: name, state } = fact;
+  const needs = limaNeeds(fact, there);
+  if (needs) return needs;
   const runtime = RUNTIME_APPS[name];
   const computer = there ?? "";
   switch (state) {
@@ -110,6 +125,11 @@ export function runtimeRefusal(
       return there === null
         ? saidPart("crewmateContainerStoppedHere", { runtime })
         : saidPart("crewmateContainerStopped", { computer, runtime });
+    case "needs-kvm":
+    case "needs-access":
+    case "needs-qemu":
+      // Lima's alone, answered above.
+      return undefined;
     case "unsupported":
       if (isGuest(name))
         return there === null

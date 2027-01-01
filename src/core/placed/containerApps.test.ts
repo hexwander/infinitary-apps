@@ -1,4 +1,4 @@
-import type { ContainerRuntime, RuntimeFact } from "@shared/runsIn";
+import type { ContainerRuntime, GuestsToo, RuntimeFact } from "@shared/runsIn";
 import { describe, expect, it } from "vitest";
 import { CONTAINER_APP_STATES, containerAppsOf } from "./containerApps";
 
@@ -13,6 +13,7 @@ const HOME_STATES: Record<ContainerRuntime, RuntimeFact["state"]> = {
   container: "stopped",
   "tart-linux": "ready",
   "tart-macos": "ready",
+  lima: "ready",
 };
 const THERE: RuntimeFact[] = [
   { runtime: "docker", state: "missing" },
@@ -23,7 +24,7 @@ const THERE: RuntimeFact[] = [
 function asked(
   deviceId: string | null,
   there: {
-    guests?: boolean;
+    more?: GuestsToo;
     inReach?: boolean;
     changes?: string[];
     answer?: () => Promise<unknown>;
@@ -31,7 +32,7 @@ function asked(
 ) {
   const asks: unknown[][] = [];
   const answer = containerAppsOf(deviceId, {
-    guests: there.guests ?? false,
+    more: there.more,
     fact: async (runtime) => ({ runtime, state: HOME_STATES[runtime] }),
     work: {
       inReach: () => there.inReach ?? true,
@@ -68,16 +69,37 @@ describe("a computer's container apps", () => {
   it("name the virtual machines only to an asker that knows them, and ask only a computer that does", async () => {
     const guests = ["tart-linux", "tart-macos"];
     const names = async (asker: boolean) =>
-      (await asked(null, { guests: asker }).answer)?.map(({ runtime }) => runtime);
+      (await asked(null, asker ? { more: { guests: true } } : {}).answer)?.map(
+        ({ runtime }) => runtime,
+      );
     expect(await names(true)).toEqual(expect.arrayContaining(guests));
     expect(await names(false)).not.toEqual(expect.arrayContaining(guests.slice(0, 1)));
     const orders = async (changes: string[]) => {
-      const { answer, asks } = asked("mini", { guests: true, changes });
+      const { answer, asks } = asked("mini", { more: { guests: true }, changes });
       await answer;
       return asks.map((ask) => ask[2]);
     };
     expect(await orders([CONTAINER_APP_STATES])).toEqual([[]]);
     expect(await orders([CONTAINER_APP_STATES, "tart-guests"])).toEqual([[{ guests: true }]]);
+  });
+
+  // INF-25099, the same rule for Lima: whoever asks and whoever answers, a side from before never meets its name.
+  it("name Lima only between two sides that both know it, for every pair of them", async () => {
+    const askers = [undefined, { guests: true }, { guests: true, lima: true }] as const;
+    const knows = [[], ["tart-guests"], ["tart-guests", "lima-guests"]];
+    for (const more of askers) {
+      const home = await asked(null, more && { more }).answer;
+      expect(home?.some(({ runtime }) => runtime === "lima")).toBe(!!(more && "lima" in more));
+      for (const changes of knows) {
+        const { answer, asks } = asked("mini", {
+          ...(more && { more }),
+          changes: [CONTAINER_APP_STATES, ...changes],
+        });
+        await answer;
+        const both = more && "lima" in more && changes.includes("lima-guests");
+        expect(JSON.stringify(asks).includes("lima"), JSON.stringify([more, changes])).toBe(!!both);
+      }
+    }
   });
 
   it("are not asked of a computer out of reach or from before the read", async () => {

@@ -1603,9 +1603,9 @@ async function buildServices(
   startTimings.finish();
   return {
     paths,
-    containerApps: (deviceId, guests) =>
+    containerApps: (deviceId, more) =>
       containerAppsOf(deviceId, {
-        guests: Boolean(guests),
+        more,
         fact: (runtime) => environments.fact(runtime),
         work: workDevices,
       }),

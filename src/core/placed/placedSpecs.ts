@@ -63,9 +63,12 @@ export const FENCED_READER = contractChange("fenced-reader");
 /** A computer that opens a task's container for its commands (`project-runs-in.md`). */
 const PROJECT_RUNS_IN = contractChange("project-runs-in");
 const TART_GUESTS = contractChange("tart-guests");
+const LIMA_GUESTS = contractChange("lima-guests");
 /** What a computer must know to hold a task's commands in this. */
-export const runsInChange = (runtime: ContainerRuntime) =>
-  isGuest(runtime) ? TART_GUESTS : PROJECT_RUNS_IN;
+export function runsInChange(runtime: ContainerRuntime) {
+  if (runtime === "lima") return LIMA_GUESTS;
+  return isGuest(runtime) ? TART_GUESTS : PROJECT_RUNS_IN;
+}
 /** A computer that serves a crewmate the app's commands in its shell (`app-tool-commands.md`). */
 export const SERVES_APP_COMMANDS = contractChange("app-tool-commands");
 /** A computer that serves them through a command tool over the tools it holds (`app-command-tool.md`). */

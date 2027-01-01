@@ -13,6 +13,7 @@ export const containerRuntimeSchema = z.enum([
   "container",
   "tart-linux",
   "tart-macos",
+  "lima",
 ]);
 export type ContainerRuntime = z.infer<typeof containerRuntimeSchema>;
 
@@ -33,7 +34,7 @@ export const CONTAINER_RUNTIMES = containerRuntimeSchema.options;
 
 /** Whether it holds a task in a virtual machine, and not in a container. */
 export const isGuest = (runtime: ContainerRuntime) =>
-  runtime === "tart-linux" || runtime === "tart-macos";
+  runtime === "tart-linux" || runtime === "tart-macos" || runtime === "lima";
 
 /** The program a person installs for each. */
 // i18n-exempt: product names, the same in every language
@@ -43,6 +44,7 @@ export const RUNTIME_APPS: Readonly<Record<ContainerRuntime, string>> = {
   container: "Apple container",
   "tart-linux": "Tart",
   "tart-macos": "Tart",
+  lima: "Lima",
 };
 
 /** Each choice's own name. */
@@ -53,6 +55,7 @@ export const RUNTIME_NAMES: Readonly<Record<ContainerRuntime, string>> = {
   container: "Apple container",
   "tart-linux": "Tart (Linux)",
   "tart-macos": "Tart (macOS)",
+  lima: "Lima",
 };
 
 /**
@@ -68,13 +71,33 @@ export function savedRunsIn(value: unknown): RunsIn {
 /** What a computer says of one runtime it could hold a task in. */
 export const runtimeFactSchema = z.object({
   runtime: containerRuntimeSchema,
-  /** `stopped`: installed, and its engine or service does not answer. `unsupported`: a computer it cannot run on. */
-  state: z.enum(["ready", "stopped", "missing", "unsupported"]),
+  /**
+   * `stopped`: installed, and its engine or service does not answer.
+   * `needs-kvm`: the computer does not offer its processor's virtual machines.
+   * `needs-access`: it offers them, and not to the person's account.
+   * `needs-qemu`: Lima is there without the program its machines run in.
+   * `unsupported`: a computer it cannot run on.
+   */
+  state: z.enum([
+    "ready",
+    "stopped",
+    "missing",
+    "needs-kvm",
+    "needs-access",
+    "needs-qemu",
+    "unsupported",
+  ]),
+  /** What a person runs there to change that, where one command does (`lima-guests.md`). */
+  command: z.string().max(500).optional(),
 });
 export type RuntimeFact = z.infer<typeof runtimeFactSchema>;
 
-/** Asks for the virtual machine apps too, which a side from before them could not read (`tart-guests.md`). */
-export const guestsTooSchema = z.object({ guests: z.literal(true) });
+/** Asks for the virtual machine apps too, and for Linux's: a side from before either could not read them (`tart-guests.md`, `lima-guests.md`). */
+export const guestsTooSchema = z.object({
+  guests: z.literal(true),
+  lima: z.literal(true).optional(),
+});
+export type GuestsToo = z.infer<typeof guestsTooSchema>;
 
 /** The order that asks a computer that runs work how its container apps are now (`container-app-states.md`). */
 export const CONTAINER_APPS_ORDER = "inf:computer:container-apps";

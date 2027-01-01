@@ -11,7 +11,8 @@ A task whose Runs on names one is sent to no other computer, since only the firs
 A computer whose Infinitary does not list the change is not sent such a task,
 by `runsInChange` in `src/core/placed/placedSpecs.ts`:
 `project-runs-in` for a container,
-`tart-guests` for a virtual machine.
+`tart-guests` for a virtual machine on a Mac,
+`lima-guests` for one on a Linux computer.
 It waits until that computer is updated.
 
 A computer its home removed (`docs/helper.md`, "Removed") destroys its tasks' containers too,

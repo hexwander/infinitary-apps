@@ -172,6 +172,7 @@ Installiere die Container-App selbst und lass sie auf jedem Computer laufen, der
 Antigravity führt seine Befehle auf dem Computer selbst aus und übernimmt deshalb in einem solchen Projekt keine Aufgaben.
 Auf einem Mac mit Apple Chip bietet die Liste auch eine virtuelle Maschine mit Linux oder macOS auf **Tart** an, das du selbst installierst. Die mit macOS bringt Xcode mit.
 Die erste virtuelle Maschine eines Computers lädt ihr System, oft Dutzende Gigabyte, und macOS lässt auf einem Mac höchstens zwei virtuelle Maschinen mit macOS gleichzeitig laufen.
+Auf einem Linux-Computer mit KVM bietet sie eine virtuelle Maschine mit Linux auf **Lima** an. Fehlt etwas dafür, nennt **Läuft in** es samt dem Befehl, den du ausführst.
 Eine bereits gestartete Aufgabe bleibt, wo sie ist, wenn du das änderst.
 
 ### Cloud-Sandboxes {#cloud-sandboxes}

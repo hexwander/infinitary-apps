@@ -4,6 +4,7 @@ import {
   ContainerDriver,
   DEFAULT_CPUS,
   DEFAULT_MEMORY_MIB,
+  factsOf,
   OWNER,
 } from "../../../worker-environments/drivers/container/driver.ts";
 import { FileLedger, ledgerFolder } from "../../../worker-environments/drivers/container/ledger.ts";
@@ -13,10 +14,12 @@ import {
   type Runtime,
   type Size,
 } from "../../../worker-environments/drivers/container/runtimes.ts";
+import { SIZES as LIMA_SIZES, Lima } from "../../../worker-environments/drivers/lima/lima.ts";
 import { SIZES, Tart } from "../../../worker-environments/drivers/tart/tart.ts";
 import type { Platform } from "../../../worker-environments/lib/protocol.ts";
 import type { Handlers } from "../../../worker-environments/lib/serve.ts";
 import { hostEnv } from "../hostEnv";
+import { asTaskProgram } from "../taskPrograms";
 import { type Connection, DriverHost } from "./driverHost";
 
 type Program = {
@@ -46,6 +49,31 @@ const inGuests = (os: "linux" | "macos"): Program => ({
   runtime: (records, questions) => new Tart(records, OWNER, () => hostEnv(), questions),
 });
 
+/**
+ * A machine's programs outlive the command that starts them, so they are
+ * started as the task's own: in its group, under the crew's memory ceiling, and
+ * apart from the app, whose end or restart leaves them running.
+ */
+const lima: Program = {
+  command: "limactl",
+  driver: "lima",
+  os: "linux",
+  size: LIMA_SIZES,
+  runtime: (records, questions) =>
+    new Lima(
+      records,
+      OWNER,
+      () => hostEnv(),
+      questions,
+      (labels, file, args) => {
+        const taskId = factsOf({ labels })?.labels.task;
+        // i18n-exempt: what the system's memory watch calls it
+        const task = taskId ? { owner: taskId, label: "its virtual machine" } : undefined;
+        return asTaskProgram(file, args, undefined, task);
+      },
+    ),
+};
+
 /** The program and the driver behind each choice of Runs in. Both kinds of guest share Tart's. */
 export const PROGRAMS: Readonly<Record<ContainerRuntime, Program>> = {
   docker: inContainers("docker"),
@@ -53,6 +81,7 @@ export const PROGRAMS: Readonly<Record<ContainerRuntime, Program>> = {
   container: inContainers("container"),
   "tart-linux": inGuests("linux"),
   "tart-macos": inGuests("macos"),
+  lima,
 };
 
 export type ContainerHostOptions = {
@@ -97,7 +126,7 @@ export function execFace(
 }
 
 /**
- * The container and Tart drivers behind the same host as any other. Their
+ * The container, Tart and Lima drivers behind the same host as any other. Their
  * serve face runs in this process, since the packaged app can start no Node
  * program, and their exec face is the shell script each driver itself uses.
  */

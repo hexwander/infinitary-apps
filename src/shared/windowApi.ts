@@ -636,7 +636,7 @@ export type FirstmateApi = SignInsApi & {
     /** How the container apps of the first mate's computer (null) or one that runs work are now, with its virtual machine apps where asked; null where it cannot say. */
     containerApps: (
       deviceId: string | null,
-      guests?: { guests: true },
+      more?: import("./runsIn").GuestsToo,
     ) => Promise<import("./runsIn").RuntimeFact[] | null>;
     /** Each Mac whose macOS question still stands. */
     macQuestions: () => Promise<MacQuestion[]>;

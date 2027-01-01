@@ -12939,6 +12939,7 @@
                       "container",
                       "tart-linux",
                       "tart-macos",
+                      "lima",
                       "cloud"
                     ]
                   },
@@ -23440,6 +23441,10 @@
               "guests": {
                 "type": "boolean",
                 "const": true
+              },
+              "lima": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -23465,7 +23470,8 @@
                     "podman",
                     "container",
                     "tart-linux",
-                    "tart-macos"
+                    "tart-macos",
+                    "lima"
                   ]
                 },
                 "state": {
@@ -23474,8 +23480,15 @@
                     "ready",
                     "stopped",
                     "missing",
+                    "needs-kvm",
+                    "needs-access",
+                    "needs-qemu",
                     "unsupported"
                   ]
+                },
+                "command": {
+                  "type": "string",
+                  "maxLength": 500
                 }
               },
               "required": [
@@ -251494,7 +251507,8 @@
                         "podman",
                         "container",
                         "tart-linux",
-                        "tart-macos"
+                        "tart-macos",
+                        "lima"
                       ]
                     },
                     "resume": {
@@ -253687,7 +253701,8 @@
                     "podman",
                     "container",
                     "tart-linux",
-                    "tart-macos"
+                    "tart-macos",
+                    "lima"
                   ]
                 }
               },
@@ -253736,7 +253751,8 @@
                         "podman",
                         "container",
                         "tart-linux",
-                        "tart-macos"
+                        "tart-macos",
+                        "lima"
                       ]
                     },
                     "state": {
@@ -253745,8 +253761,15 @@
                         "ready",
                         "stopped",
                         "missing",
+                        "needs-kvm",
+                        "needs-access",
+                        "needs-qemu",
                         "unsupported"
                       ]
+                    },
+                    "command": {
+                      "type": "string",
+                      "maxLength": 500
                     }
                   },
                   "required": [
@@ -255471,7 +255494,8 @@
                     "podman",
                     "container",
                     "tart-linux",
-                    "tart-macos"
+                    "tart-macos",
+                    "lima"
                   ]
                 }
               },
@@ -269236,6 +269260,10 @@
                 "guests": {
                   "type": "boolean",
                   "const": true
+                },
+                "lima": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -269258,7 +269286,8 @@
                   "podman",
                   "container",
                   "tart-linux",
-                  "tart-macos"
+                  "tart-macos",
+                  "lima"
                 ]
               },
               "state": {
@@ -269267,8 +269296,15 @@
                   "ready",
                   "stopped",
                   "missing",
+                  "needs-kvm",
+                  "needs-access",
+                  "needs-qemu",
                   "unsupported"
                 ]
+              },
+              "command": {
+                "type": "string",
+                "maxLength": 500
               }
             },
             "required": [

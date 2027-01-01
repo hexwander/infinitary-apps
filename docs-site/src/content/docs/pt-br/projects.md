@@ -172,6 +172,7 @@ Instale o app de contêineres por conta própria e deixe-o aberto em cada comput
 O Antigravity roda os comandos no próprio computador, então não assume tarefas em um projeto assim.
 Em um Mac com Apple Silicon, a lista também oferece uma máquina virtual com Linux ou macOS no **Tart**, que você mesmo instala. A de macOS já vem com o Xcode.
 A primeira máquina virtual de cada computador baixa seu sistema, muitas vezes com dezenas de gigabytes, e o macOS permite no máximo duas máquinas virtuais com macOS ao mesmo tempo em um Mac.
+Em um computador Linux com KVM, ela oferece uma máquina virtual com Linux no **Lima**. Se faltar algo, **Roda dentro de** diz o que é, com o comando a executar.
 Uma tarefa já iniciada fica onde está quando você muda isso.
 
 ### Sandboxes na nuvem {#cloud-sandboxes}

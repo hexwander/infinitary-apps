@@ -172,6 +172,7 @@ GitHub 允许打开项目后，任务会自动开始。
 Antigravity 直接在电脑上运行命令，所以不会接手这类项目的任务。
 在配备 Apple 芯片的 Mac 上，列表还提供由 **Tart** 运行的 Linux 或 macOS 虚拟机，Tart 需要你自行安装。macOS 虚拟机自带 Xcode。
 每台电脑的第一个虚拟机会下载其系统，通常有数十 GB；macOS 只允许一台 Mac 同时运行最多两个 macOS 虚拟机。
+在支持 KVM 的 Linux 电脑上，列表提供由 **Lima** 运行的 Linux 虚拟机。如果缺少所需的内容，**运行环境** 会说明缺什么，并给出要运行的命令。
 更改这项设置时，已开始的任务留在原处。
 
 ### 云沙盒 {#cloud-sandboxes}

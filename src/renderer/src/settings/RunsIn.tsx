@@ -1,5 +1,6 @@
 import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
+import { wordSaid } from "@shared/i18n/said";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { type RepoView, runsHereOnly } from "@shared/repos";
 import {
@@ -11,9 +12,11 @@ import {
   type RuntimeFact,
   runsInSchema,
 } from "@shared/runsIn";
-import { containerAppMark, runsInLabel } from "@shared/runsInWords";
+import { containerAppMark, limaNeeds, runsInLabel } from "@shared/runsInWords";
 import type { DeviceSignIns } from "@shared/signIns";
 import { useEffect, useState } from "react";
+import { CopyLine } from "../devices/JoinAnotherMac";
+import { PolicyRow } from "./PolicyRow";
 
 /**
  * The one computer whose container apps a project's Runs in marks: null is
@@ -36,7 +39,7 @@ export function useContainerApps(computer: string | null | undefined): RuntimeFa
   useEffect(() => {
     if (computer === undefined) return;
     let live = true;
-    window.infinitary.devices.containerApps(computer, { guests: true }).then(
+    window.infinitary.devices.containerApps(computer, { guests: true, lima: true }).then(
       (apps) => live && setSaid({ computer, apps }),
       // A home from before this read refuses it, and its options stay unmarked.
       () => live && setSaid({ computer, apps: null }),
@@ -49,18 +52,55 @@ export function useContainerApps(computer: string | null | undefined): RuntimeFa
   return said && said.computer === computer ? said.apps : null;
 }
 
-/** A project's Runs in with its chosen computer's container apps marked. */
+/** A project's Runs in row, with its chosen computer's container apps marked. */
 export function ProjectRunsIn({
   repo,
   computers,
+  here,
+  error,
   onChoose,
 }: {
   repo: RepoView;
   computers: readonly DeviceSignIns[] | null;
+  /** Names the first mate's computer as this window does. */
+  here: (text: string) => string;
+  error?: string | undefined;
   onChoose: (runsIn: RunsIn) => void;
 }) {
-  const apps = useContainerApps(markedComputer(repo, computers));
-  return <RunsInControl repo={repo} apps={apps} onChoose={onChoose} />;
+  const marked = markedComputer(repo, computers);
+  const apps = useContainerApps(marked);
+  const fact = apps?.find(({ runtime }) => runtime === repo.runsIn);
+  const name = computers?.find(({ deviceId }) => deviceId === marked)?.name ?? null;
+  return (
+    <PolicyRow
+      title={m.settingsProjectsRunsIn()}
+      note={m.settingsProjectsRunsInDescription()}
+      error={error}
+      control={<RunsInControl repo={repo} apps={apps} onChoose={onChoose} />}
+      below={fact && limaNeeds(fact, name) && <RunsInNeeds fact={fact} there={name} here={here} />}
+    />
+  );
+}
+
+/** What the chosen place still needs on that computer, and the command that gives it, to run there. */
+export function RunsInNeeds({
+  fact,
+  there,
+  here,
+}: {
+  fact: RuntimeFact;
+  there: string | null;
+  here: (text: string) => string;
+}) {
+  const needs = limaNeeds({ ...fact, command: "" }, there);
+  const words = needs && wordSaid(needs)?.trim();
+  if (!words) return null;
+  return (
+    <div className="fm-runs-in-needs" data-runs-in-needs={fact.state} role="note">
+      <div>{there === null ? here(words) : words}</div>
+      {fact.command && <CopyLine name="runs-in" text={fact.command} />}
+    </div>
+  );
 }
 
 /**

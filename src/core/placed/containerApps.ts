@@ -3,6 +3,7 @@ import {
   CONTAINER_RUNTIMES,
   type ContainerRuntime,
   containerAppOrders,
+  type GuestsToo,
   isGuest,
   type RuntimeFact,
 } from "@shared/runsIn";
@@ -17,12 +18,15 @@ export const CONTAINER_APP_STATES = contractChange("container-app-states");
 /** Longer than a computer gives its slowest app (`FACT_MS`), so one that hangs is still said to be stopped. */
 const ANSWER_MS = FACT_MS + 5_000;
 
-/** How each container app of this computer is now, and each virtual machine app for an asker that knows them. */
+/** How each container app of this computer is now, and each virtual machine app its asker knows. */
 export function containerAppsHere(
   fact: (runtime: ContainerRuntime) => Promise<RuntimeFact>,
-  guests: boolean,
+  more: GuestsToo | undefined,
 ): Promise<RuntimeFact[]> {
-  const asked = CONTAINER_RUNTIMES.filter((runtime) => guests || !isGuest(runtime));
+  const asked = CONTAINER_RUNTIMES.filter((runtime) => {
+    if (runtime === "lima") return more?.lima;
+    return more || !isGuest(runtime);
+  });
   return Promise.all(asked.map((runtime) => fact(runtime)));
 }
 
@@ -35,25 +39,29 @@ export function containerAppsHere(
 export async function containerAppsOf(
   deviceId: string | null,
   options: {
-    /** Whether the asker knows the virtual machine apps. */
-    guests: boolean;
+    /** Which virtual machine apps the asker knows. */
+    more?: GuestsToo | undefined;
     fact: (runtime: ContainerRuntime) => Promise<RuntimeFact>;
     work: Pick<WorkDevices, "ask" | "inReach" | "version">;
     timeoutMs?: number;
   },
 ): Promise<RuntimeFact[] | null> {
-  const { guests, fact, work, timeoutMs = ANSWER_MS } = options;
-  if (deviceId === null) return containerAppsHere(fact, guests);
+  const { more, fact, work, timeoutMs = ANSWER_MS } = options;
+  if (deviceId === null) return containerAppsHere(fact, more);
   if (
     !work.inReach(deviceId) ||
     !listsChange(work.version(deviceId)?.changes, CONTAINER_APP_STATES)
   )
     return null;
-  const guestsToo =
-    guests && listsChange(work.version(deviceId)?.changes, runsInChange("tart-linux"));
+  const knows = (runtime: ContainerRuntime) =>
+    listsChange(work.version(deviceId)?.changes, runsInChange(runtime));
+  const guests: GuestsToo | undefined =
+    more && knows("tart-linux")
+      ? { guests: true, ...(more.lima && knows("lima") && { lima: true }) }
+      : undefined;
   let limit: NodeJS.Timeout | undefined;
   const answer = await Promise.race([
-    work.ask(deviceId, CONTAINER_APPS_ORDER, guestsToo ? [{ guests: true }] : []).catch(() => null),
+    work.ask(deviceId, CONTAINER_APPS_ORDER, guests ? [guests] : []).catch(() => null),
     new Promise<null>((done) => {
       limit = setTimeout(() => done(null), timeoutMs);
     }),

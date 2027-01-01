@@ -976,7 +976,9 @@ export class TaskEnvironments {
       asked.add(command);
       if (!(await pathExists(join(stateDir, command)))) continue;
       const { state } = await this.fact(runtime);
-      if (state === "stopped") unanswered.push(runtime);
+      // Lima's machines stay on the disk, and can run on, when it is no longer there to ask.
+      if (state === "stopped" || (runtime === "lima" && state !== "ready"))
+        unanswered.push(runtime);
       if (state === "ready") await clean({ runtime });
     }
     const accounts: string[] = await readdir(join(stateDir, CLOUD)).catch(() => []);
