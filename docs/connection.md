@@ -483,6 +483,8 @@ A round trip is the time from a ping to the pong that names it, and the shortest
 A longer round trip replaces the shortest only once that is ten seconds old and the ping went with at most `pieceBytes` ahead of it, since a ping behind a full window times the queue as well as the link; so a link whose round trip grows, such as a VPN that moves to another path, is measured again, and a stall of a few milliseconds is not taken as the link.
 The rate counts what the device answered for since that ping went, so it spans about a round trip however close together pongs come, and the window follows the highest rate of the last ten round trips, so one slow answer does not shrink it.
 A reading over bytes that never filled the window measures what there was to send, not the link, so it may grow the window but never shrinks it: a small frame or a quiet stretch does not start the window over at one piece.
+A ping follows small frames once they come to a piece or to half the window, whichever is less.
+A window of one piece is otherwise filled by small frames with no ping out, and the next one waits a round trip for its answer.
 The end of what the window held back is named by a ping as soon as it is written, so its answer measures the link rather than the quiet that may follow.
 However fast the link, the window never passes half of the 32 MiB `behind` limit (`aheadBytes`), so what goes ahead and the one order that waits beside it stay under the limit together.
 The window counts bytes as they cross the link: on a connection that compresses, a piece counts for about what it packs to (`sizeOnWire`, which packs it too), since the socket never says.

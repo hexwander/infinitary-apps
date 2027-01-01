@@ -253,6 +253,22 @@ describe("the outbox that paces what the home writes to a device", () => {
     expect(out.unanswered).toBe(0);
   });
 
+  // Two presses of a card's buttons: the second once waited for an answer no ping had asked for yet.
+  it("never holds a small frame behind other small frames a device has had time to answer for", () => {
+    const { socket, out, advance } = outbox({ pieceBytes: 16 * 1024, aheadTrips: 2 });
+    for (const bytes of [300, 700, 1_500]) {
+      for (let pair = 0; pair < 100; pair++) {
+        out.send("a".repeat(bytes));
+        out.send("a".repeat(bytes));
+        expect(out.waiting, `a frame of ${bytes} bytes waited`).toBe(0);
+        advance(50);
+        const newest = socket.pings.at(-1);
+        if (newest) socket.answer(newest);
+        advance(1_000);
+      }
+    }
+  });
+
   // INF-7084: a removed phone hears `unpaired` after the frame being written, never behind a queue meant for it.
   it("sends its last frame after the frame being written, in place of those not yet begun, and nothing after", async () => {
     const { socket, out } = outbox({ pieceBytes: 4, aheadTrips: 2 });

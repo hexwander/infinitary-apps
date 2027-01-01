@@ -707,7 +707,8 @@ export class Outbox {
             delete wait.after;
             wait.end = this.written;
           }
-      if (this.written - this.marked >= this.pieceSize()) this.mark();
+      // At its least the window is one piece: a ping only then lets small frames fill it, and the next waits a round trip.
+      if (this.written - this.marked >= Math.min(this.pieceSize(), this.window / 2)) this.mark();
     }
     if (this.queue.length && this.full(this.window)) {
       this.filled = true;
