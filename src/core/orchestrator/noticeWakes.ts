@@ -33,6 +33,7 @@ import type { FseventsdReading } from "@shared/resources";
 import type { AdvisedQuestion } from "@shared/reviewAdvice";
 import { type ContainerRuntime, RUNTIME_APPS } from "@shared/runsIn";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
+import { UNPUSHED_LIMIT } from "@shared/workCopies";
 import { appTool, seatTool } from "../axi/appToolWords";
 import { APP_COMMAND_TOOL_NAME } from "../axi/names";
 import { notStartedCause } from "../batches/words";
@@ -433,6 +434,27 @@ export type NoticeFacts =
       kept?: { sha: string; ref: string };
       /** The task now runs on the computer whose repository holds that ref. */
       here: boolean;
+    }
+  | {
+      /**
+       * A computer that kept a copy took over as the home, and this task's
+       * folder was made again there from its pushed branch
+       * (docs/devices.md, "What the takeover brings back"). Guidance for the
+       * next turn, told once per takeover.
+       */
+      kind: "work-brought-back";
+      /** The old home, as it is named. */
+      computer: string;
+      /** The task's working copy that has what is missing, or the one here when `kept`. */
+      folder: string;
+      /** The computer `folder` is on, when an earlier takeover left the work there and not on `computer`. */
+      holder?: string;
+      /** The task goes on in its own folder, which still stood here. */
+      kept?: true;
+      /** The commit the copy here starts at. */
+      head: string;
+      /** Commits last read there that were never pushed, at most `UNPUSHED_LIMIT`. */
+      missing: number;
     }
   | {
       /**
@@ -1232,6 +1254,7 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
   "batch-unmerged": (facts) => renderBatchUnmerged(facts),
   "batch-merged-unknown": (facts) => renderBatchMergedUnknown(facts),
   "away-copy-kept": (facts) => awayCopyKeptWords(facts),
+  "work-brought-back": (facts) => workBroughtBackWords(facts),
   "closed-copy-stays": (facts) => closedCopyStaysWords(facts),
   "computer-move-ended": (facts) => moveEndedWords(facts),
   "left-computer-leftovers": (facts) => leftComputerWords(facts),
@@ -1366,6 +1389,24 @@ function leftComputerWords(
         ]
       : []),
     "Keep working without restarting; this notice changes nothing else.",
+  ].join(" ");
+}
+
+/** What a crewmate is told once a takeover made its working copy again from what it pushed. */
+function workBroughtBackWords(facts: Extract<NoticeFacts, { kind: "work-brought-back" }>): string {
+  if (facts.kept)
+    // i18n-exempt: a notice served to a crewmate, never shown to a person
+    return `${facts.computer} stopped answering, and your first mate now runs on another computer from its copy. That computer still had your task's own folder, ${facts.folder}, which is your working copy again, at ${facts.head.slice(0, 7)}, with any edits left there uncommitted. Compare what it holds with what you had done. This notice changes nothing else.`;
+  const holder = facts.holder ?? facts.computer;
+  // i18n-exempt: a notice served to a crewmate, never shown to a person
+  const many = facts.missing >= UNPUSHED_LIMIT ? `${facts.missing} or more` : String(facts.missing);
+  // i18n-exempt: a notice served to a crewmate, never shown to a person
+  return [
+    `${facts.computer} stopped answering, and your first mate now runs on another computer from its copy. Your working copy was made again here from what your branch had pushed, at ${facts.head.slice(0, 7)}.`,
+    facts.missing > 0
+      ? `${many} ${facts.missing === 1 ? "commit" : "commits"} you never pushed ${facts.missing === 1 ? "is" : "are"} not in it: ${facts.missing === 1 ? "it is" : "they are"} on ${holder}, in ${facts.folder}. A merge of the version pushed before stays held, so do that work again here and push it.`
+      : `Anything you had not pushed, uncommitted edits included, is only on ${holder}, in ${facts.folder}.`,
+    "Compare what the branch holds with what you had done, and install the project's dependencies again where your work needs them. This notice changes nothing else.",
   ].join(" ");
 }
 
