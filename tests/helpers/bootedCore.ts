@@ -34,16 +34,11 @@ beforeAll(async () => {
  * `overlapsBackgroundWork` (`backgroundEnds.ts`).
  */
 export async function startCore(...given: Parameters<typeof startCoreNow>): Promise<Core> {
-  await backgroundEnded();
   const core = await startCoreNow(...given);
-  await backgroundEnded();
   return core;
 }
 
 // Registered before the file's own hooks, so each end runs after the file stopped its core.
-beforeEach(() => backgroundEnded(), BACKGROUND_HOOK_MS);
-afterEach(() => backgroundEnded(), BACKGROUND_HOOK_MS);
-afterAll(() => backgroundEnded(), BACKGROUND_HOOK_MS);
 
 type OpenedUrl = string;
 
